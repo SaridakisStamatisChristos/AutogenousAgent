@@ -1,0 +1,30 @@
+[cycle 1] experiment complete; verification pending: Characterize multiplication by 6 modulo 26
+[cycle 2] experiment complete; verification pending: Explore affine dynamics modulo 59: a=46, c=25
+[cycle 3] experiment complete; verification pending: Map maximal observed prime gap through 1354
+[cycle 4] experiment complete; verification pending: Compare two sorting procedures on pattern 3, n=16
+[cycle 5] experiment complete; verification pending: Characterize multiplication by 8 modulo 50
+[cycle 6] experiment complete; verification pending: Explore affine dynamics modulo 55: a=36, c=39
+[cycle 7] experiment complete; verification pending: Explore affine dynamics modulo 8: a=5, c=1
+[cycle 8] experiment complete; verification pending: Characterize multiplication by 25 modulo 55
+[cycle 9] experiment complete; verification pending: Explore affine dynamics modulo 36: a=31, c=27
+[cycle 10] experiment complete; verification pending: Characterize multiplication by 77 modulo 197
+[cycle 11] experiment complete; verification pending: Map maximal observed prime gap through 4049
+[cycle 12] experiment complete; verification pending: Characterize multiplication by 74 modulo 88
+[cycle 13] experiment complete; verification pending: Explore affine dynamics modulo 112: a=62, c=72
+[cycle 14] experiment complete; verification pending: Compare two sorting procedures on pattern 2, n=120
+[cycle 15] experiment complete; verification pending: Explore affine dynamics modulo 88: a=38, c=61
+[cycle 16] experiment complete; verification pending: Characterize multiplication by 159 modulo 199
+[cycle 17] experiment complete; verification pending: Explore affine dynamics modulo 67: a=34, c=9
+[cycle 18] experiment complete; verification pending: Explore affine dynamics modulo 73: a=12, c=31
+[cycle 19] experiment complete; verification pending: Characterize multiplication by 24 modulo 136
+[cycle 20] experiment complete; verification pending: Characterize multiplication by 58 modulo 68
+[cycle 21] experiment complete; verification pending: Map maximal observed prime gap through 4335
+[cycle 22] experiment complete; verification pending: Compare two sorting procedures on pattern 3, n=201
+[cycle 23] experiment complete; verification pending: Explore affine dynamics modulo 116: a=75, c=51
+[cycle 24] experiment complete; verification pending: Characterize multiplication by 122 modulo 199
+[cycle 25] experiment complete; verification pending: Characterize multiplication by 31 modulo 119
+[cycle 26] experiment complete; verification pending: Compare two sorting procedures on pattern 3, n=42
+[cycle 27] experiment complete; verification pending: Explore affine dynamics modulo 28: a=27, c=10
+[cycle 28] experiment complete; verification pending: Characterize multiplication by 36 modulo 109
+[cycle 29] experiment complete; verification pending: Characterize multiplication by 62 modulo 178
+[cycle 30] experiment complete; verification pending: Characterize multiplication by 65 modulo 139

@@ -1,0 +1,13 @@
+AUTOGENESIS habitat: /mnt/data/autogenesis_final_demo
+Active agents: 3; experiment goals: 25
+Goal states: {'proposed': 0, 'running': 0, 'needs_verification': 0, 'verified': 25, 'rejected': 0}
+Agents: [('origin', 'generalist'), ('skeptic-3', 'skeptic'), ('archivist-8', 'archivist')]
+  #25 [verified] Characterize multiplication by 31 modulo 119
+  #24 [verified] Characterize multiplication by 122 modulo 199
+  #23 [verified] Explore affine dynamics modulo 116: a=75, c=51
+  #22 [verified] Compare two sorting procedures on pattern 3, n=201
+  #21 [verified] Map maximal observed prime gap through 4335
+  #20 [verified] Characterize multiplication by 58 modulo 68
+  #19 [verified] Characterize multiplication by 24 modulo 136
+Ledger PASS: 110 event records linked and valid
+PASS: 110 event records linked and valid

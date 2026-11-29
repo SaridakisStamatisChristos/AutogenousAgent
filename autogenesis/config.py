@@ -1,0 +1,55 @@
+"""Configuration for a deliberately bounded autonomous research habitat."""
+from __future__ import annotations
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Config:
+    home: Path
+    seed: int = 20261109
+    max_experiments: int = 500
+    max_agents: int = 6
+    daily_experiment_limit: int = 100
+    llm_model: str | None = None
+    llm_url: str = 'http://127.0.0.1:11434'
+    max_llm_calls: int = 20
+    interval_seconds: float = 5.0
+    enable_coding: bool = True
+    coding_proposals_without_sandbox: bool = False
+    coding_image: str = "python:3.11-alpine"
+    research_network: bool = False
+    research_daily_lookups: int = 20
+    fleet_config_path: Path | None = None
+    gemini_model: str | None = None
+    gemini_confirmed_free_tier: bool = False
+    gemini_day_limit: int = 40
+    gemini_minute_limit: int = 5
+    gemini_day_token_limit: int = 50_000
+    gemini_minute_token_limit: int = 10_000
+    gemini_probe_every: int = 8
+
+    def __post_init__(self) -> None:
+        if self.max_experiments < 1 or self.max_agents < 1 or self.daily_experiment_limit < 1:
+            raise ValueError('resource limits must be strictly positive')
+        if not all(type(v) is bool for v in (self.enable_coding,self.coding_proposals_without_sandbox,self.research_network)):
+            raise ValueError('lab flags must be boolean')
+        if type(self.research_daily_lookups) is not int or self.research_daily_lookups < 1:
+            raise ValueError('research_daily_lookups must be >= 1')
+        if self.max_llm_calls < 0 or self.interval_seconds < 0:
+            raise ValueError('model limit and cycle interval must be nonnegative')
+        if min(self.gemini_day_limit,self.gemini_minute_limit,
+               self.gemini_day_token_limit,self.gemini_minute_token_limit) < 0 or self.gemini_probe_every < 1:
+            raise ValueError('Gemini limits must be nonnegative and interval positive')
+
+    @property
+    def db_path(self) -> Path:
+        return self.home / 'state.sqlite3'
+
+    @property
+    def reports_dir(self) -> Path:
+        return self.home / 'reports'
+
+    @property
+    def artifacts_dir(self) -> Path:
+        return self.home / 'artifacts'

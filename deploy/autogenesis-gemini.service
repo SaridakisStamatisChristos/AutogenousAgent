@@ -1,0 +1,33 @@
+# OPTIONAL: Gemini-enabled deployment. Unlike the offline service, this needs
+# outbound HTTPS and an API key supplied through an administrator-managed file.
+# See docs/DEPLOYMENT.md before enabling and verify Google billing tier.
+[Unit]
+Description=AUTOGENESIS autonomous Gemini fleet research habitat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=autogenesis
+Group=autogenesis
+WorkingDirectory=/opt/autogenesis
+EnvironmentFile=/etc/autogenesis/gemini.env
+ExecStart=/usr/bin/python3 -m autogenesis --home /var/lib/autogenesis run --gemini-config /opt/autogenesis/config/models.user.json --forever --interval 60 --daily-limit 100 --max-experiments 1000000 --max-agents 6 --no-coding
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=false
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/autogenesis
+MemoryMax=1G
+CPUQuota=50%
+TasksMax=32
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

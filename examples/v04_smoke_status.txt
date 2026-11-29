@@ -1,0 +1,13 @@
+AUTOGENESIS habitat: /mnt/data/autogenesis_v04_smoke_final
+Active agents: 4; experiment goals: 24
+Goal states: {'proposed': 0, 'running': 0, 'needs_verification': 2, 'verified': 19, 'evidence_checked': 3, 'rejected': 0, 'blocked': 0}
+Agents: [('origin', 'generalist'), ('skeptic-3', 'skeptic'), ('researcher-6', 'researcher'), ('archivist-8', 'archivist')]
+Legacy single-model Gemini reservations (Pacific): {'attempts': 0, 'reserved_tokens': 0}
+  #24 [needs_verification] Characterize multiplication by 35 modulo 107
+  #23 [needs_verification] Explore affine dynamics modulo 28: a=12, c=27
+  #22 [verified] Explore affine dynamics modulo 92: a=72, c=9
+  #21 [verified] Explore affine dynamics modulo 28: a=25, c=8
+  #20 [verified] Compare two sorting procedures on pattern 0, n=21
+  #19 [verified] Explore affine dynamics modulo 88: a=77, c=1
+  #18 [verified] Characterize multiplication by 3 modulo 7
+Ledger PASS: 104 event records linked and valid

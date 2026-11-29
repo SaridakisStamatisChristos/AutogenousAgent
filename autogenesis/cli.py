@@ -1,0 +1,189 @@
+"""User interface: launch an open-ended autonomous run without specifying goals."""
+from __future__ import annotations
+import argparse
+import json
+import sys
+from pathlib import Path
+from .config import Config
+from .engine import Autogenesis
+from .store import Store
+from .inference import pacific_day
+import time
+
+
+def parse(argv: list[str] | None = None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.4.0 — autonomous coding and evidence research labs')
+    p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
+    sub = p.add_subparsers(dest='command',required=True)
+    run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
+    group = run.add_mutually_exclusive_group()
+    group.add_argument('--cycles',type=int,default=12,help='Finite run length (default 12)')
+    group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
+    run.add_argument('--seed',type=int,default=20261109)
+    run.add_argument('--no-coding',action='store_true',help='Disable coding experiments')
+    run.add_argument('--coding-image',default='python:3.11-alpine',
+                     help='Locally pre-pulled Docker image for executing candidate code')
+    run.add_argument('--propose-code-without-sandbox',action='store_true',
+                     help='Save unverified code proposals if Docker is unavailable; never execute on host')
+    run.add_argument('--research-network',action='store_true',
+                     help='Opt in to bounded, read-only OpenAlex bibliographic metadata lookups')
+    run.add_argument('--research-daily-lookups',type=int,default=20,
+                     help='Maximum metadata lookups per UTC day (shared in the habitat database)')
+    run.add_argument('--interval',type=float,default=0.0)
+    run.add_argument('--max-experiments',type=int,default=500)
+    run.add_argument('--daily-limit',type=int,default=100)
+    run.add_argument('--max-agents',type=int,default=6)
+    run.add_argument('--ollama-model',type=str,default=None,help='Optional local model name')
+    run.add_argument('--ollama-url',type=str,default='http://127.0.0.1:11434')
+    run.add_argument('--max-llm-calls',type=int,default=1000000,help='Local-model calls per process (no external charges)')
+    run.add_argument('--gemini-config',type=Path,default=None,
+                     help='Per-model Gemini fleet JSON configuration (Gemini-first by default)')
+    run.add_argument('--gemini-free-model',type=str,default=None,
+                     help='Opt-in: model ID confirmed free for your AI Studio project')
+    run.add_argument('--gemini-confirmed-free-tier',action='store_true',
+                     help='Confirm your project is free-only and model eligible; not verifiable by this program')
+    run.add_argument('--gemini-daily-requests',type=int,default=40)
+    run.add_argument('--gemini-minute-requests',type=int,default=5)
+    run.add_argument('--gemini-daily-tokens',type=int,default=50000)
+    run.add_argument('--gemini-minute-tokens',type=int,default=10000)
+    run.add_argument('--gemini-probe-every',type=int,default=8)
+    models = sub.add_parser('models',help='Show per-model limits, usage, cooldowns and availability')
+    models.add_argument('--gemini-config',type=Path,required=True)
+    planner = sub.add_parser('model-plan',help='Show per-model output allocations for a task (offline)')
+    planner.add_argument('--gemini-config',type=Path,required=True)
+    planner.add_argument('--task',choices=('ideation','complex_ideation','coding','deep_research'),default='deep_research')
+    planner.add_argument('--prompt-text',default='')
+    meta = sub.add_parser('model-limits',help='Read actual output-token ceilings via the Gemini model metadata API')
+    meta.add_argument('--gemini-config',type=Path,required=True)
+    meta.add_argument('--sync',action='store_true',help='Safely update the JSON ceiling values from confirmed metadata (creates .bak)')
+    sub.add_parser('status',help='Inspect independently generated goals, agents, and evidence')
+    sub.add_parser('audit',help='Recheck event-ledger integrity')
+    sub.add_parser('report',help='Write concise research digest')
+    sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
+    return p.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse(argv)
+    if args.command=='run':
+        cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
+                     max_experiments=args.max_experiments,daily_experiment_limit=args.daily_limit,
+                     max_agents=args.max_agents,llm_model=args.ollama_model,
+                     enable_coding=not args.no_coding, coding_image=args.coding_image,
+                     coding_proposals_without_sandbox=args.propose_code_without_sandbox,
+                     research_network=args.research_network,
+                     research_daily_lookups=args.research_daily_lookups,
+                     llm_url=args.ollama_url,max_llm_calls=args.max_llm_calls,
+                     fleet_config_path=args.gemini_config,
+                     gemini_model=args.gemini_free_model,
+                     gemini_confirmed_free_tier=args.gemini_confirmed_free_tier,
+                     gemini_day_limit=args.gemini_daily_requests,
+                     gemini_minute_limit=args.gemini_minute_requests,
+                     gemini_day_token_limit=args.gemini_daily_tokens,
+                     gemini_minute_token_limit=args.gemini_minute_tokens,
+                     gemini_probe_every=args.gemini_probe_every)
+        engine = Autogenesis(cfg)
+        try:
+            engine.run(None if args.forever else args.cycles)
+        except KeyboardInterrupt:
+            print('\nInterrupted safely. State remains persistent.')
+        finally:
+            engine.close()
+        return 0
+    if args.command=='model-plan':
+        from .fleet import FleetSettings, GeminiFleetRouter
+        from dataclasses import replace
+        settings=FleetSettings.load(args.gemini_config)
+        store=Store(args.home/'state.sqlite3')
+        try:
+            router=GeminiFleetRouter(store,replace(settings,enabled=False))
+            for row in router.plan(args.task,args.prompt_text):
+                print(f"{row['model']:<27} ceiling={row['model_ceiling']:>6} "
+                      f"request={row['requested_output_tokens']:>6} "
+                      f"input≈{row['estimated_input_tokens']:>6} {row['reason']}")
+        finally:store.close()
+        return 0
+    if args.command=='model-limits':
+        from .metadata import check_model_limits, sync_model_limits
+        from .fleet import FleetSettings
+        settings=FleetSettings.load(args.gemini_config)
+        checked=check_model_limits(settings)
+        for item in checked:
+            remote = item.get('provider_output_limit')
+            print(f"{item['model']:<27} configured={item['configured_output_limit']:<6} "
+                  f"provider={remote if remote is not None else 'unavailable'} "
+                  f"status={item['status']}")
+        if args.sync:
+            if not all(item['status']=='ok' for item in checked):
+                print('NOT SYNCED: every model must return valid metadata before any file changes.',file=sys.stderr)
+                return 2
+            backup=sync_model_limits(args.gemini_config,checked)
+            print(f'Updated {args.gemini_config} (backup: {backup})')
+        return 0 if all(item['status']=='ok' for item in checked) else 2
+    if args.command=='models':
+        from .fleet import FleetSettings, GeminiFleetRouter
+        settings=FleetSettings.load(args.gemini_config)
+        store=Store(args.home/'state.sqlite3')
+        try:
+            # This status command never requires an API key or a network call.
+            import dataclasses
+            status_settings=dataclasses.replace(settings,enabled=False)
+            router=GeminiFleetRouter(store,status_settings)
+            print(f'Project: {settings.project}, routing: {settings.routing}, policy: {settings.policy}')
+            print(f'Gemini configured: {settings.enabled}; free-tier confirmed: {settings.free_tier_confirmed}')
+            overall=store.fleet_usage(settings.project,None,time.time(),pacific_day(time.time()))
+            print(f"Project reservations: {overall['day_requests']}/{int(settings.project_rpd*settings.safety_fraction)} today; "
+                  f"{overall['minute_requests']}/{int(settings.project_rpm*settings.safety_fraction)} per minute")
+            for m in router.status():
+                print(f"{m['model']:<27} {m['used_day']:>5}/{m['limit_day']:<5} RPD | "
+                      f"{m['used_minute']:>3}/{m['limit_minute']:<3} RPM | "
+                      f"{m['reserved_tokens_minute']:>6}/{m['limit_tpm']:<6} input-TPM | "
+                      f"output_reserved={m['reserved_output_tokens_minute']} quality={m['quality']} "
+                      f"max_output={m['max_output_tokens_cap']} enabled={m['enabled']} "
+                      f"cooldown={'yes' if m['cooldown_until']>time.time() else 'no'}")
+            return 0
+        finally: store.close()
+    if args.command in {'audit','status'}:
+        store = Store(args.home/'state.sqlite3')
+        try:
+            if args.command=='audit':
+                ok,msg = store.audit()
+                print(('PASS' if ok else 'FAIL')+': '+msg)
+                return 0 if ok else 2
+            print(f'AUTOGENESIS habitat: {args.home.resolve()}')
+            print(f'Active agents: {len(store.agents())}; experiment goals: {store.count()}')
+            print('Goal states:', {s:store.count(s) for s in ('proposed','running','needs_verification','verified','evidence_checked','rejected','blocked')})
+            print('Agents:', [(a['name'],a['role']) for a in store.agents()])
+            print('Legacy single-model Gemini reservations (Pacific):',store.inference_usage('gemini',pacific_day(time.time())))
+            store.fleet_initialize()
+            for p in store.db.execute('SELECT DISTINCT project FROM fleet_requests ORDER BY project'):
+                usage=store.fleet_usage(p['project'],None,time.time(),pacific_day(time.time()))
+                print(f"Gemini fleet project {p['project']}: {usage['day_requests']} requests reserved today (Pacific)")
+            for g in store.latest(7):
+                print(f'  #{g["id"]} [{g["status"]}] {g["title"]}')
+            ok,msg = store.audit()
+            print(('Ledger PASS: ' if ok else 'Ledger FAIL: ')+msg)
+            return 0 if ok else 2
+        finally:
+            store.close()
+    if args.command=='lab-check':
+        from .coding import DockerSandbox
+        checker=DockerSandbox()
+        ready=checker.available()
+        print('Coding sandbox:', 'READY' if ready else 'BLOCKED (Docker/image unavailable)')
+        print('Engine does not execute generated code outside the sandbox.')
+        print('Deep research offline source catalogue: READY')
+        print('OpenAlex bibliographic lookup: opt-in with run --research-network')
+        return 0 if ready else 2
+    if args.command=='report':
+        agent = Autogenesis(Config(home=args.home))
+        try:
+            print(agent.write_report())
+        finally:
+            agent.close()
+        return 0
+    return 1
+
+
+if __name__=='__main__':
+    sys.exit(main())

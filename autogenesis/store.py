@@ -1,0 +1,351 @@
+"""SQLite persistent state and append-only, hash-linked event ledger."""
+from __future__ import annotations
+import hashlib
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+def canon(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+
+
+def fingerprint(family: str, parameters: dict) -> str:
+    return hashlib.sha256(canon({'family': family, 'parameters': parameters}).encode()).hexdigest()
+
+
+class Store:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(str(path), timeout=10)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute('PRAGMA journal_mode=WAL')
+        self.db.execute('PRAGMA foreign_keys=ON')
+        self.db.executescript('''
+            CREATE TABLE IF NOT EXISTS agents (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL, role TEXT NOT NULL,
+                parent_id INTEGER REFERENCES agents(id),
+                born_tick INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active'
+            );
+            CREATE TABLE IF NOT EXISTS goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fingerprint TEXT NOT NULL UNIQUE,
+                family TEXT NOT NULL, domain TEXT NOT NULL,
+                title TEXT NOT NULL, hypothesis TEXT NOT NULL,
+                parameters_json TEXT NOT NULL,
+                status TEXT NOT NULL, created_tick INTEGER NOT NULL,
+                agent_id INTEGER NOT NULL REFERENCES agents(id),
+                result_json TEXT, verification_json TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS events (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                time TEXT NOT NULL, tick INTEGER NOT NULL,
+                type TEXT NOT NULL, agent_id INTEGER, goal_id INTEGER,
+                data_json TEXT NOT NULL, prev_hash TEXT NOT NULL,
+                hash TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS inference_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                provider TEXT NOT NULL,
+                model TEXT NOT NULL,
+                created_epoch REAL NOT NULL,
+                day_bucket TEXT NOT NULL,
+                reserved_tokens INTEGER NOT NULL,
+                state TEXT NOT NULL DEFAULT 'reserved',
+                error_class TEXT
+            );
+            CREATE INDEX IF NOT EXISTS ix_inference_day ON inference_attempts(provider,day_bucket);
+            CREATE INDEX IF NOT EXISTS ix_inference_minute ON inference_attempts(provider,created_epoch);
+            CREATE INDEX IF NOT EXISTS ix_goals_status ON goals(status, id);
+            CREATE INDEX IF NOT EXISTS ix_goals_family ON goals(family);
+        ''')
+        self.db.commit()
+
+    def close(self) -> None:
+        self.db.close()
+
+    def event(self, tick: int, kind: str, data: dict, *, agent_id: int | None = None,
+              goal_id: int | None = None) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        last = self.db.execute('SELECT hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
+        prev = last['hash'] if last else 'GENESIS'
+        payload = dict(time=now, tick=tick, type=kind, agent_id=agent_id,
+                       goal_id=goal_id, data_json=canon(data), prev_hash=prev)
+        digest = hashlib.sha256(canon(payload).encode('utf-8')).hexdigest()
+        self.db.execute('''INSERT INTO events(time,tick,type,agent_id,goal_id,data_json,prev_hash,hash)
+                         VALUES(:time,:tick,:type,:agent_id,:goal_id,:data_json,:prev_hash,:hash)''',
+                        {**payload, 'hash': digest})
+        self.db.commit()
+
+    def audit(self) -> tuple[bool, str]:
+        prev = 'GENESIS'
+        count = 0
+        for row in self.db.execute('SELECT * FROM events ORDER BY seq'):
+            count += 1
+            payload = {key: row[key] for key in ('time','tick','type','agent_id','goal_id','data_json','prev_hash')}
+            digest = hashlib.sha256(canon(payload).encode('utf-8')).hexdigest()
+            if prev != row['prev_hash'] or digest != row['hash']:
+                return False, f'ledger corruption detected at sequence {row["seq"]}'
+            prev = row['hash']
+        return True, f'{count} event records linked and valid'
+
+    def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
+        cur = self.db.execute('INSERT INTO agents(name,role,parent_id,born_tick) VALUES(?,?,?,?)',
+                              (name,role,parent_id,tick))
+        self.db.commit()
+        result = int(cur.lastrowid)
+        self.event(tick, 'agent_born', {'name': name, 'role': role, 'parent': parent_id}, agent_id=result)
+        return result
+
+    def agents(self) -> list[sqlite3.Row]:
+        return list(self.db.execute("SELECT * FROM agents WHERE status='active' ORDER BY id"))
+
+    def has_role(self, role: str) -> bool:
+        return any(a['role'] == role for a in self.agents())
+
+    def role_id(self, role: str) -> int | None:
+        for agent in self.agents():
+            if agent['role'] == role:
+                return int(agent['id'])
+        return None
+
+    def add_goal(self, tick: int, agent_id: int, candidate: dict) -> int:
+        now = datetime.now(timezone.utc).isoformat()
+        fp = fingerprint(candidate['family'], candidate['parameters'])
+        cur = self.db.execute('''INSERT INTO goals(fingerprint,family,domain,title,hypothesis,
+                    parameters_json,status,created_tick,agent_id,created_at)
+                    VALUES(?,?,?,?,?,?,'proposed',?,?,?)''',
+                    (fp, candidate['family'], candidate['domain'], candidate['title'],
+                     candidate['hypothesis'], canon(candidate['parameters']), tick, agent_id, now))
+        self.db.commit()
+        goal_id = int(cur.lastrowid)
+        self.event(tick, 'goal_self_generated', candidate, agent_id=agent_id, goal_id=goal_id)
+        return goal_id
+
+    def exists(self, family: str, parameters: dict) -> bool:
+        return self.db.execute('SELECT 1 FROM goals WHERE fingerprint=?',
+                               (fingerprint(family, parameters),)).fetchone() is not None
+
+    def count(self, status: str | None = None) -> int:
+        if status is None:
+            return int(self.db.execute('SELECT COUNT(*) FROM goals').fetchone()[0])
+        return int(self.db.execute('SELECT COUNT(*) FROM goals WHERE status=?', (status,)).fetchone()[0])
+
+    def counts_by_family(self) -> dict[str, int]:
+        return {r['family']: int(r['n']) for r in self.db.execute(
+            'SELECT family, COUNT(*) n FROM goals GROUP BY family')}
+
+    def pending(self) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM goals WHERE status='needs_verification' ORDER BY id LIMIT 1").fetchone()
+
+    def latest(self, limit: int = 10) -> list[sqlite3.Row]:
+        return list(self.db.execute('SELECT * FROM goals ORDER BY id DESC LIMIT ?', (limit,)))
+
+    def verified(self, limit: int = 100) -> list[sqlite3.Row]:
+        return list(self.db.execute("SELECT * FROM goals WHERE status='verified' ORDER BY id DESC LIMIT ?", (limit,)))
+
+    def update_goal(self, goal_id: int, status: str, *, result: dict | None = None,
+                    verification: dict | None = None) -> None:
+        self.db.execute('''UPDATE goals SET status=?, result_json=COALESCE(?,result_json),
+                           verification_json=COALESCE(?,verification_json) WHERE id=?''',
+                        (status, canon(result) if result is not None else None,
+                         canon(verification) if verification is not None else None, goal_id))
+        self.db.commit()
+
+    def today_count(self) -> int:
+        day = datetime.now(timezone.utc).date().isoformat()
+        return int(self.db.execute("SELECT COUNT(*) FROM events WHERE type='goal_self_generated' AND substr(time,1,10)=?", (day,)).fetchone()[0])
+
+    def latest_tick(self) -> int:
+        r = self.db.execute('SELECT MAX(tick) FROM events').fetchone()[0]
+        return int(r) if r is not None else 0
+
+    def reserve_inference(self, *, provider: str, model: str, now: float, day_bucket: str,
+                          reserved_tokens: int, day_limit: int, minute_limit: int,
+                          day_token_limit: int, minute_token_limit: int) -> tuple[int | None,str]:
+        """Persist attempts BEFORE I/O; unknown/failed calls remain charged to local caps."""
+        if reserved_tokens <= 0 or now <= 0:
+            raise ValueError('invalid reservation')
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            d = self.db.execute('''SELECT COUNT(*) n, COALESCE(SUM(reserved_tokens),0) t
+                  FROM inference_attempts WHERE provider=? AND day_bucket=?''',
+                  (provider,day_bucket)).fetchone()
+            m = self.db.execute('''SELECT COUNT(*) n, COALESCE(SUM(reserved_tokens),0) t
+                  FROM inference_attempts WHERE provider=? AND created_epoch>?''',
+                  (provider,now-60)).fetchone()
+            if d['n'] >= day_limit: why = 'daily_requests'
+            elif m['n'] >= minute_limit: why = 'minute_requests'
+            elif d['t']+reserved_tokens > day_token_limit: why = 'daily_tokens'
+            elif m['t']+reserved_tokens > minute_token_limit: why = 'minute_tokens'
+            else: why = ''
+            if why:
+                self.db.rollback()
+                return None,why
+            row = self.db.execute('''INSERT INTO inference_attempts
+                (provider,model,created_epoch,day_bucket,reserved_tokens)
+                VALUES(?,?,?,?,?)''', (provider,model,now,day_bucket,reserved_tokens))
+            self.db.commit()
+            return int(row.lastrowid),''
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    def finish_inference(self, attempt_id: int, state: str, error_class: str = '') -> None:
+        if state not in ('success','failed'):
+            raise ValueError('unsupported terminal inference state')
+        self.db.execute('''UPDATE inference_attempts SET state=?,error_class=?
+                        WHERE id=? AND state='reserved' ''',
+                        (state,error_class[:80],attempt_id))
+        self.db.commit()
+
+    def inference_usage(self, provider: str, day: str) -> dict:
+        row = self.db.execute('''SELECT COUNT(*) n,COALESCE(SUM(reserved_tokens),0) t
+                FROM inference_attempts WHERE provider=? AND day_bucket=?''',
+                (provider,day)).fetchone()
+        return {'attempts':int(row['n']), 'reserved_tokens':int(row['t'])}
+
+    def reserve_external_lookup(self,provider:str,now:float,*,day_limit:int=20,
+                                minute_limit:int=2) -> tuple[bool,str]:
+        """Durably reserve optional bibliography lookups BEFORE network I/O."""
+        if provider!='openalex' or now<=0 or day_limit<1 or minute_limit<1:
+            raise ValueError('invalid external lookup reservation')
+        day=datetime.fromtimestamp(now,timezone.utc).date().isoformat()
+        self.db.execute('''CREATE TABLE IF NOT EXISTS external_lookups (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,provider TEXT NOT NULL,
+             created_epoch REAL NOT NULL,utc_day TEXT NOT NULL)''')
+        self.db.commit()
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            n=self.db.execute('SELECT COUNT(*) FROM external_lookups WHERE provider=? AND utc_day=?',
+                              (provider,day)).fetchone()[0]
+            m=self.db.execute('SELECT COUNT(*) FROM external_lookups WHERE provider=? AND created_epoch>?',
+                              (provider,now-60)).fetchone()[0]
+            if n>=day_limit or m>=minute_limit:
+                self.db.rollback()
+                return False,'daily_quota' if n>=day_limit else 'minute_quota'
+            self.db.execute('INSERT INTO external_lookups(provider,created_epoch,utc_day) VALUES(?,?,?)',
+                            (provider,now,day))
+            self.db.commit()
+            return True,'reserved'
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    # v0.3 Gemini fleet ledger, isolated from legacy v0.2 single-model caps.
+    # Configure one shared SQLite habitat for all processes using the SAME Google project.
+    def fleet_initialize(self) -> None:
+        self.db.executescript('''
+            CREATE TABLE IF NOT EXISTS fleet_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project TEXT NOT NULL, model TEXT NOT NULL,
+                created_epoch REAL NOT NULL, pacific_day TEXT NOT NULL,
+                reserved_tokens INTEGER NOT NULL,
+                state TEXT NOT NULL DEFAULT 'reserved',
+                error_class TEXT NOT NULL DEFAULT '', http_status INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS fleet_day ON fleet_requests(project,pacific_day,model);
+            CREATE INDEX IF NOT EXISTS fleet_time ON fleet_requests(project,created_epoch,model);
+            CREATE TABLE IF NOT EXISTS fleet_cooldowns (
+                project TEXT NOT NULL, model TEXT NOT NULL,
+                until_epoch REAL NOT NULL, reason TEXT NOT NULL,
+                PRIMARY KEY (project,model)
+            );
+        ''')
+        columns={r['name'] for r in self.db.execute('PRAGMA table_info(fleet_requests)')}
+        if 'input_reserved_tokens' not in columns:
+            self.db.execute('ALTER TABLE fleet_requests ADD COLUMN input_reserved_tokens INTEGER')
+        if 'output_reserved_tokens' not in columns:
+            self.db.execute('ALTER TABLE fleet_requests ADD COLUMN output_reserved_tokens INTEGER')
+        # Historical fleet records only had a combined reservation; charge it
+        # entirely as input instead of silently clearing the legacy usage.
+        self.db.execute("UPDATE fleet_requests SET input_reserved_tokens=reserved_tokens, output_reserved_tokens=0 WHERE input_reserved_tokens IS NULL")
+        self.db.commit()
+
+    def fleet_usage(self, project: str, model: str | None, now: float, day: str) -> dict:
+        clause = 'AND model=?' if model is not None else ''
+        params = (project,model) if model is not None else (project,)
+        d = self.db.execute(f"""SELECT COUNT(*) n,
+                   COALESCE(SUM(COALESCE(input_reserved_tokens,reserved_tokens)),0) inp,
+                   COALESCE(SUM(COALESCE(output_reserved_tokens,0)),0) out
+              FROM fleet_requests WHERE project=? {clause} AND pacific_day=?""",
+              (*params,day)).fetchone()
+        m = self.db.execute(f"""SELECT COUNT(*) n,
+                   COALESCE(SUM(COALESCE(input_reserved_tokens,reserved_tokens)),0) inp,
+                   COALESCE(SUM(COALESCE(output_reserved_tokens,0)),0) out
+              FROM fleet_requests WHERE project=? {clause} AND created_epoch>? AND created_epoch<=?""",
+              (*params,now-60,now)).fetchone()
+        return {'day_requests':int(d['n']), 'day_tokens':int(d['inp'])+int(d['out']),
+                'minute_requests':int(m['n']), 'minute_tokens':int(m['inp'])+int(m['out']),
+                'day_input_tokens':int(d['inp']), 'day_output_tokens':int(d['out']),
+                'minute_input_tokens':int(m['inp']), 'minute_output_tokens':int(m['out'])}
+
+    def fleet_reserve(self, settings, model, *, now:float,
+                      reserved_tokens:int|None=None,input_tokens:int|None=None,
+                      output_tokens:int|None=None) -> tuple[int | None,str]:
+        from .fleet import effective
+        from .inference import pacific_day
+        if input_tokens is None and output_tokens is None:
+            # Legacy compatibility: old caller combined all tokens; reserve
+            # those as input to avoid a falsely permissive quota migration.
+            input_tokens=reserved_tokens
+            output_tokens=0
+        if (type(input_tokens) is not int or type(output_tokens) is not int or
+            input_tokens < 1 or output_tokens < 0 or now <= 0):
+            raise ValueError('invalid quota reservation')
+        total=input_tokens+output_tokens
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            day=pacific_day(now)
+            own=self.fleet_usage(settings.project,model.id,now,day)
+            aggregate=self.fleet_usage(settings.project,None,now,day)
+            checks = (
+                ('model_rpd',own['day_requests']+1,effective(model.rpd,settings.safety_fraction)),
+                ('model_rpm',own['minute_requests']+1,effective(model.rpm,settings.safety_fraction)),
+                ('model_tpm',own['minute_input_tokens']+input_tokens,effective(model.tpm,settings.safety_fraction)),
+                ('project_rpd',aggregate['day_requests']+1,effective(settings.project_rpd,settings.safety_fraction)),
+                ('project_rpm',aggregate['minute_requests']+1,effective(settings.project_rpm,settings.safety_fraction)),
+                ('project_tpm',aggregate['minute_input_tokens']+input_tokens,effective(settings.project_tpm,settings.safety_fraction)),
+                ('local_output_tpm',aggregate['minute_output_tokens']+output_tokens,
+                    effective(settings.project_output_tpm,settings.safety_fraction)),
+            )
+            for name,used,cap in checks:
+                if used>cap:
+                    self.db.rollback()
+                    return None,name
+            cooldown=self.fleet_cooldown(settings.project,model.id)
+            if cooldown>now:
+                self.db.rollback()
+                return None,'cooldown'
+            cursor=self.db.execute("""INSERT INTO fleet_requests(project,model,created_epoch,
+                      pacific_day,reserved_tokens,input_reserved_tokens,output_reserved_tokens)
+                      VALUES (?,?,?,?,?,?,?)""",
+                      (settings.project,model.id,now,day,total,input_tokens,output_tokens))
+            self.db.commit()
+            return int(cursor.lastrowid),''
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    def fleet_finish(self,request_id:int,state:str,error_class:str='',http_status:int=0) -> None:
+        if state not in ('success','failed'): raise ValueError('invalid fleet request state')
+        self.db.execute('''UPDATE fleet_requests SET state=?,error_class=?,http_status=?
+               WHERE id=? AND state='reserved' ''',
+               (state,error_class[:70],int(http_status),request_id))
+        self.db.commit()
+
+    def fleet_cooldown(self,project:str,model:str) -> float:
+        row=self.db.execute('SELECT until_epoch FROM fleet_cooldowns WHERE project=? AND model=?',
+                            (project,model)).fetchone()
+        return float(row[0]) if row else 0.0
+
+    def fleet_set_cooldown(self,project:str,model:str,until_epoch:float,reason:str) -> None:
+        self.db.execute('''INSERT INTO fleet_cooldowns(project,model,until_epoch,reason)
+                VALUES(?,?,?,?) ON CONFLICT(project,model) DO UPDATE SET
+                until_epoch=MAX(until_epoch,excluded.until_epoch),reason=excluded.reason''',
+                (project,model,until_epoch,reason[:70]))
+        self.db.commit()

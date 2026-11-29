@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "project": "my-google-ai-studio-project",
+  "enabled": true,
+  "free_tier_confirmed": false,
+  "api_key_env": "GEMINI_API_KEY",
+  "routing": "gemini_first",
+  "policy": "balanced",
+  "safety_fraction": 0.9,
+  "project_rpm": 30,
+  "project_tpm": 300000,
+  "project_rpd": 3000,
+  "max_attempts_per_cycle": 2,
+  "models": [
+    {
+      "id": "gemini-3.1-flash-lite",
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500,
+      "quality": 2,
+      "max_output_tokens": 65536,
+      "enabled": true
+    },
+    {
+      "id": "gemini-3.5-flash-lite",
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500,
+      "quality": 2,
+      "max_output_tokens": 65536,
+      "enabled": true
+    },
+    {
+      "id": "gemini-2.5-flash",
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "quality": 3,
+      "max_output_tokens": 65536,
+      "enabled": true
+    },
+    {
+      "id": "gemini-2.5-flash-lite",
+      "rpm": 10,
+      "tpm": 250000,
+      "rpd": 20,
+      "quality": 2,
+      "max_output_tokens": 65536,
+      "enabled": true
+    },
+    {
+      "id": "gemini-3-flash-preview",
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "quality": 4,
+      "max_output_tokens": 65536,
+      "enabled": true
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "quality": 4,
+      "max_output_tokens": 65536,
+      "enabled": true
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "quality": 5,
+      "max_output_tokens": 65536,
+      "enabled": true
+    },
+    {
+      "id": "gemma-4-26b-a4b-it",
+      "rpm": 30,
+      "tpm": 16000,
+      "rpd": 14400,
+      "quality": 2,
+      "max_output_tokens": 32768,
+      "enabled": true
+    },
+    {
+      "id": "gemma-4-31b-it",
+      "rpm": 30,
+      "tpm": 16000,
+      "rpd": 14400,
+      "quality": 3,
+      "max_output_tokens": 32768,
+      "enabled": true
+    }
+  ],
+  "task_output_tokens": {
+    "ideation": 4096,
+    "complex_ideation": 8192,
+    "coding": 32768,
+    "deep_research": 65536
+  },
+  "project_output_tpm": 262144
+}

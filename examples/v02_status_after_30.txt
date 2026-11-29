@@ -1,0 +1,13 @@
+AUTOGENESIS habitat: /mnt/data/autogenesis_v02_demo
+Active agents: 3; experiment goals: 30
+Goal states: {'proposed': 0, 'running': 0, 'needs_verification': 2, 'verified': 28, 'rejected': 0}
+Agents: [('origin', 'generalist'), ('skeptic-3', 'skeptic'), ('archivist-8', 'archivist')]
+Gemini budget usage today (Pacific): {'attempts': 0, 'reserved_tokens': 0}
+  #30 [needs_verification] Characterize multiplication by 65 modulo 139
+  #29 [needs_verification] Characterize multiplication by 62 modulo 178
+  #28 [verified] Characterize multiplication by 36 modulo 109
+  #27 [verified] Explore affine dynamics modulo 28: a=27, c=10
+  #26 [verified] Compare two sorting procedures on pattern 3, n=42
+  #25 [verified] Characterize multiplication by 31 modulo 119
+  #24 [verified] Characterize multiplication by 122 modulo 199
+Ledger PASS: 128 event records linked and valid

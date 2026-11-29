@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autogenesis-research"
+version = "0.4.0"
+description = "Autonomous coding laboratory and evidence-grounded research civilization"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "AUTOGENESIS project"}]
+dependencies = []
+
+[project.scripts]
+autogenesis = "autogenesis.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["autogenesis*"]

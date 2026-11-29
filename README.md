@@ -1,0 +1,112 @@
+# AUTOGENESIS v0.4.0 — Autonomous coding and evidence research
+
+AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
+
+- **Autonomous coding**: chooses one of six self-generated programming challenges, asks a model to author a candidate implementation, stores the source with a SHA-256 provenance record, executes its tests **only inside a hardened, network-disabled Docker container**, and independently verifies another hidden test batch. With no model, it can use a clearly identified seed implementation. With no sandbox, it cannot run untrusted code and will not label it verified.
+- **Deep research**: creates evidence catalogues from existing, independently verified computational experiments; optionally performs limited read-only OpenAlex searches for bibliographic records and indexed abstracts; requests a model-generated synthesis; validates citation identifiers, stores the dossier, and checks local source snapshots and hashes. The final status is **`evidence_checked`**, *not* scientific fact-checked.
+
+Both labs use the existing Gemini routing and per-model quotas. This is not unrestricted AGI or unrestricted software evolution: research topic families and coding challenges are deliberately bounded, and there is **no automatic modification of the trusted orchestrator** or unattended publishing/deployment.
+
+## What is included
+
+- Python 3.11+; standard library only; no cloud service required to run the four original labs and offline research.
+- Nine editable Gemini/Gemma model profiles under `config/models.example.json`, each with individual RPM, input TPM, RPD, quality and model output ceiling.
+- Quota-aware `GeminiFleetRouter.complete()` for `coding` and `deep_research`, retaining the existing ideation router. Complex task ceilings remain 32,768 (coding) and 65,536 (research); **actual short-task requests default to 6,144 and 8,192 tokens** respectively, capped again by each model's ceiling and safety budgets.
+- Persistent SQLite goals, roles, experiments, per-model usage, optional external reference-lookup quotas, hash-linked events, test and dossier artifacts.
+- Optional Ollama reasoning; on missing/unavailable AI, deterministic code seeds and a clearly labeled research inventory allow bounded offline operation.
+
+## Quick start
+
+```bash
+python -m unittest discover -s tests -v
+python -m autogenesis --home habitat lab-check
+python -m autogenesis --home habitat run --cycles 30 --interval 0
+python -m autogenesis --home habitat status
+python -m autogenesis --home habitat audit
+```
+
+`lab-check` exits with code 2 if Docker or its image is missing. Other labs continue. On a dedicated Linux mini PC, install **Docker or rootless Docker**, pre-pull `python:3.11-alpine` manually and verify the sandbox image is present:
+
+```bash
+docker image pull python:3.11-alpine
+python -m autogenesis --home habitat lab-check
+```
+
+The coding laboratory **never falls back to executing generated Python on the host**. For explicitly collecting source proposals without a sandbox, use `run --propose-code-without-sandbox`: such goals will be recorded `blocked`, not verified.
+
+## Enable the Gemini fleet
+
+```bash
+cp config/models.example.json config/models.user.json
+# Edit each model's RPM / TPM / RPD to match your actual AI Studio project.
+# Ensure your project is unbilled, verify free-tier model availability,
+# then set free_tier_confirmed=true in the USER configuration.
+export GEMINI_API_KEY='YOUR_PRIVATE_KEY'
+python -m autogenesis --home habitat model-plan --gemini-config config/models.user.json --task coding
+python -m autogenesis --home habitat model-limits --gemini-config config/models.user.json
+python -m autogenesis --home habitat run --gemini-config config/models.user.json --cycles 25 --interval 5
+```
+
+To run continuously on a dedicated mini PC:
+
+```bash
+python -m autogenesis --home habitat run --gemini-config config/models.user.json \
+  --forever --interval 60 --daily-limit 100 --max-experiments 1000000
+```
+
+No API keys belong in JSON, artifacts or Git. **Confirm the Google project is not billed** before enabling the model fleet. The program's quota counters are **not** authoritative Google meters and cannot guarantee zero charges on a billable project. Verify model IDs, access and quotas with AI Studio or the metadata CLI; documented capacities do not imply account access.
+
+For optional literature metadata/abstract retrieval, add `--research-network --research-daily-lookups 20`. Requests go only to the fixed OpenAlex endpoint, with a local persisted quota and no OpenAlex API key. The default is **offline**. Online metadata is not equivalent to reading or independently validating complete papers.
+
+## Commands and controls
+
+```text
+run                     autonomous experimentation loop
+models                  fleet quotas, model utilization and cooldowns
+model-plan              preview actual requested output token budgets
+model-limits            read provider maximum output capacities; --sync creates backup
+status                  inspect active roles, goals, pending work and ledger
+report                  write derived digest in habitat/reports/latest.md
+audit                   verify hash-linked event chain
+lab-check               report container availability; execute no generated code
+```
+
+Run flags: `--no-coding`, `--coding-image`, `--propose-code-without-sandbox`, `--research-network`, `--research-daily-lookups`, plus the v0.3.3 fleet, Ollama and experiment-budget flags. Help: `python -m autogenesis run --help`. `--home` is a **global argument** that must precede the subcommand.
+
+## Evidence distinctions
+
+| Outcome | Meaning |
+|---|---|
+| `verified` | Independent finite numerical check or coding hidden test batch passed; no general proof claimed |
+| `evidence_checked` | Research dossier's citations, recorded local source snapshots and hash passed structural checks; *no semantic/scientific fact-check* |
+| `needs_verification` | Finished work awaiting independently checked evidence |
+| `blocked` | Execution not possible under current boundaries (e.g., sandbox/evidence missing) |
+| `rejected` | Failed tests, invalid proposal, or interrupted goal |
+
+`evidence_checked` is intentionally separate from `verified` so bibliography consistency is never confused with scientific truth. A generated research claim may remain wrong despite valid citations; independent primary-source review is required for publication-quality conclusions.
+
+## Security and limitations
+
+- Docker is a security-critical dependency: prefer a **disposable dedicated machine with rootless Docker**, a pinned trusted image, and no sensitive credentials accessible to the Docker daemon. Docker socket membership can confer host-level privileges. The orchestrator does not pass API keys or environment secrets into the candidate container.
+- Each coding candidate is parsed on the host but **never evaluated or imported there**. It is run with no network, read-only mounts, no additional Linux capabilities, a non-root identity, and CPU, memory, process, time and output limits. The static syntax filter is **not** itself a security sandbox.
+- The Docker image must already exist locally (`--pull=never`); the agent does not pull images or install packages. The coding lab was tested with a mock execution adapter because this build environment has no Docker daemon; **live Docker isolation is not verified here**.
+- All research network access is opt-in, sourced from an allowlisted endpoint; metadata or abstracts should be treated as untrusted material. Research output is not a replacement for expert review.
+- Reusing a single Google project across several machines with separate SQLite habitats requires an external central quota coordinator. This package enforces only limits recorded in its own habitat.
+- Autonomous experiments use a bounded list of domain families, not a self-generated unrestricted tool ecosystem. Model-created source never patches the trusted kernel or deploys itself.
+
+## Directory map
+
+| Component | Purpose |
+|---|---|
+| `autogenesis/coding.py` | Challenge specifications, trusted oracle, static gate, Docker execution, hidden tests |
+| `autogenesis/research.py` | Local and optional OpenAlex evidence, synthesis, citation validation, dossier persistence |
+| `autogenesis/engine.py` | Self-generated goal selection, lab scheduling, specialist roles, independent verification |
+| `autogenesis/fleet.py` | Gemini model selection, task-specific output targets, local quota accounting |
+| `autogenesis/inference.py` | Gemini client and legacy routing |
+| `autogenesis/store.py` | SQLite state, hash-ledger, cloud and research lookup reservations |
+| `config/models.example.json` | Nine customizable per-model profiles |
+| `docs/CODING_LAB.md` | Threat model, setup and verification criteria |
+| `docs/RESEARCH_LAB.md` | Scope, evidence labels and network behavior |
+| `docs/VERIFICATION_v040.md` | Test matrix and exercised limitations |
+
+The `habitat` directory is persistent state and should not be copied into source control. No external deployment, PR creation, or unbounded cloud inference occurs without explicit configuration.

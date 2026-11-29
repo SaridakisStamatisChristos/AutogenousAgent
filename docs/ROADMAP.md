@@ -1,0 +1,59 @@
+# AUTOGENESIS research roadmap
+
+## Milestone 0 — autonomous organism (implemented in v0.1)
+
+- [x] No externally specified task necessary
+- [x] Independent hypothesis and experiment selection within predefined bounded domains
+- [x] Persistent evidence and hash-linked event journal
+- [x] Workload-triggered specialist birth and actual specialization
+- [x] Independent mathematical verification
+- [x] Budget ceilings, restart/resume behavior
+- [x] Zero external API dependency by default
+- [x] Optional local Ollama JSON ideation
+- [x] Unit/integration tests
+
+## Milestone 0.2 — hybrid intelligence (implemented in v0.2)
+
+- [x] Local Ollama-first and opt-in Gemini structured ideation
+- [x] Offline procedural fallback with no required API
+- [x] Persistent per-minute/day attempt and estimated-token reservations
+- [x] Explicit cloud free-tier operator confirmation; secret via environment only
+- [x] Validated model outputs and conservative provider transport
+- [x] Mocked provider tests and regressions
+- [ ] Real API integration test on operator-owned *confirmed free-only* project
+- [ ] Authoritative free/billability verification (not currently possible from this router)
+
+## Milestone 1 — better curiosity and science
+
+- [ ] Outcome-trained novelty/utility/information-gain model, with falsifiable evaluations
+- [ ] Contradiction detection and hypothesis revision rather than isolated independent sampling
+- [ ] Agent retirement/merger driven by productivity, not only agent birth
+- [ ] Backlog fairness, work leases, crash-atomic state plus event writes
+- [ ] Statistical performance benchmarking and multiple-comparison safeguards
+- [ ] Real knowledge corpus with source citation, freshness, and deduplication
+
+## Milestone 2 — general research tools
+
+- [ ] Typed tool registry plus controlled new-lab proposal protocol
+- [ ] Safe read-only online discovery and primary-source provenance
+- [ ] Further provider adapters, comparative model-quality evaluations and multi-source context routing
+- [ ] Agent budgets controlled by empirical contribution and diminishing returns
+
+## Milestone 3 — autonomous coding laboratory
+
+- [ ] Disposable, OS-isolated code execution with hard resource quotas
+- [ ] Self-invented software problems, tests, benchmark harness, adversarial review
+- [ ] Agent-authored code candidates gated behind isolated testing and review
+- [ ] GitHub archival into draft PRs, never automatic merges to protected branches
+
+## Milestone 4 — open-ended research civilization
+
+- [ ] Variable topology with births, retirement, groups, and multiple competing priorities
+- [ ] Co-evolution of tools and questions without allowing privilege escalation
+- [ ] Causal evidence tracking and cross-agent credit assignment
+- [ ] Distinguish open-ended diversity from random change with strong baselines
+- [ ] Long-horizon trials (weeks) with honest failure accounting and independent audits
+
+## Explicit non-goals for current release
+
+Claims of consciousness, AGI, general recursive self-improvement, limitless real-world autonomy, or guaranteed scientific breakthroughs.

@@ -1,0 +1,59 @@
+# Mini-PC deployment guide (Linux)
+
+This setup does not require a cloud service or paid model API. AUTOGENESIS v0.1 can perform its bounded internal research without inference. A locally installed Ollama model is optional.
+
+## Recommended deployment posture
+
+- Dedicated non-root Linux user named `autogenesis` (or another unprivileged service user).
+- Install the project in `/opt/autogenesis` and writable state in `/var/lib/autogenesis`.
+- Run the unit only after the `unittest` suite passes on the target Python interpreter.
+- Keep the systemd unit `PrivateNetwork=true` for the non-model default. For Ollama networking, a separate carefully restricted network service configuration is necessary; do **not** change this without reviewing permissions.
+- Decide experiment caps before beginning a persistent run. Increasing `--max-experiments` requires service restart.
+- Verify with `status` and `audit` from a terminal with access to the state directory.
+
+## Illustrative setup (administrator reviews commands before executing)
+
+```bash
+sudo useradd --system --create-home --shell /usr/sbin/nologin autogenesis
+sudo mkdir -p /opt/autogenesis /var/lib/autogenesis
+sudo chown -R autogenesis:autogenesis /var/lib/autogenesis
+# Copy this source tree into /opt/autogenesis first; ensure normal users cannot modify service code.
+sudo cp deploy/autogenesis.service /etc/systemd/system/autogenesis.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now autogenesis
+sudo journalctl -u autogenesis -n 50 --no-pager
+```
+
+The sample unit uses `/usr/bin/python3`, which **must be Python 3.11+**. Distributions may require you to modify the Python path. `systemd` hardening directives vary by distribution. These commands are not run by the project installer. Confirm paths before enabling.
+
+## Restart and inspection
+
+```bash
+sudo systemctl stop autogenesis
+cd /opt/autogenesis
+sudo -u autogenesis /usr/bin/python3 -m autogenesis --home /var/lib/autogenesis status
+sudo -u autogenesis /usr/bin/python3 -m autogenesis --home /var/lib/autogenesis audit
+sudo systemctl start autogenesis
+```
+
+Be cautious about remote SSH, physical heat, power supply stability, disk space, and OS upgrades on an always-on mini PC. SQLite's WAL files should not be deleted while an instance is operating.
+
+## Gemini-enabled service (v0.3.3)
+
+`deploy/autogenesis.service` is deliberately **offline** (`PrivateNetwork=true`),
+so it cannot call Gemini. For Gemini use `deploy/autogenesis-gemini.service`.
+The administrator must verify that the API project is unbilled/free-tier for
+all enabled models; configure `config/models.user.json`, and create
+`/etc/autogenesis/gemini.env` containing `GEMINI_API_KEY=YOUR_KEY` with
+permissions `0600` and root ownership. Never add that environment file to Git.
+The service uses outbound networking, and the OS account needs write access to
+`/var/lib/autogenesis`. Install with administrator review; no installation or
+service enablement is performed automatically by this source distribution.
+
+## v0.4 — Running the new laboratories
+
+The new coding module requires Docker with a **locally pre-pulled** trusted Python image; test the exact CLI and image on the intended mini PC. Docker authorization is a privileged host capability: prefer rootless Docker and a dedicated disposable host. Granting the `autogenesis` account Docker socket access can give it host-level control and must not be done casually on a computer holding sensitive data.
+
+The existing `autogenesis-gemini.service` retains its hardened unprivileged user, which is normally unable to reach a Docker daemon. Thus coding is **disabled in that service by default** via the `--no-coding` flag in the v0.4 example. Manual testing outside systemd is recommended until the Docker socket and permissions are deliberately reviewed. Do not remove `ProtectSystem`, `ProtectHome`, or `PrivateTmp` blindly. A future service may isolate coding workers on a separate machine or rootless daemon with scoped socket exposure.
+
+`--research-network` opts into OpenAlex bibliographic lookups, with an on-disk daily cap. In the offline service with `PrivateNetwork=true`, the process cannot reach OpenAlex (and the flag is omitted). In the Gemini service, model HTTPS is enabled and OpenAlex remains opt-in. The model fleet and the optional literature API use separate persistent local quotas.
