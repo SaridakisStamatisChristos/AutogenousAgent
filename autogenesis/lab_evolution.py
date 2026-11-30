@@ -65,7 +65,7 @@ def approval_data(item,runs,env):
     compiled,missing=d.compile_plan(item["plan"],env["capabilities"])
     if missing:raise ValueError("missing reviewed capability")
     return {"digest":item["digest"],"authority":"local_operator","runs":runs,
-            "compiled_sha256":d.digest(compiled),"environment":env,"environment_sha256":d.digest(env),
+            "compiled_sha256":d.digest(compiled),"review_sha256":d.digest(item["review"]),"environment":env,"environment_sha256":d.digest(env),
             "total_budget":runs*2*item["plan"]["budget"]["per_partition"]}
 
 def action_data(item,action):
@@ -103,7 +103,9 @@ def _validate_result(item,dispatch,data):
             if key in prior:raise ValueError("fixture overlap")
             prior.add(key)
             worker=row["worker"]
-            if type(worker) is not dict or set(worker)!={"state","reason","observation"}:raise ValueError("worker schema")
+            if (type(worker) is not dict or set(worker)!={"state","reason","observation","wall_ns"}
+                or type(worker["wall_ns"]) is not int or not 1<=worker["wall_ns"]<2**63
+                or len(d.canonical(worker["observation"]))>d.MAX_WORKER_OUTPUT):raise ValueError("worker schema")
             if worker["state"]=="observed":
                 equal(worker["reason"],"")
                 valid=v.check(item["plan"],case,worker["observation"])
@@ -304,9 +306,25 @@ def utility(items):
         verified=sum(r["state"]=="verified" for r in runs)
         checked=sum(r["result"].get("checked_cases",0) for r in runs if r["result"])
         counterexamples=sum(len(r["result"].get("counterexamples",[])) for r in runs if r["result"])
-        cost=sum(r["cost"] for r in runs)
+        cost=sum(r["cost"] for r in runs);wall=0;findings={}
+        for r in runs:
+            if not r["result"]:continue
+            for part in r["result"].get("partitions",[]):
+                for row in part["rows"]:
+                    worker=row["worker"];wall+=worker["wall_ns"]
+                    if not row["verified"]:continue
+                    out=worker["observation"]["output"]
+                    if domain=="symbolic_proof":
+                        state=out["state"];findings[state]=findings.get(state,0)+1
+                    elif domain=="algorithm_benchmark":
+                        state=out["project"]["state"];findings[state]=findings.get(state,0)+1
+                        for case in out["extra"]:
+                            key="extra_"+case["state"];findings[key]=findings.get(key,0)+1
+                    elif domain=="simulation_statistics":
+                        findings["observed_residue_coverage"]=findings.get("observed_residue_coverage",0)+out["coverage"]
+                    else:findings["exact_optima"]=findings.get("exact_optima",0)+1
         result.append({"domain":domain,"proposals":len(subset),"verified_runs":verified,"checked_cases":checked,
-                       "counterexamples":counterexamples,"charged_work":cost})
+                       "counterexamples":counterexamples,"charged_work":cost,"worker_wall_ns":wall,"research_findings":findings})
     return result
 
 def propose_running(engine):
@@ -326,9 +344,12 @@ def propose_running(engine):
         for _,__,___,____,_____,u,src in sorted(ranked,key=lambda x:x[:5]):
             domain=u["domain"];previous=[x for x in items.values() if x["plan"]["domain"]==domain]
             parent=previous[-1]["digest"] if previous else None
-            p=d.proposal(domain,scale=3+u["proposals"]%6,parent=parent)
-            if d.digest(d.normalize(p)) not in items:
-                return submit(store,p,origin="procedural",src=src)
+            scale=3+u["proposals"]%6
+            # Actual typed search; evidence selects transfer family, history
+            # selects revision scale. Negative candidates remain in the journal.
+            for p in d.discover(domain,scale=scale,parent=parent):
+                if d.digest(p) not in items:
+                    return submit(store,p,origin="procedural",src=src)
     return None
 
 def step(engine):
@@ -356,7 +377,7 @@ def catalog(store,after=0,limit=20):
                      "environment_current":None if not it["approval"] else d.same(it["approval"]["environment"],w.environment())})
         if len(rows)>=limit:break
     stats=utility(items)
-    recommendations=[{"domain":x["domain"],"action":"review_revision" if x["counterexamples"] else
+    recommendations=[{"domain":x["domain"],"action":"review_revision" if x["counterexamples"] or x["research_findings"].get("extra_refuted",0) else
                       "consider_more_coverage" if x["verified_runs"] else "collect_evidence",
                       "basis":x,"authority":"advisory_only"} for x in stats]
     return {"version":1,"rows":rows,"next_after":rows[-1]["seq"] if rows else after,

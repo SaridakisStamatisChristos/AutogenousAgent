@@ -37,11 +37,14 @@ def bench(p):
     row=s.selected_row(p);extra=[]
     if p["state"]=="verified" and row is not None:
         # Fixed Q partition separate from N training and final partitions.
-        for arr in ([3,-2,3,0,-1,8,7],[],[9,7,5,3,1,0,-2,-4]):
-            case=[arr];value,cost=ir.evaluate(row["program"],case)
-            expected=v.reference("sort",case)
-            extra.append({"input":case,"output":value,"cost":cost,"reference":expected,
-                          "state":"verified" if d.same(value,expected) else "refuted"})
+        for arr in ([11,-13,11,0,-1,8,7],[999],[9,7,5,3,1,0,-2,-4]):
+            case=[arr];expected=v.reference("sort",case)
+            try:
+                value,cost=ir.evaluate(row["program"],case)
+                state="verified" if d.same(value,expected) else "refuted"
+            except (ValueError,ArithmeticError,ir.ResourceLimit):
+                value=cost=None;state="unknown"
+            extra.append({"input":case,"output":value,"cost":cost,"reference":expected,"state":state})
     return {"project":p,"extra":extra}
 
 def trajectory(case):
@@ -72,7 +75,7 @@ def _proof(s):
 def execute(plan,case):
     compiled,missing=d.compile_plan(plan,[d.CAPABILITY])
     if missing:raise ValueError("unavailable operator")
-    p=compiled["plan"];values={"input":case}
+    p=compiled["plan"];d.validate_case(p["domain"],case);values={"input":case}
     funcs={"graph_adjacency_v1":graph_adjacency,"graph_weights_v1":lambda g:g["weights"],
            "independent_set_v1":independent_set,"greedy_set_v1":greedy,
            "statement_v1":_statement,"proof_search_v1":_proof,

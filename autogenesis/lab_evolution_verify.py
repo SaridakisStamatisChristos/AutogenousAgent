@@ -22,7 +22,7 @@ def simulation(c):
 def check(plan,case,obs):
     try:
         if type(obs) is not dict or set(obs)!={"output","trace"}:return False
-        p=d.normalize(plan);trace=obs["trace"];out=obs["output"]
+        p=d.normalize(plan);d.validate_case(p["domain"],case);trace=obs["trace"];out=obs["output"]
         if type(trace) is not list or len(trace)!=len(p["nodes"]):return False
         for n,t in zip(p["nodes"],trace):
             if type(t) is not dict or set(t)!={"id","sha256"} or t["id"]!=n["id"]:return False
@@ -58,14 +58,56 @@ def check(plan,case,obs):
             if pr["rank"]!=case["rank"] or pr["domain"]!="sort" or pr["budget"]!=4 or pr["policy"]!="adaptive_v1" or pr["prior"] is not None or not s.replay(pr):return False
             row=s.selected_row(pr);expected=[]
             if pr["state"]=="verified" and row:
-                for a in ([3,-2,3,0,-1,8,7],[],[9,7,5,3,1,0,-2,-4]):
-                    c=[a];val,cost=ir.evaluate(row["program"],c)
-                    ref=v.reference("sort",c)
-                    expected.append({"input":c,"output":val,"cost":cost,"reference":ref,
-                                     "state":"verified" if d.same(val,ref) else "refuted"})
+                old=v.partitions("sort",pr["rank"])
+                old_cases={ir.canonical(c) for cases in old.values() for c in cases}
+                old_cases.update(ir.canonical(c) for c in v.cases("sort",0,"discovery"))
+                old_cases.update(ir.canonical(c) for c in v.cases("sort",0,"validation",
+                    previous=v.cases("sort",0,"discovery")))
+                for a in ([11,-13,11,0,-1,8,7],[999],[9,7,5,3,1,0,-2,-4]):
+                    c=[a];ref=v.reference("sort",c)
+                    if ir.canonical(c) in old_cases:return False
+                    try:
+                        val,cost=ir.evaluate(row["program"],c)
+                        state="verified" if d.same(val,ref) else "refuted"
+                    except (ValueError,ArithmeticError,ir.ResourceLimit):
+                        val=cost=None;state="unknown"
+                    expected.append({"input":c,"output":val,"cost":cost,"reference":ref,"state":state})
             return d.same(out["extra"],expected)
         return False
     except (ValueError,TypeError,KeyError,AttributeError,RuntimeError,ArithmeticError,RecursionError):return False
+
+def reductions(domain,c):
+    if domain=="graph_optimization":
+        n=c["n"]
+        for i in range(n):
+            if n>1:
+                yield {"n":n-1,"edges":[[a-int(a>i),b-int(b>i)] for a,b in c["edges"] if i not in (a,b)],
+                       "weights":c["weights"][:i]+c["weights"][i+1:]}
+        for i in range(len(c["edges"])):
+            yield {**c,"edges":c["edges"][:i]+c["edges"][i+1:]}
+        for i,x in enumerate(c["weights"]):
+            if x>1:yield {**c,"weights":c["weights"][:i]+[x-1]+c["weights"][i+1:]}
+    elif domain in ("symbolic_proof","algorithm_benchmark"):
+        if c["rank"]:yield {"rank":c["rank"]-1}
+    else:
+        if c["steps"]>1:yield {**c,"steps":c["steps"]//2}
+        if c["seed"]:yield {**c,"seed":c["seed"]//2}
+
+
+def minimize(plan,case,obs):
+    from .lab_evolution_ops import execute
+    original=d.digest(case);attempts=0
+    while attempts<16:
+        improved=False
+        for small in reductions(plan["domain"],case):
+            if attempts>=16:break
+            attempts+=1;out=execute(plan,small)
+            if not check(plan,small,out):
+                case,obs=small,out;improved=True;break
+        if not improved:break
+    return {"case":case,"observed":obs,"original_sha256":original,"attempts":attempts,
+            "scope":"bounded deterministic strictly reducing witness search"}
+
 
 def review(plan,capabilities):
     # Falsification only, no execution authority. Unknown operators remain inert.
@@ -86,7 +128,7 @@ def review(plan,capabilities):
         if not check(p,c,obs):
             # First failing case in deterministic size/mask-ordered fixture prefix.
             return {"state":"rejected","reason":"independent fixture counterexample","missing":[],"fixtures":i+1,
-                    "mutations":0,"witness":{"case":c,"observed":obs}}
+                    "mutations":0,"witness":minimize(p,c,obs)}
         # Tamper the semantic output and the digest together; checker must not
         # mistake a consistent hash for correct mathematics.
         bad=copy.deepcopy(obs);bad["output"]=None;bad["trace"][-1]["sha256"]=d.digest(None)

@@ -12,6 +12,7 @@ MAX_CASES=4
 MAX_RUNS=8
 MAX_PROPOSALS=32
 MAX_RECORD=524288
+MAX_WORKER_OUTPUT=60*1024
 HEX=re.compile(r"[0-9a-f]{64}")
 IDENT=re.compile(r"[a-z][a-z0-9_]{0,47}")
 DOMAINS=("graph_optimization","symbolic_proof","algorithm_benchmark","simulation_statistics")
@@ -77,8 +78,8 @@ CONTRACTS=MappingProxyType({
     "simulation_statistics":(T_SIM,T_STAT,"estimate_finite_trajectory_moments","residue_trajectory","closed_form_trajectory_v1"),
 })
 # Bounded declared resource accounting units are not measured CPU instructions.
-ORACLE_COST={"graph_optimization":4096,"symbolic_proof":200000000,
-             "algorithm_benchmark":1000000000,"simulation_statistics":2048}
+ORACLE_COST=MappingProxyType({"graph_optimization":4096,"symbolic_proof":200000000,
+             "algorithm_benchmark":1000000000,"simulation_statistics":2048})
 # One case per partition for expensive domains; 2..4 for inexpensive domains.
 def estimate(domain,nodes,cases):
     return cases*(sum(OPS[n["op"]][2] if n["op"] in OPS else MAX_COST for n in nodes)+ORACLE_COST[domain])
@@ -179,7 +180,7 @@ def compile_plan(p,capabilities):
 
 def registry_digest():
     return digest({"version":VERSION,"operators":dict(OPS),"contracts":dict(CONTRACTS),
-                   "oracle_cost":ORACLE_COST,"max_cost":MAX_COST})
+                   "oracle_cost":dict(ORACLE_COST),"max_cost":MAX_COST})
 
 def fixtures(p,run,partition):
     from random import Random
@@ -210,3 +211,69 @@ def fixtures(p,run,partition):
                   "steps":s*16+j}
         out.append(case)
     return out
+
+
+
+def validate_case(domain,c):
+    if type(c) is not dict:raise ValueError("invalid input data")
+    if domain=="graph_optimization":
+        if set(c)!={"n","edges","weights"}:raise ValueError("graph fields")
+        n=integer(c["n"],1,8)
+        if type(c["weights"]) is not list or len(c["weights"])!=n:raise ValueError("weight vector")
+        for x in c["weights"]:integer(x,1,16)
+        edges=c["edges"]
+        if type(edges) is not list or len(edges)>n*(n-1)//2:raise ValueError("graph edge bound")
+        last=(-1,-1)
+        for e in edges:
+            if type(e) is not list or len(e)!=2:raise ValueError("edge arity")
+            a=integer(e[0],0,n-1);b=integer(e[1],a+1,n-1)
+            if (a,b)<=last:raise ValueError("edge order or duplicate")
+            last=(a,b)
+    elif domain in ("symbolic_proof","algorithm_benchmark"):
+        if set(c)!={"rank"}:raise ValueError("rank fields")
+        integer(c["rank"],0,127)
+    elif domain=="simulation_statistics":
+        if set(c)!={"seed","steps"}:raise ValueError("simulation fields")
+        integer(c["seed"],0,96);integer(c["steps"],1,132)
+    else:raise ValueError("unknown input contract")
+    return c
+
+
+def discover(domain,*,scale=4,parent=None):
+    """Bounded type-directed backward enumeration, sharing equal sub-DAGs.
+
+    Review and approval are separate. No inferred executable capabilities.
+    """
+    from itertools import product
+    base=proposal(domain,scale=scale,parent=parent)
+    target=tuple(base["output"]);source=tuple(base["input"])
+    def expand(ty,ancestors):
+        if ty==source:return [("input",)]
+        if ty in ancestors or len(ancestors)>=MAX_NODES:return []
+        out=[]
+        for op,(ins,ot,_) in sorted(OPS.items()):
+            if ot!=ty:continue
+            children=[expand(t,ancestors+(ty,)) for t in ins]
+            for args in product(*children):
+                out.append((op,args))
+                if len(out)>=16:return out
+        return out
+    plans=[]
+    for tree in expand(target,()):
+        nodes=[];seen={}
+        def materialize(t):
+            if t==("input",):return "input"
+            if t in seen:return seen[t]
+            op,args=t
+            parents=[materialize(a) for a in args]
+            id="n"+str(len(nodes));nodes.append(node(id,op,parents));seen[t]=id
+            return id
+        sink=materialize(tree)
+        if not 2<=len(nodes)<=MAX_NODES:continue
+        p={**base,"nodes":nodes,"sink":sink,
+           "budget":{"unit":"reviewed_work_upper_bound_v1","per_partition":estimate(domain,nodes,base["termination"]["cases"])}}
+        compiled,missing=compile_plan(p,[CAPABILITY])
+        if not missing:plans.append(compiled["plan"])
+    # The intentionally fallible greedy tactic is available for falsification,
+    # but a fresh exact candidate is preferred when the type search finds one.
+    return sorted(plans,key=lambda p:(sum(n["op"]=="greedy_set_v1" for n in p["nodes"]),digest(p)))

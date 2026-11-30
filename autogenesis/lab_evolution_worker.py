@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import platform
+import time
 from hashlib import sha256
 from . import lab_evolution_dsl as d
 from .coding import bounded_run,CodeRejected,SandboxUnavailable
@@ -48,7 +49,7 @@ def _entry(raw):
     if type(x) is not dict or set(x)!={"plan","case"}:raise ValueError("invalid worker request")
     obs=execute(x["plan"],x["case"])
     data=d.canonical(obs)
-    if len(data)>d.MAX_RECORD:raise ValueError("worker record bound")
+    if len(data)>d.MAX_WORKER_OUTPUT:raise ValueError("worker record bound")
     sys.stdout.write(data)
 
 def execute(plan,case):
@@ -60,11 +61,14 @@ def execute(plan,case):
     code="import sys; sys.path.insert(0,sys.argv[1]); from autogenesis.lab_evolution_worker import _entry; _entry(sys.argv[2])"
     env={"PATH":os.defpath,"LC_ALL":"C"}
     if os.name=="nt" and "SYSTEMROOT" in os.environ:env["SYSTEMROOT"]=os.environ["SYSTEMROOT"]
+    start=time.perf_counter_ns()
+    def result(state,reason,observation=None):
+        return {"state":state,"reason":reason,"observation":observation,"wall_ns":max(1,time.perf_counter_ns()-start)}
     try:
         p=bounded_run([sys.executable,"-I","-B","-c",code,str(Path(__file__).resolve().parent.parent),raw],
-                      env=env,timeout=plan["termination"]["timeout_seconds"],limit=d.MAX_RECORD)
-        if p.returncode:return {"state":"unknown","reason":"worker-nonzero","observation":None}
-        return {"state":"observed","reason":"","observation":d.load(p.stdout.decode("ascii"))}
-    except subprocess.TimeoutExpired:return {"state":"unknown","reason":"worker-timeout","observation":None}
-    except (OSError,SandboxUnavailable):return {"state":"unknown","reason":"worker-unavailable","observation":None}
-    except (CodeRejected,UnicodeError,ValueError):return {"state":"unknown","reason":"worker-output-invalid","observation":None}
+                      env=env,timeout=plan["termination"]["timeout_seconds"],limit=d.MAX_WORKER_OUTPUT)
+        if p.returncode:return result("unknown","worker-nonzero")
+        return result("observed","",d.load(p.stdout.decode("ascii")))
+    except subprocess.TimeoutExpired:return result("unknown","worker-timeout")
+    except (OSError,SandboxUnavailable):return result("unknown","worker-unavailable")
+    except (CodeRejected,UnicodeError,ValueError):return result("unknown","worker-output-invalid")
