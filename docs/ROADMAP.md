@@ -98,3 +98,7 @@ Three algorithm search spaces, typed exact symbolic conjecture fitting, isolated
 ## Milestone 10 — v1.5 controlled laboratory synthesis (Campaign K)
 
 Strict declarative proposals, independent review, scoped operator approval, canary/quarantine/activation/retirement and historical replay. See [Campaign K](CAMPAIGN_K.md). Campaign L is the remaining v2.0 generalized orchestration and release assurance milestone.
+
+## Milestone 2.0 — unified research orchestration (Campaign L)
+
+Implemented: strict weighted portfolios; admission pause/resume; bounded resource measurements; matched-budget held-out comparisons; direct historical upgrades and non-destructive rollback; integrated research and installed-package acceptance gates. See [the release record](CAMPAIGN_L.md) and its exact CI references. The engineering milestone does not establish open-ended scientific novelty, general intelligence, live provider availability or production uptime.

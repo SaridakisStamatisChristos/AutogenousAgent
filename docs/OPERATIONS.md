@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Architecture](ARCHITECTURE.md) · [Linux deployment](DEPLOYMENT.md) · [Verification](VERIFICATION.md)
 
-AUTOGENESIS v1.0 operates on a dedicated Linux host, with one authoritative writer for each habitat. This guide separates everyday monitoring from stopped-owner maintenance. Running a model is optional; the offline path is the safest first deployment.
+AUTOGENESIS v2.0 operates on a dedicated Linux host, with one authoritative writer for each habitat. This guide separates everyday monitoring from stopped-owner maintenance. Running a model is optional; the offline path is the safest first deployment.
 
 ## 1. Operating modes
 
@@ -145,3 +145,9 @@ Opt in with `--generalized-invention --cognitive --knowledge`; optionally combin
 ## Controlled laboratory synthesis (v1.5)
 
 Opt in with `--lab-synthesis --cognitive --knowledge`; `--lab-synthesis-model` is a separate quota-routed opt-in. The engine can propose but never approve or activate. Stop the owner before `lab-synthesis` CLI operations; inspect the digest and review, approve the explicit run scope, run the canary, and activate only after independent verification. Revocation before dispatch and drained disable/retirement preserve all evidence. See [Campaign K](CAMPAIGN_K.md).
+
+## v2.0 operator portfolios
+
+Generate and validate the example via `python -m autogenesis portfolio schema > portfolio.json` and `python -m autogenesis portfolio validate --file portfolio.json`. Run with `--profile portfolio.json --no-coding --managed`. The schema is version 1; each family has a name, integer weight (1–100), and optional lifetime `max_goals` (1–1,000,000 or null). Caps count prior goals, including those created before the profile. Relative weights express preference, not guaranteed percentages. Whole projects and operator-approved compositions retain their admission rules. A new profile applies at restart; the profile file remains an operator-managed configuration outside the snapshot, so preserve it alongside the archive and record its digest.
+
+Use `python -m autogenesis --home habitat portfolio pause`, `portfolio resume`, and `portfolio status` while the managed owner is active. Pause prevents new admissions and drains previously admitted work. The bounded local control file is archived; malformed control fails closed. A disabled coding capability can leave previously admitted code waiting; resume under an explicitly compatible reviewed configuration rather than overriding evidence or dropping tasks. Neither pause nor profile changes reset quotas. Status is read-only and advisory; use audit for evidence assurance. For archives, stop the owner and copy to a new destination; never prune the live ledger. Recover interrupted archive staging directories only after verifying no writer is using them. Restore into a new directory, validate, and explicitly choose the profile before restarting. No automatic archival deletion or rotation is enabled.

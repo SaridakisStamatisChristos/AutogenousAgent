@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
 from pathlib import Path
 from .config import Config
-from . import invention
+from . import invention, portfolio
 from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
@@ -37,6 +37,8 @@ class CycleResult:
 class Autogenesis:
     def __init__(self, config: Config):
         self.cfg = config
+        from .resources import ResourceTracker
+        self.resources=ResourceTracker() if config.portfolio is not None else None
         # The separate SQLite lock is released by the OS even after a crash.
         self._owner = exclusive_habitat(config.home)
         self._owner.__enter__()
@@ -129,6 +131,7 @@ class Autogenesis:
 
     def _first_families(self,allowed):
         allowed=tuple(allowed)
+        if self.cfg.portfolio is not None:return portfolio.priority(self,allowed)
         if not allowed or not any(f in SCIENCE_FAMILIES for f in self.cfg.enabled_labs):
             return allowed
         counts=self.store.counts_by_family()
@@ -150,7 +153,7 @@ class Autogenesis:
         else:
             allowed.extend(f for f in self.cfg.enabled_labs if self.scheduler.active_family(f)+2<=REGISTRY[f].pending_limit
                            and self._expansion_pending_cost()+2*REGISTRY[f].cost<=EXPANSION_PENDING_COST_LIMIT)
-        return allowed
+        return allowed if verification else list(portfolio.available(self,allowed))
 
     def _complete(self, task: str, prompt: str, tick: int) -> tuple[str | None,str]:
         if hasattr(self.router,'complete'):
@@ -266,6 +269,7 @@ class Autogenesis:
         p = json.loads(item['parameters_json'])
         result = json.loads(item['result_json'])
         extra_evidence={}
+        started=self.resources.start() if self.resources is not None else None
         try:
             if item['family']=='composed_lab':
                 from .lab_synthesis import authorize
@@ -303,6 +307,8 @@ class Autogenesis:
             return 'deferred'
         except Exception as exc:
             ok,reason = False, f'verification exception: {type(exc).__name__}: {str(exc)[:200]}'
+        finally:
+            if started is not None:self.resources.observe(item['family'],'verify',started)
         status = ('evidence_checked' if item['family']=='deep_research' and ok else
                   'verified' if ok else 'rejected')
         evidence = {'valid':ok,'method':reason,'verifier_agent_id':actor,
@@ -376,6 +382,8 @@ class Autogenesis:
         candidate=assemble(candidate['family'],candidate['parameters'],candidate.get('hypothesis',''))
         with self.store.atomic():
             family=candidate['family']
+            if not portfolio.allowance(self,family):raise ValueError('portfolio family disabled or budget exhausted')
+
             if family in K_FAMILIES:raise ValueError('controlled laboratory requires scoped approval dispatch')
             if family in J_FAMILIES:
                 if not self.cfg.generalized_invention:raise ValueError('generalized invention is disabled')
@@ -409,6 +417,7 @@ class Autogenesis:
         row=self.store._checked_row('goals',self.store.db.execute('SELECT * FROM goals WHERE id=?',(task.goal_id,)).fetchone())
         goal_id=task.goal_id; founder=row['agent_id']
         candidate={'family':row['family'],'parameters':json.loads(row['parameters_json']),'title':row['title']}
+        started=self.resources.start() if self.resources is not None else None
         try:
             outcome=self._run_extended_lab(goal_id,candidate,tick,task)
         except (SandboxUnavailable,EvidenceUnavailable) as exc:
@@ -443,12 +452,20 @@ class Autogenesis:
                 self.store.event(tick,'experiment_finished',outcome,agent_id=founder,goal_id=goal_id)
                 self.scheduler.finish(task,tick,success=True)
             message='experiment complete; verification pending'
+        if started is not None:self.resources.observe(candidate['family'],'execute',started)
         archivist=self.store.role_id('archivist')
         if archivist is not None and tick%5==0:
             self._report(tick,archivist)
         return CycleResult(tick,candidate['title'],message)
 
     def cycle(self) -> CycleResult:
+        if self.resources is None:return self._cycle()
+        started=self.resources.start()
+        before=self.scheduler.active_count()
+        try:return self._cycle()
+        finally:self.resources.cycle(started,max(before,self.scheduler.active_count()))
+
+    def _cycle(self) -> CycleResult:
         if self.cfg.cognitive:
             recover_round(self.store)
         tick=self.store.latest_tick()+1
@@ -471,7 +488,9 @@ class Autogenesis:
             self._birth(tick,'archivist',founder,'enough checked observations for a synthesis')
         verifier=self.store.role_id('skeptic')
         verdict=None
-        if backlog and (boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks or self.scheduler.active_family('composed_lab')):
+        # A portfolio can exhaust every admission route without advancing the ledger tick.
+        # Verify admitted work independently of new admission progress in profile mode.
+        if backlog and (self.cfg.portfolio is not None or boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks or self.scheduler.active_family('composed_lab')):
             verdict=self._verify_one(tick,verifier or founder)
         if self.cfg.invention and self.cfg.enable_coding and self.sandbox_ready:
             project=invention.pending_source(self.store)
@@ -488,6 +507,9 @@ class Autogenesis:
         # A proposal-only capability may admit a new code candidate, but cannot
         # retry a previously saved candidate until the actual sandbox recovers.
         dispatch=[f for f in allowed if f!='code_challenge' or self.sandbox_ready]
+        # Profile caps restrict admission, not execution of previously sealed goals.
+        if self.cfg.portfolio is not None:
+            dispatch.extend(f for f in self._families(verification=True) if f not in dispatch)
         if self.store.count('verified') and 'deep_research' not in dispatch:
             dispatch.append('deep_research')
         dispatch.append(invention.FAMILY)
@@ -516,6 +538,8 @@ class Autogenesis:
         # Otherwise a failed dependency could consume the entire pending queue.
         if not self.sandbox_ready and self.scheduler.active_family('code_challenge'):
             allowed=[f for f in allowed if f!='code_challenge']
+        if portfolio.control(self.cfg.home)['paused']:
+            return CycleResult(tick,None,'pause: operator admission paused')
         if self.cfg.lab_synthesis:
             # Do not spend the remaining experiment budget on unrelated work
             # while an authorized composition's verification is pending.
@@ -526,19 +550,22 @@ class Autogenesis:
             if gid is not None:return CycleResult(tick,None,'approved controlled laboratory run admitted')
             proposal=propose_running(self,tick)
             if proposal is not None:return CycleResult(self.store.latest_tick(),None,'inert controlled laboratory proposal awaiting operator')
-        if self.cfg.invention and (self.store.count()==0 or tick%3==0):
+        special=portfolio.special_eligible(self,allowed)
+        if self.cfg.invention and 'algorithm_invention' in special and (self.cfg.portfolio is not None or self.store.count()==0 or tick%3==0):
             goals=invention.admit(self,tick,founder)
             if goals:
                 return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
-        if self.cfg.generalized_invention:
+        if self.cfg.generalized_invention and special.intersection(J_FAMILIES):
             from .generalized import admit
-            gid=admit(self,tick,founder)
+            gid=admit(self,tick,founder,eligible_families=special)
             if gid is not None:return CycleResult(tick,None,'generalized invention project admitted')
         if self.cfg.research_director and tick%5!=0:
             from .director import admit
             goals=admit(self,tick,founder,allowed)
             if goals:
                 return CycleResult(tick,None,f'research director admitted: {len(goals)} goals')
+        if not allowed and self.cfg.portfolio is not None:
+            return CycleResult(tick,None,'idle: portfolio has no eligible research admission')
         if self.cfg.cognitive:
             goals = self.cognition.admit(tick,founder,allowed)
             if goals:
@@ -582,6 +609,9 @@ class Autogenesis:
                 continue
             if outcome.activity.startswith('halt:'):
                 break
+            if outcome.activity=='pause: operator admission paused' and cycles is None:
+                time.sleep(2.0)
+                continue
             if outcome.activity.startswith('idle:') and cycles is None:
                 time.sleep(max(30.0 if 'sandbox' in outcome.activity else 1.0,self.cfg.interval_seconds))
             elif (cycles is None or len(history)<cycles) and self.cfg.interval_seconds:

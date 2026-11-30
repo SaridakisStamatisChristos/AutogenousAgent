@@ -4,7 +4,7 @@
 
 ![Deployment recovery workflow](assets/recovery.svg)
 
-**Current release: v1.4.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
+**Current release: v2.0.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
 
 This setup does not require a cloud service or paid model API. AUTOGENESIS can perform its bounded internal research without inference. A locally installed Ollama model is optional.
 
@@ -119,3 +119,7 @@ Stop v1.3, preserve a verified snapshot and restore to a separate habitat before
 ## v1.5 upgrade
 
 Stop v1.4, verify an archive and restore to a separate habitat before enabling controlled laboratory synthesis. Defaults and existing service templates remain unchanged. No model-generated executable installation, additional network privilege or host fallback. See [Campaign K](CAMPAIGN_K.md).
+
+## v2.0 upgrade and rollback
+
+Stop the old owner, use its archive command to create a verified snapshot outside the habitat, and retain the exact old source/wheel plus the operator configuration. Restore into a separate new habitat using v2.0, audit it, then start with the reviewed profile and explicit limits. Never downgrade a database that has already accepted v2-only records. To roll back, restore the original archived snapshot into a separate directory with the original runtime, audit, then switch the service explicitly. This preserves original quotas and evidence but does not transfer later research into the old runtime. The service templates remain compatible; their static CI checks are not a live systemd deployment test.

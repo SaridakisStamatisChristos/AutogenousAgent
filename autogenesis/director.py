@@ -446,6 +446,11 @@ def admit(engine,tick,founder,allowed):
                     append(store,'project',str(gid),{'adapter':name,'source':gid,'version':1,'plan':plan})
                     return (gid,)
         mode=MODES[n%len(MODES)]
+        if engine.cfg.portfolio is not None:
+            # Respect weighted competition with ordinary labs. Cross-domain
+            # targets above retain dependency priority, but new opportunities
+            # only see the weighted eligible ordinary set.
+            allowed=engine._first_families(allowed)
         candidates,excluded=opportunities(engine,allowed,mode)
         if not candidates:return ()
         decision=choose(candidates,engine.cfg.director_policy)

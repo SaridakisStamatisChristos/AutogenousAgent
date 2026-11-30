@@ -1,4 +1,4 @@
-# Architecture — AUTOGENESIS v1.4
+# Architecture — AUTOGENESIS v2.0
 
 [Home](../README.md) · [Operations](OPERATIONS.md) · [Verification](VERIFICATION.md) · [Threat model](THREAT_MODEL.md)
 
@@ -183,3 +183,7 @@ The opt-in J portfolio adds bounded algorithm and symbolic projects plus Docker-
 ## 12. Campaign K: controlled laboratory synthesis
 
 The opt-in K controller maintains an append-only digest-bound approval lifecycle over strict inert typed graph proposals. Preflight checks independently enumerated fixtures, oracle separation, mutations, capabilities and resource bounds. A scoped local operator approval admits one scheduler canary; verified canary and explicit activation are required for later runs. Separate trusted worker processes and independent oracle evidence are versioned and replayable. No arbitrary executable operators can be installed. See [Campaign K](CAMPAIGN_K.md).
+
+## Campaign L — portfolio layer
+
+`portfolio.py` strictly parses and normalizes versioned operator JSON, hashes its canonical form, and supplies exact rational weighted preferences plus historical family caps. Admission routes share the caps; execution of already-admitted tasks is not filtered by new admission eligibility. Cross-domain targets, staged invention and approved compositions retain their independent constraints. `resources.py` aggregates bounded per-process timing distributions and cycle-boundary queue measurements; it does not affect scheduling. Atomic local admission control pauses new work, drains existing tasks and survives verified archives. The dashboard distinguishes liveness from admission readiness. No profile grants network, executable or approval authority.

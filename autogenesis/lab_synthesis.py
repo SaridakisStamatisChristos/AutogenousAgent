@@ -297,6 +297,8 @@ def dispatch(engine,tick,founder):
     with store.atomic():
         if store.scheduler.active_family(c.FAMILY):return None
         from .registry import REGISTRY,EXPANSION_PENDING_COST_LIMIT
+        from .portfolio import allowance,control
+        if not allowance(engine,c.FAMILY) or control(cfg.home)['paused']:return None
         if store.scheduler.active_count()+2>cfg.max_pending_tasks or engine._expansion_pending_cost()+2*REGISTRY[c.FAMILY].cost>EXPANSION_PENDING_COST_LIMIT:return None
         if (cfg.max_experiments is not None and store.count()>=cfg.max_experiments) or store.today_count()>=cfg.daily_experiment_limit:return None
         items,_,_=history(store)
