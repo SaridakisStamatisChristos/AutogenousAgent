@@ -68,6 +68,11 @@ class Autogenesis:
         recover_round(self.store)
         from .lab_synthesis import reconcile
         reconcile(self.store,self.store.latest_tick()+1)
+        self.frontier = None
+        if config.open_ended:
+            from .frontier import Frontier
+            self.frontier=Frontier(self.store,config)
+            self.frontier.recover(exclusive_owner=True)
         self.cognition = CognitiveRuntime(self)
         local = OllamaBrain(config.llm_model,config.llm_url) if config.llm_model else None
         if config.fleet_config_path is not None:
@@ -402,7 +407,7 @@ class Autogenesis:
                     raise RuntimeError('expansion pending cost budget exhausted')
             if self.scheduler.active_count()+2 > self.cfg.max_pending_tasks:
                 raise RuntimeError('pending task capacity reached')
-            if (self.cfg.max_experiments is not None and self.store.count()>=self.cfg.max_experiments) or self.store.today_count()>=self.cfg.daily_experiment_limit:
+            if (self.cfg.max_experiments is not None and self.store.budget_count()>=self.cfg.max_experiments) or self.store.budget_today_count()>=self.cfg.daily_experiment_limit:
                 raise RuntimeError('experiment admission budget exhausted')
             goal_id=self.store.add_goal(tick,founder,candidate)
             self.store.event(tick,'intrinsic_choice',{'score':score,'basis':'novelty, information gain, estimated value, bounded cost'},agent_id=founder,goal_id=goal_id)
@@ -459,13 +464,30 @@ class Autogenesis:
         return CycleResult(tick,candidate['title'],message)
 
     def cycle(self) -> CycleResult:
-        if self.resources is None:return self._cycle()
+        run_cycle=self._open_cycle if self.frontier is not None else self._cycle
+        if self.resources is None:return run_cycle()
         started=self.resources.start()
         before=self.scheduler.active_count()
-        try:return self._cycle()
+        try:return run_cycle()
         finally:self.resources.cycle(started,max(before,self.scheduler.active_count()))
 
-    def _cycle(self) -> CycleResult:
+    def _open_cycle(self) -> CycleResult:
+        # Preserve priority for previously admitted fixed-family execution and
+        # verification. New frontier work never masquerades as a v2 goal.
+        if self.scheduler.active_count() or self.store.count('needs_verification'):
+            legacy=self._cycle(drain_only=True)
+            if not legacy.activity.startswith(('idle:','halt:','pause:')):
+                return legacy
+        reason=self.frontier.blocked_reason()
+        tick=self.store.latest_tick()+1
+        if reason in ('halt: minimum free storage reserve reached','pause: operator admission paused'):
+            return CycleResult(tick,None,reason)
+        state=self.frontier.step()
+        if state is None:
+            return CycleResult(tick,None,self.frontier.blocked_reason())
+        return CycleResult(self.store.latest_tick(),None,'frontier slice: '+state)
+
+    def _cycle(self, *, drain_only=False) -> CycleResult:
         if self.cfg.cognitive:
             recover_round(self.store)
         tick=self.store.latest_tick()+1
@@ -474,8 +496,8 @@ class Autogenesis:
         if any(shutil.disk_usage(path).free < self.cfg.min_free_bytes for path in paths if path.exists()):
             return CycleResult(tick,None,'halt: minimum free storage reserve reached')
         self.scheduler.cancel_failed_dependencies(tick)
-        reached_lifetime=self.cfg.max_experiments is not None and self.store.count()>=self.cfg.max_experiments
-        reached_daily=self.store.today_count()>=self.cfg.daily_experiment_limit
+        reached_lifetime=self.cfg.max_experiments is not None and self.store.budget_count()>=self.cfg.max_experiments
+        reached_daily=self.store.budget_today_count()>=self.cfg.daily_experiment_limit
         boundary=reached_lifetime or reached_daily
         if not self.store.agents():
             founder=self.store.agent('origin','generalist',tick)
@@ -521,6 +543,10 @@ class Autogenesis:
         task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
         if task:
             return self._execute_task(task,tick)
+        if drain_only and not boundary:
+            if verdict not in (None,'deferred'):
+                return CycleResult(tick,None,f'legacy verification-only ({verdict})')
+            return CycleResult(tick,None,'idle: legacy drain awaits eligible task')
         if boundary:
             if verdict not in (None,'deferred'):
                 return CycleResult(tick,None,f'budget boundary: verification-only ({verdict})')

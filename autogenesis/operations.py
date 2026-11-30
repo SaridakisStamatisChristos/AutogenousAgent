@@ -127,21 +127,22 @@ def status_record(engine, *, phase: str, now: float, start: float, cycles: int,
     profile=cfg.portfolio
     resources=engine.resources.report(cfg.home) if getattr(engine,'resources',None) is not None else None
     profile_status=None if profile is None else {'sha256':profile.digest,'profile':profile.as_dict(),
-        'remaining':{r.family:(None if r.max_goals is None else profile.remaining(engine.store.counts_by_family(),r.family)) for r in profile.rules}}
+        'remaining':{r.family:(None if r.max_goals is None else profile.remaining(engine.store.budget_family_counts(),r.family)) for r in profile.rules}}
     return {'schema': 1, 'version': __version__, 'pid': os.getpid(), 'phase': phase,
             'portfolio':profile_status,'admission_control':control(cfg.home),'resource_observations':resources,
             'heartbeat_epoch': now, 'started_epoch': start, 'cycles': cycles,
             'cycle_seconds': elapsed, 'next_cycle_epoch': next_at,
             'utc_goal_reset_epoch': utc_reset(now),
             'process_cpu_seconds': time.process_time(), 'peak_rss_bytes': rss_bytes,
-            'goals': engine.store.count(), 'goals_today': engine.store.today_count(),
+            'goals': engine.store.budget_count(), 'goals_today': engine.store.budget_today_count(),
             'daily_limit': cfg.daily_experiment_limit, 'lifetime_limit': cfg.max_experiments,
             'goal_states': {s: engine.store.count(s) for s in ('verified','evidence_checked','rejected','blocked','needs_verification')},
             'tasks': engine.scheduler.counts(), 'pending_limit': cfg.max_pending_tasks,
             'enabled_labs': list(cfg.enabled_labs), 'family_counts': engine.store.counts_by_family(), 'checked_method_counts':methods, 'director_records':director_status, 'lab_synthesis_states':synthesis, 'lab_synthesis_enabled':cfg.lab_synthesis,
             'coding_enabled': cfg.enable_coding, 'sandbox_ready': engine.sandbox_ready,
             'disk_free_bytes': shutil.disk_usage(cfg.home).free, 'disk_reserve_bytes': cfg.min_free_bytes,
-            'quota': quota_summary(engine, now)}
+            'quota': quota_summary(engine, now),
+            **({'frontier':engine.frontier.status(limit=1)['coverage']} if getattr(engine,'frontier',None) is not None else {})}
 
 
 @contextmanager

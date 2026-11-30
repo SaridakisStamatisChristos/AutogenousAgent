@@ -11,8 +11,8 @@ def eligible(engine):
     latest=store.db.execute('SELECT COALESCE(MAX(id),0) FROM goals').fetchone()[0]
     if last and latest-last<2 and (cfg.portfolio is None or engine._families()):return ()
     if store.scheduler.active_count()+2>cfg.max_pending_tasks:return ()
-    if cfg.max_experiments is not None and store.count()>=cfg.max_experiments:return ()
-    if store.today_count()>=cfg.daily_experiment_limit:return ()
+    if cfg.max_experiments is not None and store.budget_count()>=cfg.max_experiments:return ()
+    if store.budget_today_count()>=cfg.daily_experiment_limit:return ()
     return tuple(f for f in J_FAMILIES if allowance(engine,f) and
         (f!='software_invention' or (cfg.enable_coding and engine.sandbox_ready)) and
         engine._expansion_pending_cost()+2*REGISTRY[f].cost<=EXPANSION_PENDING_COST_LIMIT)

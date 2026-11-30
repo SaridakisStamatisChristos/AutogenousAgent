@@ -138,7 +138,7 @@ def audit(store):
             OR fence>? OR last_service>? LIMIT 1""",(meta["dispatches"],meta["dispatches"])).fetchone():
             raise ValueError("invalid frontier lineage or lease")
         return True, f'{meta["admissions"]} sealed frontier candidates'
-    except (ValueError,TypeError,KeyError,OverflowError,RuntimeError,Exception) as exc:
+    except Exception as exc:
         # Keep audit failures fail-closed, and do not expose candidate text.
         return False, "frontier audit failed: "+type(exc).__name__+": "+str(exc)[:160]
 
@@ -174,7 +174,7 @@ class Frontier:
                     "CREATE INDEX m_heuristic ON m_nodes(state,priority DESC,last_service,id)",
                     "CREATE INDEX m_lease ON m_nodes(state,expires)",
                     """CREATE INDEX m_event_seals ON events(type,json_extract(data_json,'$.key'),seq)
-                    WHERE type IN ('frontier_meta_v1','frontier_node_v1','frontier_receipt_v1')""",
+                    """,
                     "INSERT INTO m_meta VALUES(1,1,0,0)",
                 ):
                     self.db.execute(sql)
@@ -205,6 +205,23 @@ class Frontier:
 
     def _disk_ok(self):
         return shutil.disk_usage(self.cfg.home).free >= self.cfg.min_free_bytes+MIN_SLICE_FREE
+
+    def blocked_reason(self):
+        from .portfolio import control
+        if control(self.cfg.home)['paused']:
+            return 'pause: operator admission paused'
+        if not self._disk_ok():
+            return 'halt: minimum free storage reserve reached'
+        if self.store.scheduler.active_count() >= self.cfg.max_pending_tasks:
+            return 'idle: shared pending capacity reached'
+        if not self.db.execute("SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','leased') LIMIT 1").fetchone():
+            if self.cfg.max_experiments is not None and self.store.budget_count()>=self.cfg.max_experiments:
+                return 'halt: lifetime experiment budget exhausted'
+            if self.store.budget_today_count()>=self.cfg.daily_experiment_limit:
+                return 'halt: UTC daily experiment budget exhausted'
+            if not self._spaces():
+                return 'idle: profile has no eligible frontier space'
+        return 'idle: frontier awaits eligible work or resource capacity'
 
     def _spaces(self):
         profile = self.cfg.portfolio
@@ -372,27 +389,40 @@ class Frontier:
                  "source_goal":row["source_goal"],"reason":reason})
             return state
 
-    def step(self):
+    def step(self, *, supervised=True):
         work = self.claim()
         if work is None:
             return None
         try:
-            cp, done = advance(work)
+            if supervised:
+                from .frontier_worker import execute_bounded
+                result=execute_bounded(work)
+                if isinstance(result,str):
+                    return self.complete(work,failure=result)
+                cp,done=result
+            else:
+                cp,done=advance(work)
         except (ValueError,ArithmeticError):
             return self.complete(work,failure="unknown")
         return self.complete(work,cp,done)
 
     def status(self, *, after=0, limit=50):
+        return inspect_frontier(self.store,after=after,limit=limit)
+
+
+def inspect_frontier(store, *, after=0, limit=50):
         natural(after)
         if type(limit) is not int or not 1<=limit<=200:
             raise ValueError("frontier page limit must be 1..200")
-        rows = [dict(r) for r in self.db.execute(
+        if not exists(store):
+            return {'version':VERSION,'initialized':False,'rows':[],'next_after':after}
+        rows = [dict(r) for r in store.db.execute(
             "SELECT * FROM m_nodes WHERE id>? ORDER BY id LIMIT ?",(after,limit))]
-        coverage = [dict(r) for r in self.db.execute(
+        coverage = [dict(r) for r in store.db.execute(
             """SELECT space,state,COUNT(*) AS candidates,MAX(complexity) AS max_complexity,
-            MAX(rank) AS max_rank,SUM(cost) AS fuel FROM m_nodes GROUP BY space,state""")]
-        lanes = [dict(r) for r in self.db.execute(
+            MAX(rank) AS max_rank,SUM(cost) AS fuel,MIN(updated) AS oldest_checkpoint_epoch_ms FROM m_nodes GROUP BY space,state""")]
+        lanes = [dict(r) for r in store.db.execute(
             """SELECT json_extract(data_json,'$.lane') AS lane,COUNT(*) AS slices
             FROM events WHERE type='frontier_dispatch_v1' GROUP BY lane""")]
-        return {"version":VERSION,"meta":dict(self._meta()),"coverage":coverage,"lanes":lanes,
+        return {"version":VERSION,"initialized":True,"meta":dict(store.db.execute("SELECT * FROM m_meta WHERE id=1").fetchone()),"coverage":coverage,"lanes":lanes,
                 "rows":rows,"next_after":rows[-1]["id"] if rows else after}

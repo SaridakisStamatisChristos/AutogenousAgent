@@ -49,11 +49,14 @@ def inspect(home):
         free = None
     tools = {name: {"state": "observed" if shutil.which(name) else "unavailable"}
              for name in ("docker", "cc", "c++", "nvcc", "nvidia-smi")}
-    # No subprocess/network/device use during the inventory. Actual Docker
-    # readiness is independently determined by the existing sandbox adapter.
+    # The existing local-socket-only adapter performs a bounded image check.
+    from .coding import DockerSandbox
+    docker_ready=tools['docker']['state']=='observed' and DockerSandbox().available()
+    gpu_device=Path('/dev/nvidia0').exists()
     return {"version": 1, "os": platform.system(), "architecture": platform.machine(),
             "python": platform.python_version(), "cpu_count": cpu,
             "memory_available": memory, "disk_free": free, "tools": tools,
-            "docker_readiness": "unknown" if tools["docker"]["state"]=="observed" else "unavailable",
+            "docker_readiness": "observed" if docker_ready else "unavailable",
+            "gpu_device": "observed" if gpu_device else "unknown",
             "cuda_execution": "unauthorized", "backend": "cpu",
             "reason": "Campaign M authorizes reviewed CPU kernels only; no CUDA dispatch"}

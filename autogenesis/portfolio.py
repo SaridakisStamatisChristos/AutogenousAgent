@@ -133,19 +133,19 @@ def set_pause(home,paused):
 
 def allowance(engine,family,count=1):
     p=engine.cfg.portfolio
-    return p is None or p.remaining(engine.store.counts_by_family(),family)>=count
+    return p is None or p.remaining(engine.store.budget_family_counts(),family)>=count
 
 
 def available(engine,families):
     p=engine.cfg.portfolio
     if p is None:return tuple(families)
-    counts=engine.store.counts_by_family()
+    counts=engine.store.budget_family_counts()
     return tuple(f for f in families if p.remaining(counts,f)>0)
 
 
 def priority(engine,families):
     p=engine.cfg.portfolio
-    return tuple(families) if p is None else p.preferred(engine.store.counts_by_family(),families)
+    return tuple(families) if p is None else p.preferred(engine.store.budget_family_counts(),families)
 
 
 def special_eligible(engine,ordinary):

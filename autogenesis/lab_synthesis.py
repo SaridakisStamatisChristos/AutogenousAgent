@@ -300,7 +300,7 @@ def dispatch(engine,tick,founder):
         from .portfolio import allowance,control
         if not allowance(engine,c.FAMILY) or control(cfg.home)['paused']:return None
         if store.scheduler.active_count()+2>cfg.max_pending_tasks or engine._expansion_pending_cost()+2*REGISTRY[c.FAMILY].cost>EXPANSION_PENDING_COST_LIMIT:return None
-        if (cfg.max_experiments is not None and store.count()>=cfg.max_experiments) or store.today_count()>=cfg.daily_experiment_limit:return None
+        if (cfg.max_experiments is not None and store.budget_count()>=cfg.max_experiments) or store.budget_today_count()>=cfg.daily_experiment_limit:return None
         items,_,_=history(store)
         for item in items.values():
             run=len(item['runs'])
