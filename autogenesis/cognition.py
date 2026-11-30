@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .brains import FAMILIES, assemble, CandidateExhausted
+from .registry import REGISTRY, NEW_FAMILIES, EXPANSION_PENDING_COST_LIMIT
+ALL_FAMILIES = FAMILIES + NEW_FAMILIES
 from .fleet import CallBudget, GeminiFleetRouter, TextDecision
 from .inference import pacific_day
 from .labs import validate
@@ -22,14 +24,7 @@ if TYPE_CHECKING:
 MAX_CONTEXT = 8
 MAX_RESPONSE_BYTES = 16_384
 EVENTS = ('cognitive_started', 'cognitive_message', 'cognitive_finished', 'cognitive_aborted')
-SCHEMAS = {
-    'affine_period': 'modulus:2..250,multiplier:0..249,increment:0..249',
-    'modular_permutation': 'modulus:2..250,factor:0..249',
-    'prime_gaps': 'limit:100..5000',
-    'sort_benchmark': 'length:16..512,seed:0..999999,pattern:0..3',
-    'code_challenge': 'challenge:0..5,seed:0..999999',
-    'deep_research': 'topic:0..5,seed:0..999999',
-}
+SCHEMAS = {f: REGISTRY[f].schema() for f in ALL_FAMILIES}
 OBSERVATIONS = {
     'affine_period': ('tail_length', 'cycle_length', 'full_period'),
     'modular_permutation': ('unique_outputs', 'is_permutation', 'gcd_factor_modulus'),
@@ -38,6 +33,7 @@ OBSERVATIONS = {
     'sort_benchmark': ('correct', 'length', 'pattern'),
     'code_challenge': ('all_passed',),
     'algorithm_invention': ('comparators','baseline_comparators','binary_cases','improved'),
+    **{f: REGISTRY[f].observations for f in NEW_FAMILIES},
 }
 
 
@@ -293,7 +289,7 @@ def audit_journal(store):
                     type(data['capacity']) is not int or not 1 <= data['capacity'] <= 4 or
                     type(data['call_budget']) is not int or not 1 <= data['call_budget'] <= 8 or
                     not isinstance(data['allowed'],list) or not data['allowed'] or
-                    any(not isinstance(f,str) or f not in FAMILIES for f in data['allowed']) or
+                    any(not isinstance(f,str) or f not in ALL_FAMILIES for f in data['allowed']) or
                     len(set(data['allowed'])) != len(data['allowed']) or
                     not isinstance(data['context'],list) or len(data['context']) > MAX_CONTEXT):
                     raise ValueError('invalid round start')
@@ -389,7 +385,16 @@ class CognitiveRuntime:
             f, p = first['family'], first['parameters']
             variants = {'affine_period': ('increment', 1), 'modular_permutation': ('factor', 1),
                         'prime_gaps': ('limit', 100), 'sort_benchmark': ('pattern', 1)}
-            if f in variants:
+            if f in NEW_FAMILIES:
+                lab=REGISTRY[f]
+                if (self.engine.scheduler.active_family(f)+4>lab.pending_limit or
+                    self.engine._expansion_pending_cost()+4*lab.cost>EXPANSION_PENDING_COST_LIMIT):
+                    return tuple(plan)
+                for q in lab.followups(p):
+                    if not self.store.exists(f,q):
+                        plan.append(Step(assemble(f,q),(0,)))
+                        break
+            elif f in variants:
                 k, delta = variants[f]
                 for shift in (delta, -delta, 2*delta, -2*delta):
                     q = {**p, k:p[k]+shift}
@@ -405,7 +410,7 @@ class CognitiveRuntime:
     def admit(self, tick, founder, allowed):
         engine, cfg = self.engine, self.engine.cfg
         # Proposal-only coding is not a dispatch capability for a queued plan.
-        allowed = tuple(f for f in FAMILIES if f in allowed and (f != 'code_challenge' or engine.sandbox_ready))
+        allowed = tuple(f for f in ALL_FAMILIES if f in allowed and (f != 'code_challenge' or engine.sandbox_ready))
         capacity = min(cfg.cognitive_max_steps, (cfg.max_pending_tasks-engine.scheduler.active_count())//2,
                        cfg.daily_experiment_limit-self.store.today_count())
         if cfg.max_experiments is not None:
@@ -424,7 +429,15 @@ class CognitiveRuntime:
             if cfg.knowledge:
                 self.store.event(tick,'knowledge_recalled',{'round':tick,'goal_ids':[x['goal_id'] for x in context],
                     'strategy':'counterexamples_then_diversity_v1'},agent_id=founder)
-        decode = lambda raw: decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
+        def decode(raw):
+            plan=decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
+            if engine._expansion_pending_cost()+sum(2*REGISTRY[s.candidate['family']].cost for s in plan if s.candidate['family'] in NEW_FAMILIES)>EXPANSION_PENDING_COST_LIMIT:
+                raise ValueError('plan exceeds expansion cost budget')
+            for family in NEW_FAMILIES:
+                added=sum(step.candidate['family']==family for step in plan)
+                if added and engine.scheduler.active_family(family)+2*added>REGISTRY[family].pending_limit:
+                    raise ValueError('plan exceeds family admission budget')
+            return plan
         plan, mode = (), 'procedural'
         if cap >= 2:
             answer = self._request(PLANNER,plan_prompt(context,allowed,capacity),tick,decode,budget,1)

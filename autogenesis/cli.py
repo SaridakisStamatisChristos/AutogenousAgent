@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 from .config import Config
+from .registry import REGISTRY, NEW_FAMILIES
 from .engine import Autogenesis
 from .store import Store
 from .inference import pacific_day
@@ -13,7 +14,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.0.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.1.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -22,6 +23,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
     run.add_argument('--managed',action='store_true',help='Supervise with graceful signals, bounded waits and advisory heartbeat')
     run.add_argument('--seed',type=int,default=20261109)
+    run.add_argument('--lab',action='append',choices=NEW_FAMILIES,default=[],help='Opt in to a registered expansion lab (repeatable)')
+    run.add_argument('--all-expansion-labs',action='store_true',help='Opt in to all bounded Campaign G labs')
     run.add_argument('--no-coding',action='store_true',help='Disable coding experiments')
     run.add_argument('--coding-image',default='python:3.11-alpine',
                      help='Locally pre-pulled Docker image for executing candidate code')
@@ -105,12 +108,35 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     dash.add_argument('--port',type=int,default=8765)
     restore=sub.add_parser('restore',help='Restore verified archive into a new habitat')
     restore.add_argument('--source',type=Path,required=True)
+    labs = sub.add_parser('labs',help='Read trusted registry metadata as JSON; no execution')
+    labs.add_argument('action',choices=('list','describe','replay'))
+    labs.add_argument('family',nargs='?',choices=tuple(REGISTRY))
+    labs.add_argument('--parameters',help='Bounded JSON parameters for deterministic offline replay')
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
     return p.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    if args.command=='labs':
+        if (args.action!='list') != (args.family is not None) or (args.action=='replay') != (args.parameters is not None):
+            print('labs describe/replay require a family; replay also requires --parameters',file=sys.stderr)
+            return 2
+        if args.action=='replay':
+            if args.family not in NEW_FAMILIES:
+                print('replay is limited to bounded expansion labs',file=sys.stderr); return 2
+            try:
+                from .cognition import strict_json
+                p=strict_json(args.parameters); lab=REGISTRY[args.family]; lab.validate(p)
+                inputs=lab.inputs(p)
+                obs=lab.execute(p); ok=lab.verify(p,obs)
+                data={'family':lab.id,'parameters':p,'inputs':inputs,'observations':obs,'independently_checked':ok}
+                print(json.dumps(data,sort_keys=True,indent=2)); return 0 if ok else 1
+            except (ValueError,TypeError) as exc:
+                print(str(exc),file=sys.stderr); return 2
+        data=REGISTRY[args.family].metadata() if args.family else [lab.metadata() for lab in REGISTRY.values()]
+        print(json.dumps(data,sort_keys=True,indent=2))
+        return 0
     if args.command=='run':
         cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever else 500,
@@ -118,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
                      invention=args.invention,knowledge=args.knowledge,cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
+                     enabled_labs=NEW_FAMILIES if args.all_expansion_labs else tuple(dict.fromkeys(args.lab)),
                      enable_coding=not args.no_coding, coding_image=args.coding_image,
                      coding_proposals_without_sandbox=args.propose_code_without_sandbox,
                      research_network=args.research_network,

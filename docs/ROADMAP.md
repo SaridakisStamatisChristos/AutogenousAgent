@@ -78,3 +78,7 @@ Claims of consciousness, AGI, general recursive self-improvement, limitless real
 - [ ] Operator-owned live Gemini smoke, rootless target-host Docker and sustained deployment observation.
 
 v1.0 is a bounded autonomous research release, not completion of every future research milestone above.
+
+## Milestone 6 — v1.1 extensible computational laboratories (Campaign G)
+
+Typed registry, graph theory, data structures and bounded combinatorial optimization are implemented as opt-in research domains. The next campaign broadens scientific methods and evidence semantics; it is not included in this release. See [Campaign G](CAMPAIGN_G.md).

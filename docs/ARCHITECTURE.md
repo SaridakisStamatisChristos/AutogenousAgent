@@ -1,4 +1,4 @@
-# Architecture — AUTOGENESIS v1.0
+# Architecture — AUTOGENESIS v1.1
 
 [Home](../README.md) · [Operations](OPERATIONS.md) · [Verification](VERIFICATION.md) · [Threat model](THREAT_MODEL.md)
 
@@ -144,3 +144,26 @@ Daily limits, storage pressure and missing required capabilities pause managed o
 ## 7. Scope and historical design
 
 The v1.0 system is a bounded autonomous experimenter and invention engine, not general intelligence, unrestricted self-improvement, a distributed worker cluster or a proof of long-term scientific utility. No hosted deployment, publication or privileged new tool can be authorized by a model response. Historical design: [v0.1 architecture](ARCHITECTURE_v010.md), [master specification](MASTER_SPEC.md). Future research: [roadmap](ROADMAP.md).
+
+## 8. Campaign G: versioned laboratory registry
+
+```mermaid
+flowchart LR
+    A[Operator opt-in / procedural or cognitive plan] --> R[Trusted immutable registry]
+    R --> B[Family, bounds, version, cost validation]
+    B --> S[Atomic scheduler / durable ledger]
+    S --> L[Graph / structure / optimization kernels]
+    L --> V[Independent finite oracle and witnesses]
+    V --> K[Sealed evidence and bounded knowledge projection]
+    K --> A
+```
+
+The registry holds exact trusted IDs, schema bounds, domain, capability and
+evidence semantics, cost estimates, deterministic sampling/follow-ups and
+direct execution/verification/input hooks for v1 families. The legacy
+specialized engine adapters for coding, research dossiers and invention remain
+unchanged. No import paths or executable hooks are accepted from a model.
+New fingerprints include mandatory version=1; old parameters are not rewritten.
+Per-family pending limits and the global 128 abstract-cost-unit cap are
+admission constraints, not latency estimates. New families drain on opt-out;
+they cannot admit additional work. See [Campaign G](CAMPAIGN_G.md).

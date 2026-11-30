@@ -1,4 +1,4 @@
-name: Campaign F v1.0 assurance
+name: Campaign G v1.1 assurance
 on:
   push:
     branches: [main]
@@ -73,17 +73,23 @@ jobs:
           python -m autogenesis --home "$RUNNER_TEMP/ag-operations/habitat" dashboard > "$RUNNER_TEMP/ag-dashboard.html"
           grep -q 'AUTOGENESIS operations' "$RUNNER_TEMP/ag-dashboard.html"
           systemd-analyze verify deploy/autogenesis.service deploy/autogenesis-gemini.service
+      - name: Expansion registry and mixed-domain endurance
+        run: |
+          python -m autogenesis labs list
+          python -m autogenesis labs describe graph_invariants
+          python -m autogenesis labs replay graph_invariants --parameters '{"version":1,"size":5,"seed":19,"shape":6}'
+          python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-expansion" --goals 100 --rounds 4 --expansion
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.0.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.1.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v1.0-wheel-py${{ matrix.python }}
-          path: ${{ runner.temp }}/wheels/autogenesis_research-1.0.0-*.whl
+          name: autogenesis-v1.1-wheel-py${{ matrix.python }}
+          path: ${{ runner.temp }}/wheels/autogenesis_research-1.1.0-*.whl
           if-no-files-found: error
   docker:
     name: Real Docker integration
@@ -100,3 +106,33 @@ jobs:
         run: python -m autogenesis lab-check
       - name: Trusted seed and output-limit integration
         run: python -m scripts.docker_smoke
+
+  expansion:
+    name: Campaign G migration and 1000-goal endurance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Actual v1.0 migration
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ag-v100" 1a58579d6bc2389fdf697edd4e072e4819c70291
+          python -m scripts.campaign_g_migration --old "$RUNNER_TEMP/ag-v100" --root "$RUNNER_TEMP/ag-migrate"
+      - name: Bounded laboratory benchmarks
+        run: python -m scripts.campaign_g_benchmark --output "$RUNNER_TEMP/campaign-g-benchmark.json"
+      - name: Mixed-domain endurance and recovery
+        run: python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-g1000" --goals 1000 --rounds 5 --expansion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-g-endurance
+          path: |
+            ${{ runner.temp }}/ag-g1000/endurance.json
+            ${{ runner.temp }}/campaign-g-benchmark.json
+          if-no-files-found: warn

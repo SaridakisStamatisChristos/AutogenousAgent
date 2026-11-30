@@ -7,16 +7,18 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 from .labs import validate, InvalidExperiment
+from .registry import REGISTRY, NEW_FAMILIES, LEGACY_FAMILIES
 
-FAMILIES = ('affine_period','modular_permutation','prime_gaps','sort_benchmark','code_challenge','deep_research')
-DOMAIN = {'affine_period':'discrete_dynamics', 'modular_permutation':'number_theory',
-          'prime_gaps':'number_theory', 'sort_benchmark':'algorithmics',
-          'code_challenge':'software_engineering','deep_research':'evidence_synthesis',
-          'algorithm_invention':'algorithmics'}
+FAMILIES = LEGACY_FAMILIES
+DOMAIN = {f:lab.domain for f,lab in REGISTRY.items()}
 
 
 def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
     validate(family, params)
+    if family in NEW_FAMILIES:
+        title = f'Explore {family.replace(chr(95),chr(32))} (seed {params["seed"]})'
+        return {'family':family,'domain':DOMAIN[family],'parameters':params,'title':title,
+                'hypothesis':(hypothesis or 'What independently checkable finite observations result?')[:350]}
     if family == 'affine_period':
         title = f'Explore affine dynamics modulo {params["modulus"]}: a={params["multiplier"]}, c={params["increment"]}'
     elif family == 'modular_permutation':
@@ -57,6 +59,8 @@ class CandidateGenerator:
 
     def sample(self, family: str) -> dict:
         r = self.rng
+        if family in NEW_FAMILIES:
+            return assemble(family,REGISTRY[family].sample(r))
         if family == 'affine_period':
             m = r.randint(2,125)
             p = {'modulus':m,'multiplier':r.randrange(m),'increment':r.randrange(m)}
@@ -88,6 +92,9 @@ class CandidateGenerator:
                 continue
             visits = counts.get(family,0)
             uncertainty = 1.0 / math.sqrt(1 + visits)
+            if family in NEW_FAMILIES:
+                scored.append((round(uncertainty,5),candidate))
+                continue
             value = {'affine_period':0.9, 'modular_permutation':0.9,
                      'prime_gaps':0.8,'sort_benchmark':0.9,
                      'code_challenge':1.0,'deep_research':1.0}[family]
@@ -106,7 +113,12 @@ class CandidateGenerator:
                 if candidate is not None and not store.exists(candidate['family'],candidate['parameters']):
                     return candidate,0.0
             raise CandidateExhausted('bounded candidate search exhausted')
-        score,candidate = max(scored,key=lambda x:x[0])
+        if any(f in NEW_FAMILIES for f in allowed):
+            # Equal admission coverage takes precedence over heuristic scores
+            # in an explicitly expanded portfolio; legacy-only selection is unchanged.
+            score,candidate = max(scored,key=lambda x:(-counts.get(x[1]['family'],0),x[0]))
+        else:
+            score,candidate = max(scored,key=lambda x:x[0])
         return candidate,round(score,5)
 
 

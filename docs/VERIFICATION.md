@@ -65,3 +65,7 @@ Choose a new writable endurance root for every run. The endurance script exercis
 ## 5. Evidence archive
 
 The historical records are retained rather than rewritten: [v0.3](VERIFICATION_v030.md), [v0.3.3](VERIFICATION_v033.md), [v0.4](VERIFICATION_v040.md). Campaign reports retain detailed contracts, acceptance criteria and failure/repair evidence: [A](CAMPAIGN_A.md), [B](CAMPAIGN_B.md), [C](CAMPAIGN_C.md), [D](CAMPAIGN_D.md), [E](CAMPAIGN_E.md), [F](CAMPAIGN_F.md). See the [CI workflow](../.github/workflows/ci.yml) and [threat model](THREAT_MODEL.md).
+
+## Campaign G expansion evidence
+
+The inherited assurance jobs remain mandatory. Campaign G adds the expansion suite, 100-goal mixed-domain matrix gate, real v1.0 worktree migration, 1,000-goal/five-process endurance, artifact-preserving restoration and bounded repeated benchmarks. See [Campaign G](CAMPAIGN_G.md) and [PR #9](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/9) for exact-head checks. These are bounded offline results, not live deployment acceptance.

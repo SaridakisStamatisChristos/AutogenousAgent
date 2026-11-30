@@ -114,6 +114,7 @@ def status_record(engine, *, phase: str, now: float, start: float, cycles: int,
             'daily_limit': cfg.daily_experiment_limit, 'lifetime_limit': cfg.max_experiments,
             'goal_states': {s: engine.store.count(s) for s in ('verified','evidence_checked','rejected','blocked','needs_verification')},
             'tasks': engine.scheduler.counts(), 'pending_limit': cfg.max_pending_tasks,
+            'enabled_labs': list(cfg.enabled_labs), 'family_counts': engine.store.counts_by_family(),
             'coding_enabled': cfg.enable_coding, 'sandbox_ready': engine.sandbox_ready,
             'disk_free_bytes': shutil.disk_usage(cfg.home).free, 'disk_reserve_bytes': cfg.min_free_bytes,
             'quota': quota_summary(engine, now)}
@@ -256,7 +257,8 @@ def dashboard(home: Path) -> str:
             ('Daily goals', status.get('goals_today',0)), ('Daily goal limit', status.get('daily_limit',0)),
             ('Cycle seconds', status.get('cycle_seconds',0)), ('Peak RSS bytes', status.get('peak_rss_bytes')), ('Process CPU seconds',status.get('process_cpu_seconds',0)), ('Disk free bytes', status.get('disk_free_bytes',0)),
             ('Sandbox ready', status.get('sandbox_ready',False))]
-    for key in ('goal_states','tasks','quota'):
+    rows.append(('Enabled expansion labs',', '.join(status.get('enabled_labs',[])) if isinstance(status.get('enabled_labs'),list) and all(isinstance(x,str) for x in status['enabled_labs']) else 'unknown'))
+    for key in ('goal_states','tasks','quota','family_counts'):
         values = status.get(key,{})
         if isinstance(values,dict):
             rows.extend((key+' / '+str(k),v) for k,v in sorted(values.items()) if k != 'models')

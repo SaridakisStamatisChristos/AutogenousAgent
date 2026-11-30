@@ -15,6 +15,7 @@ from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
 from .brains import FAMILIES
+from .registry import REGISTRY, NEW_FAMILIES, EXPANSION_PENDING_COST_LIMIT
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
 from .inference import HybridRouter, build_cloud_client
@@ -120,6 +121,9 @@ class Autogenesis:
             return not any((root/f'{gid}.{ext}').exists() for ext in ('json','md'))
         return True
 
+    def _expansion_pending_cost(self):
+        return sum(self.scheduler.active_family(f)*REGISTRY[f].cost for f in NEW_FAMILIES)
+
     def _families(self, *, verification=False):
         allowed=[f for f in FAMILIES if f not in ('code_challenge','deep_research')]
         if verification or self.store.count('verified')>=2 or self.cfg.research_network:
@@ -128,6 +132,10 @@ class Autogenesis:
             allowed.append('code_challenge')
         if verification:
             allowed.append(invention.FAMILY)
+            allowed.extend(NEW_FAMILIES)  # admitted work must remain verifiable after opt-out
+        else:
+            allowed.extend(f for f in self.cfg.enabled_labs if self.scheduler.active_family(f)+2<=REGISTRY[f].pending_limit
+                           and self._expansion_pending_cost()+2*REGISTRY[f].cost<=EXPANSION_PENDING_COST_LIMIT)
         return allowed
 
     def _complete(self, task: str, prompt: str, tick: int) -> tuple[str | None,str]:
@@ -304,6 +312,14 @@ class Autogenesis:
             raise ValueError('candidate score must be finite')
         candidate=assemble(candidate['family'],candidate['parameters'],candidate.get('hypothesis',''))
         with self.store.atomic():
+            family=candidate['family']
+            if family in NEW_FAMILIES:
+                if family not in self.cfg.enabled_labs:
+                    raise ValueError('expansion laboratory is disabled')
+                if self.scheduler.active_family(family)+2>REGISTRY[family].pending_limit:
+                    raise RuntimeError('laboratory pending task budget exhausted')
+                if self._expansion_pending_cost()+2*REGISTRY[family].cost>EXPANSION_PENDING_COST_LIMIT:
+                    raise RuntimeError('expansion pending cost budget exhausted')
             if self.scheduler.active_count()+2 > self.cfg.max_pending_tasks:
                 raise RuntimeError('pending task capacity reached')
             if (self.cfg.max_experiments is not None and self.store.count()>=self.cfg.max_experiments) or self.store.today_count()>=self.cfg.daily_experiment_limit:
@@ -400,6 +416,8 @@ class Autogenesis:
         if self.store.count('verified') and 'deep_research' not in dispatch:
             dispatch.append('deep_research')
         dispatch.append(invention.FAMILY)
+        # Opt-out stops new admissions; already admitted deterministic work drains.
+        dispatch.extend(f for f in NEW_FAMILIES if f not in dispatch)
         task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
         if task:
             return self._execute_task(task,tick)
