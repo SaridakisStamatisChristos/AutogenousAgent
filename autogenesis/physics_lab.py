@@ -6,7 +6,8 @@ two methods under a fixed conservative acceleration. Integer nano-units
 are serialized, never a nonfinite float.
 """
 from fractions import Fraction as F
-from math import sin, cos, isfinite
+from decimal import Decimal, localcontext
+from functools import lru_cache
 from .science_common import evidence, scaled, check_record
 from .graph_lab import same
 
@@ -36,10 +37,34 @@ def energy(family,x,v,k):
     return (v*v+k*k*x*x)/2 if family=='harmonic_oscillator' else v*v/2+k*x
 
 
+@lru_cache(maxsize=2048)
+def trig(k,t):
+    # Fixed Decimal Taylor sums; |k*t| <= 4. 40 terms at 60 digits
+    # give far more accuracy than the nano-unit serialization.
+    with localcontext() as ctx:
+        ctx.prec=60
+        z=Decimal(k)*Decimal(t.numerator)/Decimal(t.denominator)
+        zz=z*z
+        st=ss=z;ct=cs=Decimal(1)
+        for i in range(1,40):
+            st=-st*zz/((2*i)*(2*i+1)); ss+=st
+            ct=-ct*zz/((2*i-1)*(2*i)); cs+=ct
+        return ss,cs
+
+
+def dec(x):
+    x=F(x)
+    return Decimal(x.numerator)/Decimal(x.denominator)
+
+
 def analytic(family,x,v,k,t):
-    if family=='harmonic_oscillator':
-        return x*cos(k*t)+v*sin(k*t)/k, -x*k*sin(k*t)+v*cos(k*t)
-    return x+v*t-k*t*t/2,v-k*t
+    t=F(t)
+    with localcontext() as ctx:
+        ctx.prec=60
+        if family=='harmonic_oscillator':
+            s,c=trig(k,t)
+            return Decimal(x)*c+Decimal(v)*s/k,-Decimal(x)*k*s+Decimal(v)*c
+        return dec(x+v*t-k*t*t/2),dec(v-k*t)
 
 
 def integrate(family,x,v,k,n,method):
@@ -59,23 +84,29 @@ def integrate(family,x,v,k,n,method):
 
 def metrics(family,x,v,k,n,trajectory):
     e0=energy(family,F(x),F(v),k)
-    err=[]; drift=[]
-    for i,(q,w) in enumerate(trajectory):
-        a,b=analytic(family,x,v,k,i/n)
-        err.append(max(abs(float(q)-a),abs(float(w)-b)))
-        drift.append(abs(energy(family,q,w,k)-e0))
-    q,w=trajectory[-1]
-    return dict(steps=n,endpoint=[scaled(q,NANO),scaled(w,NANO)],
-                endpoint_error_nano=scaled(err[-1],NANO),
-                max_state_error_nano=scaled(max(err),NANO),
-                max_energy_drift_nano=scaled(max(drift),NANO))
+    qerr=[];verr=[];drift=[]
+    with localcontext() as ctx:
+        ctx.prec=60
+        for i,(q,w) in enumerate(trajectory):
+            a,b=analytic(family,x,v,k,F(i,n))
+            qerr.append(abs(dec(q)-a));verr.append(abs(dec(w)-b))
+            drift.append(abs(energy(family,q,w,k)-e0))
+        q,w=trajectory[-1]
+        return dict(steps=n,endpoint=[scaled(q,NANO),scaled(w,NANO)],
+                    endpoint_error_nano=scaled(max(qerr[-1],verr[-1]),NANO),
+                    max_state_error_nano=scaled(max(max(qerr),max(verr)),NANO),
+                    endpoint_position_error_nano=scaled(qerr[-1],NANO),
+                    endpoint_velocity_error_nano=scaled(verr[-1],NANO),
+                    max_position_error_nano=scaled(max(qerr),NANO),
+                    max_velocity_error_nano=scaled(max(verr),NANO),
+                    max_energy_drift_nano=scaled(max(drift),NANO))
 
 
 def metadata(family):
     return evidence('numerical_approximation',
         'Synthetic unit-mass conservative model, one second horizon; exact rational integrator updates, analytic reference.',
-        {'position':'m','velocity':'m/s','energy':'J','scaled_metrics':'10^-9 of stated units; max state error is componentwise numeric maximum'},
-        'Analytic reference error and energy drift at three step refinements; rounding to nano-units.')
+        {'position':'m','velocity':'m/s','energy':'J','scaled_metrics':'10^-9 of stated units; max state error is normalized by 1 m and 1 m/s before componentwise maximum'},
+        'Analytic reference error and energy drift at three step refinements; 60-digit Decimal Taylor reference and rounding to nano-units.')
 
 
 def execute(family,p):

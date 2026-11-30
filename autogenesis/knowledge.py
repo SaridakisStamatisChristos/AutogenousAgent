@@ -385,7 +385,7 @@ class Knowledge:
                     row=self.db.execute(f"SELECT goal_id FROM knowledge_records WHERE family IN ({marks}) AND status='verified' ORDER BY goal_id DESC LIMIT 1",families).fetchone()
                     if row:add(row[0])
             for h in REGISTRY:
-                if len(selected)>=4 and not science or len(selected)>=MAX_CONTEXT:
+                if (len(selected)>=4 and not science) or len(selected)>=MAX_CONTEXT:
                     break
                 if science and len(selected)>=6:
                     break

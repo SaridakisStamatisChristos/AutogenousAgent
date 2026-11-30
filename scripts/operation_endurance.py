@@ -25,7 +25,7 @@ def prefix_digest(db,count):
     return digest.hexdigest()
 
 
-def exercise(root:Path,goals:int,rounds:int,*,expansion=False):
+def exercise(root:Path,goals:int,rounds:int,*,expansion=False,science=False):
     if not 3<=goals<=10000 or not 1<=rounds<=min(goals,20):
         raise ValueError('goals 3..10000, rounds 1..min(goals,20)')
     root.mkdir(parents=True,exist_ok=False)
@@ -37,7 +37,7 @@ def exercise(root:Path,goals:int,rounds:int,*,expansion=False):
         subprocess.run([sys.executable,'-m','autogenesis','--home',str(home),'run','--managed',
                         '--no-coding','--cognitive','--knowledge','--invention','--interval','0',
                         '--max-experiments',str(target),'--daily-limit',str(goals),
-                        '--cycles',str(5*target+20),*(['--all-expansion-labs'] if expansion else [])],check=True,stdout=subprocess.DEVNULL,timeout=240)
+                        '--cycles',str(5*target+20),*(['--all-expansion-labs'] if expansion else []),*(['--all-science-labs'] if science else [])],check=True,stdout=subprocess.DEVNULL,timeout=240)
         wall=time.monotonic()-started
         status=read_status(home)
         require(status['health']=='completed','managed run did not terminate at requested boundary')
@@ -61,9 +61,17 @@ def exercise(root:Path,goals:int,rounds:int,*,expansion=False):
             from autogenesis.registry import NEW_FAMILIES
             require(set(NEW_FAMILIES)<=set(families),'missing expansion laboratory coverage')
             require({'affine_period','modular_permutation','prime_gaps','sort_benchmark'}<=set(families),'missing legacy coverage')
+        methods={}
+        if science:
+            from autogenesis.registry import REGISTRY, SCIENCE_FAMILIES
+            require(set(SCIENCE_FAMILIES)<=set(families),'missing science laboratory coverage')
+            for f in SCIENCE_FAMILIES:
+                rows=s.db.execute('SELECT status,verification_json FROM goals WHERE family=?',(f,)).fetchall()
+                require(rows and all(r['status']=='verified' and json.loads(r['verification_json'])['method_class']==REGISTRY[f].method_class for r in rows),'science evidence method mismatch: '+f)
+                methods[REGISTRY[f].method_class]=methods.get(REGISTRY[f].method_class,0)+len(rows)
         states={k:s.count(k) for k in ('verified','evidence_checked','rejected','blocked','needs_verification')}
     result={'python':platform.python_version(),'platform':platform.platform(),'goals':goals,'tasks':2*goals,
-            'process_runs':rounds,'restarts':rounds-1,'events':previous_count,'states':states,'samples':samples,'families':families,'expansion':expansion,
+            'process_runs':rounds,'restarts':rounds-1,'events':previous_count,'states':states,'samples':samples,'families':families,'expansion':expansion,'science':science,'science_methods':methods,
             'snapshot_restore':'verified','provider_calls':'offline mode; no cloud configured'}
     (root/'endurance.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result,indent=2));return result
@@ -73,6 +81,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--goals',type=int,default=250);parser.add_argument('--rounds',type=int,default=4)
     parser.add_argument('--expansion',action='store_true')
-    args=parser.parse_args();exercise(args.root,args.goals,args.rounds,expansion=args.expansion)
+    parser.add_argument('--science',action='store_true')
+    args=parser.parse_args();exercise(args.root,args.goals,args.rounds,expansion=args.expansion,science=args.science)
 
 if __name__=='__main__':main()

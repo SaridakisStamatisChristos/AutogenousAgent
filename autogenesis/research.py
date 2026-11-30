@@ -254,10 +254,16 @@ def verify_dossier(root:Path,goal_id:int,digest:str,store) -> tuple[bool,str]:
         for src in doc['sources']:
             if src['kind']=='local_experiment':
                 ref=int(src['id'].removeprefix('LOCAL:'))
-                row=store.db.execute('SELECT status,result_json FROM goals WHERE id=?',(ref,)).fetchone()
+                row=store.db.execute('SELECT status,result_json,family FROM goals WHERE id=?',(ref,)).fetchone()
                 if row is None or row['status']!='verified':return False,'local evidence no longer verified'
                 ob=json.loads(row['result_json'])['observations']
                 if src['evidence']!=canon(ob)[:900]:return False,'local evidence snapshot changed'
+                from .registry import REGISTRY, SCIENCE_FAMILIES
+                if row['family'] in SCIENCE_FAMILIES:
+                    lab=REGISTRY[row['family']]
+                    scope=f'{lab.method_class}; {lab.uncertainty_kind}; synthetic bounded computation, not empirical validation.'
+                    if src.get('scope')!=scope or src.get('family')!=row['family']:
+                        return False,'scientific source scope mismatch'
         return True,'Source IDs valid, local snapshots rechecked, artifact digest valid; conclusions NOT scientifically fact-checked'
     except (OSError,ValueError,TypeError,KeyError,IndexError):
         return False,'dossier integrity or schema check failed'

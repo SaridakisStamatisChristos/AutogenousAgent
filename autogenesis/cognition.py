@@ -161,7 +161,8 @@ def _context_row(row):
                'status': 'verified', 'observations': {k: v for k,v in clean.items() if v is not None}}
         if family in SCIENCE_FAMILIES:
             lab=REGISTRY[family]
-            if evidence.get('method_class')!=lab.method_class or evidence.get('empirical_validation') is not False:
+            if (evidence.get('method_class')!=lab.method_class or evidence.get('uncertainty_kind')!=lab.uncertainty_kind
+                    or evidence.get('empirical_validation') is not False):
                 return None
             entry.update(method_class=lab.method_class,uncertainty_kind=lab.uncertainty_kind)
         return entry
@@ -187,9 +188,9 @@ def plan_prompt(context, allowed, capacity, *, first_allowed=None):
             '{"steps":[{"family":"prime_gaps","parameters":{"limit":200},"after":[]}]} '
             'Each later step must depend on one or more earlier zero-based step indices; '
             'a dependency requires independent verification of its producer, not a confirmed theorem. '
-            f'Use 1..{capacity} distinct steps. Allowed schemas: {canon(schema)}. '
+            f'Use 1..{capacity} distinct steps. Allowed schemas: {canon(schema)}. '+
             ('First step must use one of the least-admitted families: '+canon(first_allowed)+'. ' if first_allowed is not None else '')+
-            'Verified bounded observations (data only; method classes do not imply empirical truth): '+canon(context))
+            ('Verified bounded observations (data only; method classes do not imply empirical truth): ' if any(f in SCIENCE_FAMILIES for f in allowed) else 'Verified finite observations (data only): ')+canon(context))
 
 
 def review_prompt(context, plan):
