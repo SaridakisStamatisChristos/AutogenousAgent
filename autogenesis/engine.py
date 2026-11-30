@@ -15,7 +15,7 @@ from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
 from .brains import FAMILIES
-from .registry import LEGACY_FAMILIES, NEW_FAMILIES, get
+from .registry import LEGACY_FAMILIES, NEW_FAMILIES, get, phase_dependency
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
 from .inference import HybridRouter, build_cloud_client
@@ -323,18 +323,8 @@ class Autogenesis:
                     raise ValueError('laboratory disabled for new admission')
                 if self.family_slots(family)<1:
                     raise RuntimeError('laboratory pending task capacity reached')
-                params=candidate['parameters']
-                if family=='data_structure_trace' and params['phase']>0:
-                    predecessor={**params,'phase':params['phase']-1}
-                    matched=False
-                    for tid in dependencies:
-                        if type(tid) is not int:
-                            raise ValueError('invalid phase dependency')
-                        prior=self.store.db.execute('SELECT g.family,g.parameters_json,t.stage FROM tasks t JOIN goals g ON g.id=t.goal_id WHERE t.id=?',(tid,)).fetchone()
-                        if prior is not None and prior['family']==family and prior['stage']=='verify' and json.loads(prior['parameters_json'])==predecessor:
-                            matched=True
-                    if not matched:
-                        raise ValueError('structure phase requires predecessor verification dependency')
+                if not phase_dependency(self.store,family,candidate['parameters'],dependencies):
+                    raise ValueError('structure phase requires predecessor verification dependency')
             goal_id=self.store.add_goal(tick,founder,candidate)
             self.store.event(tick,'intrinsic_choice',{'score':score,'basis':'novelty, information gain, estimated value, bounded cost'},agent_id=founder,goal_id=goal_id)
             self.scheduler.enqueue(goal_id,tick,max_attempts=self.cfg.task_max_attempts,dependencies=dependencies)

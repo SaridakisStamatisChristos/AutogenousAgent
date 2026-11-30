@@ -13,7 +13,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.0.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.1.0 — bounded computational research laboratories')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     from .registry import NEW_FAMILIES
     sub = p.add_subparsers(dest='command',required=True)

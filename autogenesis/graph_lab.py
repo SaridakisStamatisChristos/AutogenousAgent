@@ -117,6 +117,20 @@ def oracle_chromatic(n,edges):
     raise AssertionError('oracle exhausted')
 
 
+def predicates(n,edge_count,connected,bipartite,chromatic):
+    """Versioned finite implications; antecedent-false is not supporting evidence."""
+    def implication(antecedent,consequent):
+        return 'not_applicable' if not antecedent else 'supported' if consequent else 'counterexample'
+    return {
+        'graph.v1.connected_edge_lower_bound':implication(n>0 and connected,edge_count>=n-1),
+        'graph.v1.edge_threshold_connectivity':implication(n>1 and edge_count>=n-1,connected),
+        'graph.v1.two_color_equivalence':'unknown' if chromatic<0 else
+            'supported' if bipartite==(chromatic<=2) else 'counterexample',
+        'graph.v1.complete_chromatic':'unknown' if chromatic<0 else
+            implication(edge_count==n*(n-1)//2,chromatic==n),
+    }
+
+
 def topology(p):
     n = p['n']
     edges = graph(n,p['pattern'],p['seed'])
@@ -129,7 +143,8 @@ def topology(p):
             'connected':len(parts)==1,'bipartite':two is not None,'two_coloring':two,
             'chromatic':chromatic,'coloring':coloring,
             'edge_threshold_counterexample':counterexample,
-            'edge_threshold_refuted':counterexample is not None}
+            'edge_threshold_refuted':counterexample is not None,
+            'predicates':predicates(n,len(edges),len(parts)==1,two is not None,chromatic)}
 
 
 def _certificate(colors,n,k,edges):
@@ -160,7 +175,8 @@ def verify_topology(p,obs):
     expected = {'version':1,'n':n,'edges':[list(e) for e in edges],
                 'components':parts,'component_count':len(parts),'edge_count':len(edges),
                 'connected':len(parts)==1,'bipartite':bip,'chromatic':chrom,
-                'edge_threshold_refuted':n>1 and len(parts)>1 and len(edges)>=n-1}
+                'edge_threshold_refuted':n>1 and len(parts)>1 and len(edges)>=n-1,
+                'predicates':predicates(n,len(edges),len(parts)==1,bip,chrom)}
     if set(obs)!=set(expected)|{'two_coloring','coloring','edge_threshold_counterexample'}:
         return False,'graph observation fields mismatch'
     if not all(_same(obs[k],v) for k,v in expected.items()):

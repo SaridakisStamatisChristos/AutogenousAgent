@@ -33,7 +33,7 @@ class Lab:
                 raise ValueError('parameters must be integer values')
             if not lo<=p[k]<=hi:
                 raise ValueError(f'{k} outside bounded range [{lo}, {hi}]')
-        if self.id=='graph_topology' or self.id=='graph_shortest_paths':
+        if self.id in ('graph_topology','graph_shortest_paths'):
             if p['pattern']==0 and p['n']<=6 and p['seed'] >= 1<<(p['n']*(p['n']-1)//2):
                 raise ValueError('noncanonical graph mask')
             if self.id=='graph_shortest_paths' and p['source']>=p['n']:
@@ -152,6 +152,8 @@ _NEW=(
 def build_registry(descriptors):
     result={}
     for d in descriptors:
+        if not isinstance(d,Lab) or type(d.id) is not str:
+            raise ValueError('malformed laboratory descriptor')
         if d.id in result:
             raise ValueError('duplicate laboratory ID')
         if (not d.default and (d.version!=1 or not callable(d.execute) or not callable(d.verify) or
@@ -176,6 +178,21 @@ def get(family):
     if type(family) is not str or family not in REGISTRY:
         raise ValueError('unknown family')
     return REGISTRY[family]
+
+
+def phase_dependency(store,family,parameters,dependencies):
+    """Check that holdout/replication depends on the same project's preceding phase."""
+    if family!='data_structure_trace' or parameters['phase']==0:
+        return True
+    import json
+    predecessor={**parameters,'phase':parameters['phase']-1}
+    for tid in dependencies:
+        if type(tid) is not int:
+            return False
+        row=store.db.execute('SELECT g.family,g.parameters_json,t.stage FROM tasks t JOIN goals g ON g.id=t.goal_id WHERE t.id=?',(tid,)).fetchone()
+        if row is not None and row['family']==family and row['stage']=='verify' and json.loads(row['parameters_json'])==predecessor:
+            return True
+    return False
 
 
 def schema_prompt(family):

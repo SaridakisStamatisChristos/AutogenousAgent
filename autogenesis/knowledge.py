@@ -364,7 +364,13 @@ class Knowledge:
                 if h.family in allowed:
                     row=self.db.execute("SELECT goal_id FROM knowledge_assessments WHERE hypothesis_id=? AND verdict='counterexample' ORDER BY goal_id LIMIT 1",(h.id,)).fetchone()
                     if row:add(row[0])
-            for family in allowed:
+            ordered=tuple(allowed)
+            if any(f in NEW_FAMILIES for f in ordered):
+                # Rotating bounded retrieval keeps new domains visible even when
+                # legacy counterexamples consume part of the context budget.
+                offset=tick%len(ordered)
+                ordered=ordered[offset:]+ordered[:offset]
+            for family in ordered:
                 row=self.db.execute("SELECT goal_id FROM knowledge_records WHERE family=? AND status='verified' AND json_extract(payload_json,'$.evidence_kind') IN ('finite_observation','finite_test') ORDER BY goal_id DESC LIMIT 1",(family,)).fetchone()
                 if row:add(row[0])
             for entry in shared_context(self.store):

@@ -243,6 +243,19 @@ class Store:
                     return False,reason
                 message += '; '+reason
             if hasattr(self,'scheduler'):
+                from .registry import NEW_FAMILIES, phase_dependency
+                # Verify the canonical new-family identity and phase lineage
+                # without changing any legacy hash, registry digest or SQL schema.
+                for row in self.db.execute('SELECT * FROM goals WHERE family IN ('+','.join('?' for _ in NEW_FAMILIES)+')',NEW_FAMILIES):
+                    try:
+                        params=json.loads(row['parameters_json'])
+                        if row['fingerprint']!=fingerprint(row['family'],params):
+                            return False,'expansion goal fingerprint mismatch'
+                        task=self.scheduler.task_for(row['id'],'execute')
+                        if task is None or not phase_dependency(self,row['family'],params,self.scheduler._deps(task['id'])):
+                            return False,'expansion goal task lineage mismatch'
+                    except (ValueError,TypeError,KeyError,RuntimeError) as exc:
+                        return False,'expansion registry audit: '+str(exc)
                 from .invention import audit as audit_invention
                 ok,reason=audit_invention(self)
                 if not ok:return False,reason

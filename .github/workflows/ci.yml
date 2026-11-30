@@ -1,4 +1,4 @@
-name: Campaign F v1.0 assurance
+name: Campaign G v1.1 assurance
 on:
   push:
     branches: [main]
@@ -73,18 +73,55 @@ jobs:
           python -m autogenesis --home "$RUNNER_TEMP/ag-operations/habitat" dashboard > "$RUNNER_TEMP/ag-dashboard.html"
           grep -q 'AUTOGENESIS operations' "$RUNNER_TEMP/ag-dashboard.html"
           systemd-analyze verify deploy/autogenesis.service deploy/autogenesis-gemini.service
+      - name: Expanded mixed-domain endurance
+        run: |
+          python -m autogenesis labs list
+          python -m autogenesis labs describe graph_topology
+          python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-expanded" --goals 100 --rounds 4 --expanded
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.0.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.1.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v1.0-wheel-py${{ matrix.python }}
-          path: ${{ runner.temp }}/wheels/autogenesis_research-1.0.0-*.whl
+          name: autogenesis-v1.1-wheel-py${{ matrix.python }}
+          path: ${{ runner.temp }}/wheels/autogenesis_research-1.1.0-*.whl
           if-no-files-found: error
+  campaign-g:
+    name: Campaign G finite benchmark, actual v1.0 upgrade and 1000-goal recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify source manifest
+        run: sha256sum -c CHECKSUMS.sha256
+      - name: Bounded benchmark
+        run: python -m scripts.campaign_g_benchmark --output "$RUNNER_TEMP/campaign-g-benchmark.json"
+      - name: Genuine v1.0 habitat migration
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/autogenesis-v10" 1a58579d6bc2389fdf697edd4e072e4819c70291
+          python -m scripts.campaign_g_migration --old-source "$RUNNER_TEMP/autogenesis-v10" --root "$RUNNER_TEMP/ag-migration"
+      - name: Four-process 1000-goal expansion endurance
+        run: python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-expanded-long" --goals 1000 --rounds 4 --expanded
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-g-evidence
+          path: |
+            ${{ runner.temp }}/campaign-g-benchmark.json
+            ${{ runner.temp }}/ag-migration/migration.json
+            ${{ runner.temp }}/ag-expanded-long/endurance.json
+          if-no-files-found: warn
   docker:
     name: Real Docker integration
     runs-on: ubuntu-latest

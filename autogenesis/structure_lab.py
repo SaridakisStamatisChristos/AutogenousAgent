@@ -6,6 +6,17 @@ import random
 from .graph_lab import _same
 
 KEYS=16
+# Costs count specified operations, not wall time or memory bytes.
+COST_MODELS=(
+    {'baseline_work':'minimum_scan_comparisons','candidate_work':'heap_key_comparisons',
+     'baseline_peak':'items','candidate_peak':'items'},
+    {'baseline_work':'label_slots_scanned_or_compared','candidate_work':'parent_traversal_iterations',
+     'baseline_peak':'labels','candidate_peak':'parent_nodes'},
+    {'baseline_work':'membership_queries_or_word_scans','candidate_work':'prefix_dictionary_operations',
+     'baseline_peak':'words','candidate_peak':'logical_trie_nodes'},
+    {'baseline_work':'membership_queries_or_interval_scans','candidate_work':'coverage_index_updates_or_queries',
+     'baseline_peak':'intervals','candidate_peak':'intervals_plus_coverage_memberships'},
+)
 
 
 def trace(length,seed,kind,split):
@@ -168,20 +179,20 @@ def experiment(p):
     expected,base=reference(p['kind'],ops)
     actual,candidate=variant(p['kind'],ops)
     return {'version':1,'phase':split,'trace':ops,'baseline':expected,'candidate':actual,
-            'baseline_cost':base,'candidate_cost':candidate,
+            'baseline_cost':base,'candidate_cost':candidate,'cost_model':dict(COST_MODELS[p['kind']]),
             'all_passed':_same(expected,actual),'operations':p['length']}
 
 
 def verify(p,obs):
     if type(obs) is not dict or set(obs)!={'version','phase','trace','baseline','candidate',
-                                         'baseline_cost','candidate_cost','all_passed','operations'}:
+                                         'baseline_cost','candidate_cost','cost_model','all_passed','operations'}:
         return False,'structure observation fields mismatch'
     split=p['phase']
     ops=trace(p['length'],p['seed'],p['kind'],split)
     expected,base=reference(p['kind'],ops)
     if not all(_same(obs[k],v) for k,v in {'version':1,'phase':split,'trace':ops,
         'baseline':expected,'candidate':expected,'baseline_cost':base,
-        'all_passed':True,'operations':p['length']}.items()):
+        'cost_model':COST_MODELS[p['kind']],'all_passed':True,'operations':p['length']}.items()):
         return False,'independent reference trace mismatch'
     # Candidate instrumentation is reproducible, not independent performance evidence.
     _,cost=variant(p['kind'],ops)

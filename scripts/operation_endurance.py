@@ -25,7 +25,7 @@ def prefix_digest(db,count):
     return digest.hexdigest()
 
 
-def exercise(root:Path,goals:int,rounds:int):
+def exercise(root:Path,goals:int,rounds:int,expanded=False):
     if not 3<=goals<=10000 or not 1<=rounds<=min(goals,20):
         raise ValueError('goals 3..10000, rounds 1..min(goals,20)')
     root.mkdir(parents=True,exist_ok=False)
@@ -37,7 +37,8 @@ def exercise(root:Path,goals:int,rounds:int):
         subprocess.run([sys.executable,'-m','autogenesis','--home',str(home),'run','--managed',
                         '--no-coding','--cognitive','--knowledge','--invention','--interval','0',
                         '--max-experiments',str(target),'--daily-limit',str(goals),
-                        '--cycles',str(5*target+20)],check=True,stdout=subprocess.DEVNULL,timeout=240)
+                        '--cycles',str(5*target+20)]+(['--enable-new-labs'] if expanded else []),
+                        check=True,stdout=subprocess.DEVNULL,timeout=600 if expanded else 240)
         wall=time.monotonic()-started
         status=read_status(home)
         require(status['health']=='completed','managed run did not terminate at requested boundary')
@@ -57,8 +58,14 @@ def exercise(root:Path,goals:int,rounds:int):
         ok,reason=s.audit();require(ok,reason)
         require(s.count()==goals and prefix_digest(s.db,previous_count)==previous_hash,'restored ledger mismatch')
         states={k:s.count(k) for k in ('verified','evidence_checked','rejected','blocked','needs_verification')}
+        families=s.counts_by_family()
+        if expanded:
+            from autogenesis.registry import NEW_FAMILIES
+            require(all(families.get(f,0)>0 for f in NEW_FAMILIES),'missing expansion family coverage')
+            require(all(families.get(f,0)>0 for f in ('affine_period','modular_permutation','prime_gaps','sort_benchmark','deep_research','algorithm_invention')),'missing offline legacy coverage')
+            require(states['verified']+states['evidence_checked']==goals,'nonterminal or failed goal in endurance')
     result={'python':platform.python_version(),'platform':platform.platform(),'goals':goals,'tasks':2*goals,
-            'process_runs':rounds,'restarts':rounds-1,'events':previous_count,'states':states,'samples':samples,
+            'process_runs':rounds,'restarts':rounds-1,'events':previous_count,'states':states,'families':families,'expanded':expanded,'samples':samples,
             'snapshot_restore':'verified','provider_calls':'offline mode; no cloud configured'}
     (root/'endurance.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result,indent=2));return result
@@ -67,6 +74,7 @@ def exercise(root:Path,goals:int,rounds:int):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--goals',type=int,default=250);parser.add_argument('--rounds',type=int,default=4)
-    args=parser.parse_args();exercise(args.root,args.goals,args.rounds)
+    parser.add_argument('--expanded',action='store_true',help='Opt in to and require coverage of all Campaign G families')
+    args=parser.parse_args();exercise(args.root,args.goals,args.rounds,args.expanded)
 
 if __name__=='__main__':main()
