@@ -10,3 +10,7 @@ habitat/
 
 # Private local Gemini account settings; API key must always stay in environment
 config/models.user.json
+
+# Local build outputs
+build/
+dist/

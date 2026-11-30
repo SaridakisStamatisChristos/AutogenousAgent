@@ -2,13 +2,14 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
+from math import isfinite
 
 
 @dataclass(frozen=True)
 class Config:
     home: Path
     seed: int = 20261109
-    max_experiments: int = 500
+    max_experiments: int | None = 500
     max_agents: int = 6
     daily_experiment_limit: int = 100
     llm_model: str | None = None
@@ -28,15 +29,20 @@ class Config:
     gemini_day_token_limit: int = 50_000
     gemini_minute_token_limit: int = 10_000
     gemini_probe_every: int = 8
+    min_free_bytes: int = 128 * 1024 * 1024
 
     def __post_init__(self) -> None:
-        if self.max_experiments < 1 or self.max_agents < 1 or self.daily_experiment_limit < 1:
+        if self.max_experiments is not None and (type(self.max_experiments) is not int or self.max_experiments < 1):
+            raise ValueError('lifetime limit must be positive or None')
+        if type(self.min_free_bytes) is not int or self.min_free_bytes < 1:
+            raise ValueError('storage reserve must be positive')
+        if any(type(n) is not int or n<1 for n in (self.max_agents,self.daily_experiment_limit)):
             raise ValueError('resource limits must be strictly positive')
         if not all(type(v) is bool for v in (self.enable_coding,self.coding_proposals_without_sandbox,self.research_network)):
             raise ValueError('lab flags must be boolean')
         if type(self.research_daily_lookups) is not int or self.research_daily_lookups < 1:
             raise ValueError('research_daily_lookups must be >= 1')
-        if self.max_llm_calls < 0 or self.interval_seconds < 0:
+        if type(self.max_llm_calls) is not int or self.max_llm_calls < 0 or type(self.interval_seconds) not in (int,float) or not isfinite(self.interval_seconds) or self.interval_seconds < 0:
             raise ValueError('model limit and cycle interval must be nonnegative')
         if min(self.gemini_day_limit,self.gemini_minute_limit,
                self.gemini_day_token_limit,self.gemini_minute_token_limit) < 0 or self.gemini_probe_every < 1:

@@ -1,4 +1,4 @@
-# AUTOGENESIS v0.4.0 — Autonomous coding and evidence research
+# AUTOGENESIS v0.5.0 — Autonomous coding and evidence research
 
 AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
 
@@ -51,8 +51,10 @@ To run continuously on a dedicated mini PC:
 
 ```bash
 python -m autogenesis --home habitat run --gemini-config config/models.user.json \
-  --forever --interval 60 --daily-limit 100 --max-experiments 1000000
+  --forever --interval 60 --daily-limit 100
 ```
+
+In v0.5, `--forever` has no implicit lifetime experiment cap; an explicit `--max-experiments N` is still enforced. Daily limits, model quotas and the configurable free-space reserve (`--min-free-mib`, default 128) remain enforced. The in-memory history is bounded to the last 256 cycles in forever mode.
 
 No API keys belong in JSON, artifacts or Git. **Confirm the Google project is not billed** before enabling the model fleet. The program's quota counters are **not** authoritative Google meters and cannot guarantee zero charges on a billable project. Verify model IDs, access and quotas with AI Studio or the metadata CLI; documented capacities do not imply account access.
 
@@ -67,11 +69,26 @@ model-plan              preview actual requested output token budgets
 model-limits            read provider maximum output capacities; --sync creates backup
 status                  inspect active roles, goals, pending work and ledger
 report                  write derived digest in habitat/reports/latest.md
-audit                   verify hash-linked event chain
+audit                   verify event chain, head, state seals and counters
+archive                 create an offline verified habitat snapshot
+check-archive           verify a snapshot without changing it
 lab-check               report container availability; execute no generated code
 ```
 
 Run flags: `--no-coding`, `--coding-image`, `--propose-code-without-sandbox`, `--research-network`, `--research-daily-lookups`, plus the v0.3.3 fleet, Ollama and experiment-budget flags. Help: `python -m autogenesis run --help`. `--home` is a **global argument** that must precede the subcommand.
+
+## v0.5 core assurance and storage lifecycle
+
+The engine acquires a process-exclusive habitat lock before recovery. Never delete the lock database while an engine is operating. Goal transitions and their ledger events commit atomically; legacy v0.4 habitats migrate in place after their old event chain is checked. Back up the habitat before upgrading. Existing historical state is sealed at migration time; historical corruption that the original ledger could not detect cannot be retroactively disproved.
+
+Stop the engine before making an archive. Choose a new destination outside the habitat:
+
+```bash
+python -m autogenesis --home habitat archive --destination backups/habitat-v05
+python -m autogenesis check-archive --source backups/habitat-v05
+```
+
+The snapshot contains the SQLite database, retained coding/research artifacts and reports, plus a hash manifest. Restore by copying the verified snapshot into a new habitat directory (omit `manifest.json` from the writable copy if desired). Do not reopen the archive itself as a live habitat. Archive operations never prune source evidence; the free-space guard stops new cycles before the configured reserve is crossed, but is not a hard filesystem quota. Use OS quotas and storage monitoring for additional protection. See [Campaign A assurance](docs/CAMPAIGN_A.md).
 
 ## Evidence distinctions
 

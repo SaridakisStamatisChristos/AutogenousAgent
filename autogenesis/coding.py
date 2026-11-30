@@ -16,6 +16,8 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -221,6 +223,60 @@ def validate_source(source: str) -> None:
             raise CodeRejected('forbidden attribute')
 
 
+def bounded_run(cmd, *, env, timeout, limit=200_000, **_):
+    """Drain both pipes concurrently, keeping at most limit bytes per stream."""
+    with subprocess.Popen(cmd,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as proc:
+        buffers = [bytearray(),bytearray()]
+        exceeded = threading.Event()
+        read_failed = threading.Event()
+        def drain(pipe, buf):
+            try:
+                while True:
+                    data = pipe.read(8192)
+                    if not data:
+                        return
+                    if len(buf)+len(data)>limit:
+                        exceeded.set()
+                        return
+                    buf.extend(data)
+            except OSError:
+                read_failed.set()
+        threads = [threading.Thread(target=drain,args=(pipe,buf),daemon=True) for pipe,buf in zip((proc.stdout,proc.stderr),buffers)]
+        for thread in threads:
+            thread.start()
+        end = time.monotonic()+timeout
+        try:
+            while proc.poll() is None or any(t.is_alive() for t in threads):
+                if exceeded.is_set():
+                    raise CodeRejected('sandbox output exceeded bound')
+                if read_failed.is_set():
+                    raise SandboxUnavailable('sandbox output transport failed')
+                if time.monotonic()>=end:
+                    raise subprocess.TimeoutExpired(cmd,timeout)
+                time.sleep(.01)
+            if exceeded.is_set():
+                raise CodeRejected('sandbox output exceeded bound')
+            if read_failed.is_set():
+                raise SandboxUnavailable('sandbox output transport failed')
+            return subprocess.CompletedProcess(cmd,proc.returncode,bytes(buffers[0]),bytes(buffers[1]))
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
+            for thread in threads:
+                thread.join(timeout=1)
+
+
+def strict_json_equal(a,b):
+    if type(a) is not type(b):
+        return False
+    if isinstance(a,list):
+        return len(a)==len(b) and all(strict_json_equal(x,y) for x,y in zip(a,b))
+    if isinstance(a,dict):
+        return a.keys()==b.keys() and all(strict_json_equal(a[k],b[k]) for k in a)
+    return a==b
+
+
 class DockerSandbox:
     def __init__(self, *, image='python:3.11-alpine', executable='docker', timeout=12,
                  workspace_root: Path | None = None):
@@ -236,7 +292,7 @@ class DockerSandbox:
             check=subprocess.run([self.executable,'image','inspect',self.image],
                                  capture_output=True,timeout=4,env=self._env(),check=False)
             return check.returncode==0
-        except (OSError,subprocess.TimeoutExpired):
+        except (OSError,subprocess.TimeoutExpired,SandboxUnavailable):
             return False
 
     @staticmethod
@@ -268,20 +324,27 @@ class DockerSandbox:
                 p=root/name; p.write_text(value,encoding='utf-8'); p.chmod(0o644)
             container='autogenesis-'+uuid.uuid4().hex[:16]
             cmd=[self.executable,'run','--rm','--pull=never','--name',container,
-                 '--network=none','--read-only','--cap-drop=ALL',
+                 '--network=none','--read-only','--cap-drop=ALL','--log-driver=none',
                  '--security-opt=no-new-privileges','--user=65534:65534',
                  '--pids-limit=32','--cpus=1','--memory=128m','--memory-swap=128m',
                  '--tmpfs=/tmp:rw,noexec,nosuid,size=8m','--workdir=/work',
                  '--mount',f'type=bind,source={root},target=/work,readonly',
                  '--entrypoint=python',self.image,'-I','-B','/work/runner.py']
             try:
-                result=subprocess.run(cmd,env=self._env(),stdin=subprocess.DEVNULL,
-                                      capture_output=True,timeout=self.timeout,check=False)
-            except subprocess.TimeoutExpired:
-                # Killing CLI alone may leave container running; force-remove it.
-                subprocess.run([self.executable,'rm','-f',container],env=self._env(),
-                               stdin=subprocess.DEVNULL,capture_output=True,timeout=5,check=False)
-                raise CodeRejected('sandbox timed out') from None
+                result=bounded_run(cmd,env=self._env(),timeout=self.timeout)
+                if result.returncode==125:
+                    raise SandboxUnavailable('Docker failed to start the sandbox')
+            except BaseException as exc:
+                # Kill the daemon-side container even when the CLI is interrupted.
+                try:
+                    bounded_run([self.executable,'rm','-f',container],env=self._env(),timeout=5)
+                except (OSError,CodeRejected,subprocess.TimeoutExpired,SandboxUnavailable):
+                    pass
+                if isinstance(exc,subprocess.TimeoutExpired):
+                    raise CodeRejected('sandbox timed out') from None
+                if isinstance(exc,OSError):
+                    raise SandboxUnavailable('Docker executable unavailable') from exc
+                raise
             if result.returncode:
                 raise CodeRejected('sandbox returned nonzero exit status')
             if len(result.stdout)>200_000:
@@ -299,7 +362,9 @@ def evaluate(source: str, challenge: int, seed: int, sandbox, *, independent=Fal
     inputs=cases(challenge,seed,independent=independent)
     actual=sandbox.execute(source,inputs)
     expected=[reference(challenge, inp) for inp in inputs]
-    correct=sum(a==b for a,b in zip(actual,expected))
+    if type(actual) is not list or len(actual)!=len(expected):
+        raise CodeRejected('sandbox output count mismatch')
+    correct=sum(strict_json_equal(a,b) for a,b in zip(actual,expected))
     return {'passed':correct,'total':len(inputs),'all_passed':correct==len(inputs),
             'independent_batch':independent}
 
@@ -316,10 +381,13 @@ def persist_source(root: Path, goal_id: int, source: str, provenance: str) -> tu
     return dest,digest
 
 
-def verify_saved_source(root: Path, goal_id: int, digest: str) -> str:
+def verify_saved_source(root: Path, goal_id: int, digest: str, *, expected_origin: str | None = None) -> str:
     path=root/'coding'/str(goal_id)/'candidate.py'
     source=path.read_text(encoding='utf-8')
     if hashlib.sha256(source.encode()).hexdigest()!=digest:
         raise CodeRejected('artifact digest mismatch')
+    provenance=json.loads((path.parent/'provenance.json').read_text(encoding='utf-8'))
+    if not isinstance(provenance,dict) or provenance.get('sha256')!=digest or (expected_origin is not None and provenance.get('origin')!=expected_origin):
+        raise CodeRejected('artifact provenance mismatch')
     validate_source(source)
     return source

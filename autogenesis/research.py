@@ -211,6 +211,11 @@ def save_dossier(root:Path,goal_id:int,document:dict) -> tuple[Path,str]:
     payload=canon(document).encode('utf-8')
     sha=hashlib.sha256(payload).hexdigest()
     location.write_bytes(payload)
+    (directory/f'{goal_id}.md').write_bytes(render_dossier(document))
+    return location,sha
+
+
+def render_dossier(document:dict) -> bytes:
     lines=['# AUTOGENESIS Research Dossier','',f'## {document["topic"]}','',
            '**Verification status:** citation/provenance checks only; scientific claims NOT independently fact-checked.','',
            document['synthesis']['summary'],'','## Evidence-linked claims','']
@@ -225,8 +230,7 @@ def save_dossier(root:Path,goal_id:int,document:dict) -> tuple[Path,str]:
     for key,title in [('open_questions','Open questions'),('limitations','Limitations')]:
         lines.extend(['','## '+title,''])
         lines.extend('- '+x.replace('\n',' ') for x in document['synthesis'][key])
-    (directory/f'{goal_id}.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
-    return location,sha
+    return ('\n'.join(lines)+'\n').encode('utf-8')
 
 
 def verify_dossier(root:Path,goal_id:int,digest:str,store) -> tuple[bool,str]:
@@ -234,6 +238,11 @@ def verify_dossier(root:Path,goal_id:int,digest:str,store) -> tuple[bool,str]:
         raw=(root/'research'/f'{goal_id}.json').read_bytes()
         if hashlib.sha256(raw).hexdigest()!=digest:return False,'dossier digest mismatch'
         doc=json.loads(raw)
+        rendered=render_dossier(doc)
+        # v0.4 used platform-native text-mode writes. Accept only the exact
+        # canonical bytes or their Windows CRLF representation.
+        if (root/'research'/f'{goal_id}.md').read_bytes() not in (rendered,rendered.replace(b'\n',b'\r\n')):
+            return False,'Markdown rendering mismatch'
         validated=validate_synthesis(doc['synthesis'],doc['sources'])
         if validated!=doc['synthesis']:return False,'synthesis mismatch'
         if doc.get('scientific_fact_checked') is not False:return False,'scientific review claim not permitted'

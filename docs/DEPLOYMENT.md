@@ -57,3 +57,10 @@ The new coding module requires Docker with a **locally pre-pulled** trusted Pyth
 The existing `autogenesis-gemini.service` retains its hardened unprivileged user, which is normally unable to reach a Docker daemon. Thus coding is **disabled in that service by default** via the `--no-coding` flag in the v0.4 example. Manual testing outside systemd is recommended until the Docker socket and permissions are deliberately reviewed. Do not remove `ProtectSystem`, `ProtectHome`, or `PrivateTmp` blindly. A future service may isolate coding workers on a separate machine or rootless daemon with scoped socket exposure.
 
 `--research-network` opts into OpenAlex bibliographic lookups, with an on-disk daily cap. In the offline service with `PrivateNetwork=true`, the process cannot reach OpenAlex (and the flag is omitted). In the Gemini service, model HTTPS is enabled and OpenAlex remains opt-in. The model fleet and the optional literature API use separate persistent local quotas.
+
+
+## v0.5 upgrade and continuous-operation controls
+
+Stop v0.4 before using v0.5. Preserve a verified copy of the old habitat first (a stopped SQLite backup plus artifacts and reports). Do not use v0.4 binaries against a migrated database. The example service files retain their explicit experiment limits; remove `--max-experiments N` deliberately if indefinite operation is desired. The free-space reserve remains enabled by default (`--min-free-mib 128`), and the daily budget is unchanged.
+
+Use `python -m autogenesis --home HABITAT archive --destination NEW_DIRECTORY` while the engine is stopped, then `python -m autogenesis check-archive --source NEW_DIRECTORY`. Restore into a separate directory and audit it before running. Archive destinations must not be inside the source habitat. Snapshots omit API credentials and external model configuration; retain those separately and securely. Do not remove the engine lock file or SQLite WAL files while an engine is active. Never delete retained evidence automatically.

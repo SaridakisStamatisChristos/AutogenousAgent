@@ -12,7 +12,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.4.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.5.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -30,7 +30,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--research-daily-lookups',type=int,default=20,
                      help='Maximum metadata lookups per UTC day (shared in the habitat database)')
     run.add_argument('--interval',type=float,default=0.0)
-    run.add_argument('--max-experiments',type=int,default=500)
+    run.add_argument('--max-experiments',type=int,default=None,help='Optional lifetime cap (finite runs default to 500; forever has no implicit cap)')
+    run.add_argument('--min-free-mib',type=int,default=128,help='Stop safely below this free storage reserve')
     run.add_argument('--daily-limit',type=int,default=100)
     run.add_argument('--max-agents',type=int,default=6)
     run.add_argument('--ollama-model',type=str,default=None,help='Optional local model name')
@@ -59,6 +60,10 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     sub.add_parser('status',help='Inspect independently generated goals, agents, and evidence')
     sub.add_parser('audit',help='Recheck event-ledger integrity')
     sub.add_parser('report',help='Write concise research digest')
+    archive = sub.add_parser('archive',help='Create a verified offline habitat snapshot (stop engine first)')
+    archive.add_argument('--destination',type=Path,required=True)
+    check_archive = sub.add_parser('check-archive',help='Verify snapshot hashes and database ledger')
+    check_archive.add_argument('--source',type=Path,required=True)
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
     return p.parse_args(argv)
 
@@ -67,7 +72,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
     if args.command=='run':
         cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
-                     max_experiments=args.max_experiments,daily_experiment_limit=args.daily_limit,
+                     max_experiments=args.max_experiments if args.max_experiments is not None or args.forever else 500,
+                     min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      enable_coding=not args.no_coding, coding_image=args.coding_image,
                      coding_proposals_without_sandbox=args.propose_code_without_sandbox,
@@ -166,6 +172,18 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if ok else 2
         finally:
             store.close()
+    if args.command in ('archive','check-archive'):
+        from .habitat import archive_habitat,verify_snapshot
+        if args.command=='archive':
+            try:
+                print(archive_habitat(args.home,args.destination))
+                return 0
+            except (OSError,ValueError,RuntimeError) as exc:
+                print(f'Archive failed: {exc}',file=sys.stderr)
+                return 2
+        ok,reason=verify_snapshot(args.source)
+        print(('PASS: ' if ok else 'FAIL: ')+reason)
+        return 0 if ok else 2
     if args.command=='lab-check':
         from .coding import DockerSandbox
         checker=DockerSandbox()
