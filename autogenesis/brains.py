@@ -11,7 +11,8 @@ from .labs import validate, InvalidExperiment
 FAMILIES = ('affine_period','modular_permutation','prime_gaps','sort_benchmark','code_challenge','deep_research')
 DOMAIN = {'affine_period':'discrete_dynamics', 'modular_permutation':'number_theory',
           'prime_gaps':'number_theory', 'sort_benchmark':'algorithmics',
-          'code_challenge':'software_engineering','deep_research':'evidence_synthesis'}
+          'code_challenge':'software_engineering','deep_research':'evidence_synthesis',
+          'algorithm_invention':'algorithmics'}
 
 
 def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
@@ -24,6 +25,8 @@ def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
         title = f'Map maximal observed prime gap through {params["limit"]}'
     elif family == 'sort_benchmark':
         title = f'Compare two sorting procedures on pattern {params["pattern"]}, n={params["length"]}'
+    elif family == 'algorithm_invention':
+        title = f'Comparator-network research: width {params["width"]}, stage {params["stage"]}, seed {params["seed"]}'
     elif family == 'code_challenge':
         from .coding import CHALLENGES
         title = f'Invent and test code for {CHALLENGES[params["challenge"]].name} (seed {params["seed"]})'
@@ -37,6 +40,7 @@ def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
             'prime_gaps':'What largest consecutive prime gap appears within this finite search range?',
             'sort_benchmark':'Do the algorithms both sort correctly, and what exploratory runtimes occur?',
             'code_challenge':'Can a self-generated implementation satisfy independent hidden test cases?',
+            'algorithm_invention':'Can bounded search improve the exact comparator count and replicate the result?',
             'deep_research':'What does the available evidence support, and what remains uncertain?',
         }[family]
     return {'family': family, 'domain':DOMAIN[family], 'parameters':params,

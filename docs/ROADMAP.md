@@ -38,7 +38,8 @@
 
 ## Milestone 2 — general research tools
 
-- [ ] Typed tool registry plus controlled new-lab proposal protocol
+- [x] Bounded typed laboratory extension proposal, explicit operator approval and single-use admission (v0.9 comparator-network domain only)
+- [ ] General typed tool registry and arbitrary new-lab proposal protocol
 - [ ] Safe read-only online discovery and primary-source provenance
 - [ ] Further provider adapters, comparative model-quality evaluations and multi-source context routing
 - [ ] Agent budgets controlled by empirical contribution and diminishing returns
@@ -46,7 +47,8 @@
 ## Milestone 3 — autonomous coding laboratory
 
 - [ ] Disposable, OS-isolated code execution with hard resource quotas
-- [ ] Self-invented software problems, tests, benchmark harness, adversarial review
+- [x] Bounded comparator-network invention projects, exact comparator-cost comparison, independent finite verification, replicated search, isolated rendered-source holdouts (v0.9)
+- [ ] General self-invented software problems across arbitrary domains, broader benchmark harness and adversarial review
 - [ ] Agent-authored code candidates gated behind isolated testing and review
 - [ ] GitHub archival into draft PRs, never automatic merges to protected branches
 

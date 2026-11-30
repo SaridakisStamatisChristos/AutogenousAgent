@@ -13,7 +13,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.8.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.9.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -35,6 +35,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--min-free-mib',type=int,default=128,help='Stop safely below this free storage reserve')
     run.add_argument('--max-pending-tasks',type=int,default=64,help='Maximum active scheduler tasks (2..4096)')
     run.add_argument('--task-max-attempts',type=int,default=3,help='Persisted attempts per task (1..10)')
+    run.add_argument('--invention',action='store_true',help='Opt in to bounded algorithm research projects (requires --knowledge --cognitive)')
     run.add_argument('--knowledge',action='store_true',help='Opt in to historical evidence reuse (requires --cognitive)')
     run.add_argument('--cognitive',action='store_true',help='Enable bounded planner/critic collaboration and connected experiments')
     run.add_argument('--cognitive-max-steps',type=int,default=3,help='Maximum goals per cognitive round (1..4)')
@@ -83,6 +84,13 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     for command in (search,hypotheses,lineage,failures):
         command.add_argument('--after',type=int,default=0)
         command.add_argument('--limit',type=int,default=50)
+    for name in ('invention-projects','invention-extensions'):
+        command=sub.add_parser(name,help='Inspect bounded invention journal pages')
+        command.add_argument('--after',type=int,default=0)
+        command.add_argument('--limit',type=int,default=50)
+    for name in ('invention-approve','invention-export','invention-check-source'):
+        command=sub.add_parser(name,help='Approve a typed extension or export replicated source')
+        command.add_argument('project',type=int)
     sub.add_parser('report',help='Write concise research digest')
     archive = sub.add_parser('archive',help='Create a verified offline habitat snapshot (stop engine first)')
     archive.add_argument('--destination',type=Path,required=True)
@@ -100,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
-                     knowledge=args.knowledge,cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
+                     invention=args.invention,knowledge=args.knowledge,cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
                      enable_coding=not args.no_coding, coding_image=args.coding_image,
                      coding_proposals_without_sandbox=args.propose_code_without_sandbox,
                      research_network=args.research_network,
@@ -175,6 +183,29 @@ def main(argv: list[str] | None = None) -> int:
                       f"cooldown={'yes' if m['cooldown_until']>time.time() else 'no'}")
             return 0
         finally: store.close()
+    if args.command.startswith('invention-'):
+        from . import invention
+        from .habitat import exclusive_habitat
+        try:
+            with exclusive_habitat(args.home), closing(Store(args.home/'state.sqlite3')) as store:
+                ok,reason=store.audit()
+                if not ok:raise RuntimeError(reason)
+                if args.command=='invention-approve':
+                    invention.approve(store,args.project)
+                    print('Typed extension approved; no code or tool permissions granted')
+                elif args.command=='invention-check-source':
+                    from .coding import DockerSandbox
+                    print(json.dumps(invention.check_source(store,args.project,DockerSandbox(workspace_root=args.home/'sandbox_workspaces')),indent=2))
+                elif args.command=='invention-export':
+                    print(invention.export_project(store,args.project),end='')
+                else:
+                    fn=invention.projects if args.command=='invention-projects' else invention.extensions
+                    rows=fn(store,args.after,args.limit)
+                    print(json.dumps({'records':rows,'next_after':rows[-1]['seq'] if rows else args.after},indent=2))
+            return 0
+        except (ValueError,RuntimeError,OSError) as exc:
+            print(f'Invention inspection failed: {exc}',file=sys.stderr)
+            return 2
     if args.command in ('knowledge-search','hypotheses','knowledge-lineage','knowledge-failures'):
         with closing(Store(args.home/'state.sqlite3')) as store:
             try:

@@ -1,4 +1,4 @@
-name: Campaign D assurance
+name: Campaign E assurance
 on:
   push:
     branches: [main]
@@ -55,6 +55,18 @@ jobs:
           python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" audit
           python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" archive --destination "$RUNNER_TEMP/ag-knowledge-archive"
           python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-knowledge-archive"
+      - name: Invention project, approval, export, restart and snapshot
+        run: |
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" run --cognitive --knowledge --invention --no-coding --cycles 30 --interval 0 --max-experiments 3
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" invention-projects --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" invention-extensions --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" invention-approve 1
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" run --cognitive --knowledge --invention --no-coding --cycles 60 --interval 0 --max-experiments 15
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" invention-export 1 > "$RUNNER_TEMP/invention-solve.py"
+          python -m py_compile "$RUNNER_TEMP/invention-solve.py"
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" audit
+          python -m autogenesis --home "$RUNNER_TEMP/ag-invention" archive --destination "$RUNNER_TEMP/ag-invention-archive"
+          python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-invention-archive"
       - name: Build distribution
         run: python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
   docker:
