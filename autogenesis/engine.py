@@ -154,6 +154,13 @@ class Autogenesis:
 
     def _complete(self, task: str, prompt: str, tick: int) -> tuple[str | None,str]:
         if hasattr(self.router,'complete'):
+            if task=='lab_proposal':
+                from .fleet import CallBudget
+                from .composition import normalize
+                from .cognition import strict_json
+                decision=self.router.complete(task,prompt,complexity=3,tick=tick,output_target=2048,
+                                              validator=lambda raw:normalize(strict_json(raw)),budget=CallBudget(1))
+                return decision.text,decision.provider
             target=6144 if task=='coding' else 8192
             decision=self.router.complete(task,prompt,complexity=4 if task=='coding' else 5,
                                           tick=tick,output_target=target)

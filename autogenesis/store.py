@@ -485,7 +485,7 @@ class Store:
         if (type(input_tokens) is not int or type(output_tokens) is not int or
             input_tokens < 1 or output_tokens < 0 or now <= 0):
             raise ValueError('invalid quota reservation')
-        if task_label not in ('legacy','cognitive_plan','cognitive_review','invention_seed'):
+        if task_label not in ('legacy','cognitive_plan','cognitive_review','invention_seed','lab_proposal'):
             raise ValueError('invalid fleet task label')
         total=input_tokens+output_tokens
         self.db.execute('BEGIN IMMEDIATE')

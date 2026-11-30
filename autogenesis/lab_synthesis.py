@@ -12,6 +12,7 @@ from . import composition as c
 PREFIX='lab_synthesis_'
 MAX_PROPOSALS=16
 MAX_ATTEMPTS=32
+MAX_REVIEWS=2
 HEX=re.compile(r'[0-9a-f]{64}')
 ACTIONS=('attempt','invalid','proposal','review','approval','revoke','dispatch','activate','quarantine','disable','retire')
 CAPS=(c.CAPABILITY,)
@@ -111,14 +112,15 @@ def history(store,*,check_goals=True):
             else:
                 if data.get('attempt_seq') is not None:fail('operator attempt mismatch')
             exact(data,{'digest':digest,'proposal':p,'origin':origin,'attempt_seq':data.get('attempt_seq')})
-            items[digest]={'digest':digest,'seq':seq,'proposal':p,'origin':origin,'phase':'submitted','runs':[]}
+            items[digest]={'digest':digest,'seq':seq,'proposal':p,'origin':origin,'phase':'submitted','runs':[],'review_count':0}
             continue
         if digest not in items:fail('unknown proposal')
         item=items[digest];phase=item['phase']
         if action!='dispatch' and gid is not None:fail('unexpected goal binding')
         if action=='review':
-            if phase not in ('submitted','missing'):fail('invalid review transition')
+            if phase not in ('submitted','missing') or item['review_count']>=MAX_REVIEWS:fail('invalid review transition or review cap')
             exact(data,review_data(item,data['capabilities']))
+            item['review_count']+=1
             item['review']=data;item['phase']={'passed':'reviewed','missing':'missing','rejected':'rejected'}[data['report']['state']]
         elif action=='approval':
             if phase!='reviewed' or tuple(item['review']['capabilities'])!=CAPS:fail('approval requires successful host review')
@@ -234,7 +236,7 @@ def submit(store,p,origin='operator',attempt_seq=None):
 def review(store,digest,capabilities=CAPS):
     with store.atomic():
         item=lookup(store,digest)
-        if item['phase'] not in ('submitted','missing'):fail('proposal not reviewable')
+        if item['phase'] not in ('submitted','missing') or item['review_count']>=MAX_REVIEWS:fail('proposal not reviewable or review cap reached')
         data=review_data(item,capabilities)
         event(store,store.latest_tick()+1,'review',data)
     return data['report']

@@ -136,6 +136,46 @@ class CampaignK(unittest.TestCase):
                     self.assertTrue(e.store.audit()[0],e.store.audit())
                 finally:e.close()
 
+    def test_real_fleet_router_mocked_transport_reserves_quota(self):
+        from autogenesis.fleet import FleetSettings,GeminiFleetRouter,ModelProfile
+        from dataclasses import replace
+        from unittest.mock import patch
+        from pathlib import Path
+        import os
+        base=FleetSettings.load(Path(__file__).parents[1]/'config/models.example.json')
+        settings=replace(base,enabled=True,free_tier_confirmed=True,routing='gemini_first',
+            safety_fraction=1,models=(ModelProfile('fixture-model',rpm=2,tpm=100000,rpd=2,quality=3),))
+        with TemporaryDirectory() as tmp:
+            e=Autogenesis(config(Path(tmp),lab_synthesis_model=True))
+            try:
+                calls=[]
+                class Client:
+                    def complete(self,prompt,task):
+                        calls.append(task)
+                        return canon(c.proposal(1))
+                with patch.dict(os.environ,{settings.api_key_env:'fixture-only-not-a-real-key'}):
+                    e.router=GeminiFleetRouter(e.store,settings,now=lambda:1800000000.0,client_factory=lambda model:Client())
+                digest=proposed(e)
+                self.assertEqual(k.lookup(e.store,digest)['origin'],'model')
+                self.assertEqual(calls,['lab_proposal'])
+                rows=e.store.db.execute('SELECT task_label,state FROM fleet_requests').fetchall()
+                self.assertEqual([tuple(r) for r in rows],[('lab_proposal','success')])
+                self.assertEqual(e.store.count(),0)
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+
+    def test_review_retry_is_bounded(self):
+        with TemporaryDirectory() as tmp:
+            e=Autogenesis(config(Path(tmp)))
+            try:
+                d=k.submit(e.store,c.proposal())
+                for _ in range(k.MAX_REVIEWS):
+                    self.assertEqual(k.review(e.store,d,())['state'],'missing')
+                with self.assertRaises(ValueError):k.review(e.store,d)
+                with self.assertRaises(ValueError):k.approve(e.store,d,1)
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+
     def test_digest_bound_approval_revoke_and_missing(self):
         with TemporaryDirectory() as tmp:
             e=Autogenesis(config(Path(tmp)))
