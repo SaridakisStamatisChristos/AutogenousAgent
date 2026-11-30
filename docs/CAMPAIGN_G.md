@@ -44,3 +44,12 @@ matrix; a separate 1,000-goal/five-process run with prefix, audit, snapshot and
 restore checks; a real v1.0 worktree migration. These are acceptance mechanisms,
 not observed results until CI completes. Telemetry includes selected families and
 bounded counts. The version remains 1.0.0 pending completion of all G gates.
+
+Second adversarial pass adds shortest-path certificates, odd-cycle reductions
+and typed finite assessments for the deliberately falsifiable connected-implies-
+bipartite predicate; priority-queue baseline and sorted variant comparisons on
+disjoint discovery/replication seed namespaces; greedy, beam and branch-and-bound
+search variants under explicit expansion caps; quota-reservation migration fixture;
+model plan per-family admission enforcement. All candidate comparison outcomes
+are preserved in the sealed goal records, including losses. No novelty or speed
+claim is inferred. Hosted re-verification required on this revision.

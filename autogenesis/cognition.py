@@ -425,7 +425,13 @@ class CognitiveRuntime:
             if cfg.knowledge:
                 self.store.event(tick,'knowledge_recalled',{'round':tick,'goal_ids':[x['goal_id'] for x in context],
                     'strategy':'counterexamples_then_diversity_v1'},agent_id=founder)
-        decode = lambda raw: decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
+        def decode(raw):
+            plan=decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
+            for family in NEW_FAMILIES:
+                added=sum(step.candidate['family']==family for step in plan)
+                if added and engine.scheduler.active_family(family)+2*added>REGISTRY[family].pending_limit:
+                    raise ValueError('plan exceeds family admission budget')
+            return plan
         plan, mode = (), 'procedural'
         if cap >= 2:
             answer = self._request(PLANNER,plan_prompt(context,allowed,capacity),tick,decode,budget,1)

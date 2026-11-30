@@ -257,7 +257,8 @@ def dashboard(home: Path) -> str:
             ('Daily goals', status.get('goals_today',0)), ('Daily goal limit', status.get('daily_limit',0)),
             ('Cycle seconds', status.get('cycle_seconds',0)), ('Peak RSS bytes', status.get('peak_rss_bytes')), ('Process CPU seconds',status.get('process_cpu_seconds',0)), ('Disk free bytes', status.get('disk_free_bytes',0)),
             ('Sandbox ready', status.get('sandbox_ready',False))]
-    for key in ('goal_states','tasks','quota'):
+    rows.append(('Enabled expansion labs',', '.join(status.get('enabled_labs',[])) if isinstance(status.get('enabled_labs'),list) and all(isinstance(x,str) for x in status['enabled_labs']) else 'unknown'))
+    for key in ('goal_states','tasks','quota','family_counts'):
         values = status.get(key,{})
         if isinstance(values,dict):
             rows.extend((key+' / '+str(k),v) for k,v in sorted(values.items()) if k != 'models')

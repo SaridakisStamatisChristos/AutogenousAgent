@@ -136,15 +136,94 @@ PRODUCERS={'priority_queue':queue_trace,'disjoint_set':dsu_trace,
            'trie_prefix':trie_trace,'interval_query':interval_trace}
 
 
+def counted_scan(ops):
+    a=[]; count=0; peak=0; out=[]
+    for op,x,_ in ops:
+        if op==0: a.append(x); out.append(None); peak=max(peak,len(a))
+        elif not a: out.append(None)
+        else:
+            best=0
+            for i in range(1,len(a)):
+                count+=1
+                if a[i]<a[best]: best=i
+            out.append(a[best])
+            if op==1: a.pop(best)
+    return dict(outputs=out,comparisons=count,peak_items=peak)
+
+
+def counted_sorted(ops):
+    a=[]; count=0; peak=0; out=[]
+    for op,x,_ in ops:
+        if op==0:
+            lo,hi=0,len(a)
+            while lo<hi:
+                mid=(lo+hi)//2; count+=1
+                if a[mid]<x: lo=mid+1
+                else: hi=mid
+            a.insert(lo,x); out.append(None); peak=max(peak,len(a))
+        elif not a: out.append(None)
+        else: out.append(a.pop(0) if op==1 else a[0])
+    return dict(outputs=out,comparisons=count,peak_items=peak)
+
+
+def queue_project(p):
+    # Discovery and replication use disjoint seed namespaces. No selection on
+    # replication results; both wins and losses remain in the sealed outcome.
+    seed=p['seed']%500000
+    cases=[]
+    for stage,s in (('discovery',seed),('replication',seed+500000)):
+        ops=trace(s,p['length'],p['pattern'])
+        baseline=counted_scan(ops); variant=counted_sorted(ops)
+        cases.append({'stage':stage,'seed':s,'baseline':baseline,'variant':variant,
+                      'comparison_delta':baseline['comparisons']-variant['comparisons']})
+    return cases
+
+
+def reference_costs(ops):
+    # Scan comparisons depend only on multiset size. Insertion comparisons
+    # depend only on lower-bound rank, checked using a separate rank recurrence.
+    a=[]; scan=insert=peak=0
+    for op,x,_ in ops:
+        if op==0:
+            rank=sum(v<x for v in a)
+            left,right=0,len(a)
+            while left<right:
+                insert+=1
+                mid=(left+right)//2
+                if mid<rank: left=mid+1
+                else: right=mid
+            a.append(x); peak=max(peak,len(a))
+        elif a:
+            scan+=len(a)-1
+            if op==1: a.remove(min(a))
+    return scan,insert,peak
+
+
+def verify_project(p,cases):
+    if type(cases) is not list or len(cases)!=2: return False
+    seed=p['seed']%500000
+    for case,(stage,s) in zip(cases,(('discovery',seed),('replication',seed+500000))):
+        ops=trace(s,p['length'],p['pattern'])
+        a,b,peak=reference_costs(ops); outputs=reference('priority_queue',ops)
+        expected={'stage':stage,'seed':s,'baseline':{'outputs':outputs,'comparisons':a,'peak_items':peak},
+                  'variant':{'outputs':outputs,'comparisons':b,'peak_items':peak},'comparison_delta':a-b}
+        if not same(case,expected): return False
+    return True
+
+
 def execute(family,p):
     ops=trace(p['seed'],p['length'],p['pattern'])
     outputs=PRODUCERS[family](ops)
-    return dict(outputs=outputs,operation_count=len(ops),
-                updates=sum(op!=2 for op,_,_ in ops))
+    result=dict(outputs=outputs,operation_count=len(ops),updates=sum(op!=2 for op,_,_ in ops))
+    if family=='priority_queue': result['project']=queue_project(p)
+    return result
 
 
 def verify(family,p,obs):
     ops=trace(p['seed'],p['length'],p['pattern'])
     expected=dict(outputs=reference(family,ops),operation_count=len(ops),
                   updates=sum(op!=2 for op,_,_ in ops))
+    if family=='priority_queue':
+        if type(obs) is not dict or 'project' not in obs or not verify_project(p,obs['project']): return False
+        obs={k:v for k,v in obs.items() if k!='project'}
     return same(obs,expected)

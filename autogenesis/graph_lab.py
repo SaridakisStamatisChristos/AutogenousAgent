@@ -81,6 +81,63 @@ def exact_coloring(adj):
     raise AssertionError('coloring must exist')
 
 
+def path_witness(adj, ds, s, t):
+    if ds[s][t]<0:
+        return None
+    path=[s]
+    while path[-1]!=t:
+        path.append(min(v for v in adj[path[-1]] if ds[v][t]==ds[path[-1]][t]-1))
+    return path
+
+
+def odd_cycle(adj, parts, ds, es):
+    for part in parts:
+        root=part[0]
+        for a,b in es:
+            if a not in part or ds[root][a]%2!=ds[root][b]%2:
+                continue
+            pa=path_witness(adj,ds,a,root)
+            pb=path_witness(adj,ds,b,root)
+            common=next(v for v in pa if v in pb)
+            pa=pa[:pa.index(common)+1]; pb=pb[:pb.index(common)+1]
+            # a ... common ancestor ... b, closed by edge b--a.
+            return pa+list(reversed(pb[:-1]))
+    return None
+
+
+def conjecture(n,parts,bip,cycle):
+    applicable=n>0 and len(parts)==1
+    return {'predicate':'connected_implies_bipartite_v1',
+            'assessment':('not_applicable' if not applicable else
+                          'finite_support' if bip else 'counterexample'),
+            'reduced_vertices':cycle if applicable and not bip else None,
+            'reduction_scope':'cycle_edges_only' if applicable and not bip else None}
+
+
+def valid_paths(n, es, distances_matrix, paths, weighted=False):
+    if type(paths) is not list or len(paths)!=n:
+        return False
+    weights={(a,b):w for a,b,w in es} if weighted else {(a,b):1 for a,b in es}
+    for s,row in enumerate(paths):
+        if type(row) is not list or len(row)!=n: return False
+        for t,path in enumerate(row):
+            d=distances_matrix[s][t]
+            if d is None or d==-1:
+                if path is not None: return False
+                continue
+            if (type(path) is not list or not 1<=len(path)<=n or
+                    any(type(x) is not int or not 0<=x<n for x in path) or
+                    path[0]!=s or path[-1]!=t or len(set(path))!=len(path)):
+                return False
+            cost=0
+            for a,b in zip(path,path[1:]):
+                edge=tuple(sorted((a,b)))
+                if edge not in weights: return False
+                cost+=weights[edge]
+            if cost!=d: return False
+    return True
+
+
 def graph_result(n, es):
     adj = adjacency(n, es)
     ds = [distances(adj,u) for u in range(n)]
@@ -99,6 +156,10 @@ def graph_result(n, es):
                   component_count=len(components), edge_count=len(es),
                   degree_sum=sum(map(len,adj)),
                   bipartition=[parity[i] for i in range(n)] if bipartite else None)
+    cycle=odd_cycle(adj,components,ds,es) if not bipartite else None
+    result['paths']=[[path_witness(adj,ds,s,t) for t in range(n)] for s in range(n)]
+    result['odd_cycle']=cycle
+    result['conjecture']=conjecture(n,components,bipartite,cycle)
     if n <= 8:
         c = exact_coloring(adj)
         result.update(chromatic_number=max(c,default=-1)+1,coloring=c)
@@ -151,8 +212,20 @@ def verify_graph(n, es, obs):
                   component_count=len(parts),edge_count=len(es),degree_sum=2*len(es))
     if any(not same(obs.get(k),v) for k,v in expected.items()):
         return False
-    if set(obs)!=set(expected)|{'bipartition','chromatic_number','coloring'}:
+    if set(obs)!=set(expected)|{'bipartition','chromatic_number','coloring','paths','odd_cycle','conjecture'}:
         return False
+    if not valid_paths(n,es,ds,obs['paths']): return False
+    cycle=obs['odd_cycle']
+    if bip:
+        if cycle is not None: return False
+    else:
+        if (type(cycle) is not list or not 3<=len(cycle)<=n or len(cycle)%2!=1 or
+                any(type(x) is not int or not 0<=x<n for x in cycle) or len(set(cycle))!=len(cycle)):
+            return False
+        pairs=set(es)
+        if any(tuple(sorted((a,b))) not in pairs for a,b in zip(cycle,cycle[1:]+cycle[:1])):
+            return False
+    if not same(obs['conjecture'],conjecture(n,parts,bip,cycle)): return False
     if bip:
         if not valid_coloring(n,es,obs['bipartition'],2):
             return False
@@ -188,18 +261,25 @@ def weighted_result(n, es):
     adj=[[] for _ in range(n)]
     for a,b,w in es:
         adj[a].append((b,w)); adj[b].append((a,w))
-    rows=[]
+    rows=[]; paths=[]
     for s in range(n):
-        d=[None]*n; d[s]=0; q=[(0,s)]
+        d=[None]*n; parent=[None]*n; d[s]=0; q=[(0,s)]
         while q:
             cost,u=heappop(q)
             if d[u]!=cost: continue
             for v,w in adj[u]:
                 new=cost+w
                 if d[v] is None or new<d[v]:
-                    d[v]=new; heappush(q,(new,v))
+                    d[v]=new; parent[v]=u; heappush(q,(new,v))
         rows.append(d)
-    return dict(distances=rows,edge_count=len(es),
+        witness=[]
+        for t in range(n):
+            if d[t] is None: witness.append(None); continue
+            path=[t]
+            while path[-1]!=s: path.append(parent[path[-1]])
+            witness.append(list(reversed(path)))
+        paths.append(witness)
+    return dict(distances=rows,paths=paths,edge_count=len(es),
                 unreachable_pairs=sum(x is None for row in rows for x in row))
 
 
@@ -214,5 +294,7 @@ def verify_weighted(n,es,obs):
                         x=d[s][u]+w
                         if d[s][v] is None or x<d[s][v]:
                             d[s][v]=x
-    return same(obs,dict(distances=d,edge_count=len(es),
-                         unreachable_pairs=sum(x is None for row in d for x in row)))
+    expected=dict(distances=d,edge_count=len(es),
+                  unreachable_pairs=sum(x is None for row in d for x in row))
+    return (type(obs) is dict and set(obs)==set(expected)|{'paths'} and
+            all(same(obs[k],v) for k,v in expected.items()) and valid_paths(n,es,d,obs['paths'],True))

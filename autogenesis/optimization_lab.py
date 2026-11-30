@@ -79,12 +79,70 @@ def exact(family,data):
     return best
 
 
+def greedy(family,data):
+    if family=='assignment':
+        remaining=set(range(len(data))); w=[]
+        for i,row in enumerate(data):
+            j=min(remaining,key=lambda j:(row[j],j)); remaining.remove(j); w.append(j)
+        return w
+    values,cap=data; w=[]
+    if family=='knapsack':
+        for i in sorted(range(len(values)),key=lambda i:(-values[i][1],values[i][0],i)):
+            if values[i][1]>0 and sum(values[j][0] for j in w)+values[i][0]<=cap: w.append(i)
+    else:
+        w=[i for i in sorted(range(len(values)),key=lambda i:(-values[i],i))[:cap] if values[i]>0]
+    return sorted(w)
+
+
+def bounded_search(family,data,effort,mode):
+    # Same unit: visited partial search states, including root. A beam may
+    # discard states; an interrupted search never claims optimality.
+    n=len(data) if family=='assignment' else len(data[0])
+    minimize=family=='assignment'
+    best=list(range(n)) if minimize else []
+    score=objective(family,data,best)
+    work=0; frontier=[([],0)]
+    def bound(prefix,depth):
+        if minimize:
+            left=set(range(n))-set(prefix)
+            return sum(data[i][j] for i,j in enumerate(prefix))+sum(min(data[i][j] for j in left) for i in range(depth,n))
+        vals,cap=data
+        if family=='knapsack':
+            if sum(vals[i][0] for i in prefix)>cap: return None
+            return sum(vals[i][1] for i in prefix)+sum(max(0,v) for _,v in vals[depth:])
+        if len(prefix)>cap: return None
+        return sum(vals[i] for i in prefix)+sum(max(0,v) for v in vals[depth:])
+    while frontier and work<effort:
+        prefix,depth=frontier.pop(0); work+=1
+        limit=bound(prefix,depth)
+        if limit is None or (limit>=score if minimize else limit<=score): continue
+        if depth==n:
+            value=objective(family,data,prefix)
+            if value<score if minimize else value>score: best,score=prefix,value
+            continue
+        if minimize: children=[(prefix+[i],depth+1) for i in range(n) if i not in prefix]
+        else: children=[(prefix,depth+1),(prefix+[depth],depth+1)]
+        if mode=='branch_bound': frontier=children+frontier
+        else:
+            frontier+=children
+            frontier=[x for x in frontier if bound(*x) is not None]
+            frontier.sort(key=lambda x:(bound(*x) if minimize else -bound(*x),-x[1],x[0]))
+            frontier=frontier[:4]
+    return dict(witness=best,objective=score,expansions=work,optimality='unknown')
+
+
 def execute(family,p):
-    return search(family,instance(family,p),p['effort'])
+    data=instance(family,p)
+    result=search(family,data,p['effort'])
+    baseline=greedy(family,data)
+    result['variants']={'greedy':{'witness':baseline,'objective':objective(family,data,baseline)},
+                        'beam':bounded_search(family,data,p['effort'],'beam'),
+                        'branch_bound':bounded_search(family,data,p['effort'],'branch_bound')}
+    return result
 
 
 def verify(family,p,obs):
-    if type(obs) is not dict or set(obs)!={'witness','objective','expansions','search_complete','optimality'}:
+    if type(obs) is not dict or set(obs)!={'witness','objective','expansions','search_complete','optimality','variants'}:
         return False
     data=instance(family,p)
     try: value=objective(family,data,obs['witness'])
@@ -102,4 +160,21 @@ def verify(family,p,obs):
     if obs['optimality']!=('exact' if complete else 'unknown'):
         return False
     optimum=exact(family,data)
-    return value==optimum if complete else (value>=optimum if family=='assignment' else value<=optimum)
+    if not (value==optimum if complete else (value>=optimum if family=='assignment' else value<=optimum)):
+        return False
+    variants=obs['variants']
+    if type(variants) is not dict or set(variants)!={'greedy','beam','branch_bound'}: return False
+    for name,candidate in variants.items():
+        fields={'witness','objective'} if name=='greedy' else {'witness','objective','expansions','optimality'}
+        if type(candidate) is not dict or set(candidate)!=fields: return False
+        try: measured=objective(family,data,candidate['witness'])
+        except ValueError: return False
+        if not same(measured,candidate['objective']): return False
+        if (measured<optimum if family=='assignment' else measured>optimum): return False
+        if name!='greedy':
+            if (type(candidate['expansions']) is not int or not 1<=candidate['expansions']<=p['effort'] or
+                    candidate['optimality']!='unknown'): return False
+    # Feasibility and objective use the independent enumeration; deterministic
+    # search metrics additionally require exact replay of the bounded variants.
+    expected=execute(family,p)
+    return same(obs,expected)

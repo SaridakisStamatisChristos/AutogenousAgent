@@ -31,12 +31,15 @@ def exercise(old,root):
         require(db.execute("SELECT COUNT(*) FROM tasks WHERE state!='succeeded'").fetchone()[0]==0,'old pending tasks')
         # Capture historical rows before opening the habitat with the new runtime.
     subprocess.run([sys.executable,'-c',
-        "from pathlib import Path; from autogenesis.store import Store; import sys; s=Store(Path(sys.argv[1])); s.close()",
+        "from pathlib import Path; from autogenesis.store import Store; import sys; s=Store(Path(sys.argv[1])); "
+        "i,why=s.reserve_inference(provider='gemini',model='simulated-old',now=1700000000,day_bucket='2023-11-14',reserved_tokens=123,day_limit=10,minute_limit=10,day_token_limit=10000,minute_token_limit=10000); "
+        "assert i is not None and not why; s.finish_inference(i,'failed','simulated'); s.close()",
         str(home/'state.sqlite3')],cwd=old,check=True)
     with closing(sqlite3.connect(home/'state.sqlite3')) as db:
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         historical={t:records(db,t) for t in ('goals','tasks','task_dependencies','events') if t in tables}
         quotas={t:records(db,t) for t in tables if 'inference' in t or 'reservation' in t or 'fleet_' in t}
+        require(len(quotas.get('inference_attempts',[]))==1,'historical simulated reservation missing')
         count=len(historical['events']); digest=prefix_digest(db,count)
     archive_habitat(home,root/'before');require(verify_snapshot(root/'before')[0],'preupgrade archive')
     restore_snapshot(root/'before',root/'upgraded')

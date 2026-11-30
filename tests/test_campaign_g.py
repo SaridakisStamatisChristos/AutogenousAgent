@@ -126,3 +126,40 @@ class CampaignG(unittest.TestCase):
                     engine.schedule_candidate(engine.store.latest_tick()+1,engine.store.agents()[0]['id'],candidate)
             finally:
                 engine.close()
+
+    def test_graph_path_and_cycle_witness(self):
+        es=[(0,1),(0,2),(1,2),(2,3)]
+        obs=g.graph_result(4,es)
+        self.assertEqual(obs['conjecture']['assessment'],'counterexample')
+        self.assertFalse(g.verify_graph(4,es,{**obs,'odd_cycle':[0,1,3]}))
+        paths=[row[:] for row in obs['paths']]
+        paths[0][3]=[0,3]
+        self.assertFalse(g.verify_graph(4,es,{**obs,'paths':paths}))
+        ws=[(0,1,0),(0,2,2),(1,2,0),(2,3,1)]
+        result=g.weighted_result(4,ws)
+        self.assertTrue(g.verify_weighted(4,ws,result))
+        result['paths'][0][3]=[0,2,3]
+        self.assertFalse(g.verify_weighted(4,ws,result))
+
+    def test_persistent_variant_certificate(self):
+        from copy import deepcopy
+        lab=REGISTRY['priority_queue']
+        p={'version':1,'length':128,'seed':42,'pattern':0}
+        obs=lab.execute(p)
+        self.assertTrue(lab.verify(p,obs))
+        self.assertEqual(obs['project'][0]['seed']+500000,obs['project'][1]['seed'])
+        bad=deepcopy(obs); bad['project'][1]['variant']['comparisons']+=1
+        self.assertFalse(lab.verify(p,bad))
+
+    def test_search_variants_and_budget(self):
+        from copy import deepcopy
+        for f in ('knapsack','assignment','subset_search'):
+            lab=REGISTRY[f]
+            for effort in (1,5,50):
+                p=lab.sample(random.Random(99)); p.update(size=6,effort=effort)
+                obs=lab.execute(p)
+                self.assertTrue(lab.verify(p,obs))
+                for name in ('beam','branch_bound'):
+                    self.assertLessEqual(obs['variants'][name]['expansions'],effort)
+                    bad=deepcopy(obs); bad['variants'][name]['expansions']=effort+1
+                    self.assertFalse(lab.verify(p,bad))
