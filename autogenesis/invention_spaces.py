@@ -126,11 +126,12 @@ def range_run(name,case):
         lo,hi=start,len(a)
         while lo<hi:
             mid=(lo+hi)//2;count+=1
-            if a[mid]<target or (upper and a[mid]==target):lo=mid+1
+            before=(a[mid]<=target) if upper else (a[mid]<target)
+            if before:lo=mid+1
             else:hi=mid
         return lo
-    # Each key comparison is one comparison against a boundary (a three-way
-    # comparison in the binary search); loop/index bookkeeping excluded.
+    # Each counted key comparison is an actual <=, < or > boundary test;
+    # loop/index bookkeeping and input sorting are outside this metric.
     for lo,hi in case['queries']:
         if name in ('two_binary_bounds','bounded_binary'):
             first=bound(lo,0,False)

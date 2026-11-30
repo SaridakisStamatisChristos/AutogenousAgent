@@ -230,7 +230,7 @@ _J=(
         (('version',1,1),seed,('effort',1,3)),1,
         ('invention','software','library','isolation','replication'),('all_passed','candidate_count'),
         capabilities=('docker',),evidence='finite_test',pending_limit=2,cost=8,
-        execute_hook=software_invention.no_offline_execute,verify_hook=software_invention.verify_observation,
+        execute_hook=software_invention.no_offline_execute,verify_hook=software_invention.no_offline_verify,
         input_hook=software_invention.inputs),
 )
 J_FAMILIES=tuple(lab.id for lab in _J)

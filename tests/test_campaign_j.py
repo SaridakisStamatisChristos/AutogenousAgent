@@ -129,6 +129,20 @@ class CampaignJ(unittest.TestCase):
         with self.assertRaises(ArithmeticError):sym.evaluate(sym.B('div',sym.C(1),sym.C(0)),1)
         with self.assertRaises(ValueError):sym.evaluate(sym.C(1),65)
 
+    def test_generated_symbolic_fit_independent_closed_form(self):
+        for seed in range(24):
+            p=params(3,seed);r=s.discover(p);origin=r['origin']
+            selected=next(c for c in r['candidates'] if c['candidate']==0)
+            for n in (0,1,2,3,8,16,24,64):
+                direct=sum(origin['coefficient']*i**origin['power']+origin['offset'] for i in range(1,n+1))
+                from math import comb
+                from fractions import Fraction
+                fitted=sum(Fraction(*v)*(comb(n,k) if k<=n else 0)
+                           for k,v in enumerate(origin['basis_coefficients']))
+                self.assertEqual(fitted,direct)
+                self.assertTrue(sym.evaluate(selected['predicate'],n,reference=True))
+            self.assertEqual(selected['verdict'],'finite_survival')
+
     def test_software_records_not_isolated_evidence(self):
         p={'version':1,'seed':3,'effort':3}
         for source in sw.SOURCES.values():validate_source(source)
@@ -141,6 +155,7 @@ class CampaignJ(unittest.TestCase):
         self.assertFalse(sw.check_record('binary_index',inputs,mutated))
         self.assertFalse(sw.verified(p,{},None))
         self.assertFalse(independently_verify('software_invention',p,{})[0])
+        self.assertFalse(REGISTRY['software_invention'].verify(p,{}))
         partitions=[{canon(c) for c in sw.cases(p,part)} for part in s.PARTITIONS]
         for a,b in itertools.combinations(partitions,2):self.assertFalse(a&b)
 
@@ -208,6 +223,47 @@ class CampaignJ(unittest.TestCase):
                 with self.assertRaises(ValueError):art.export(e.store,e.cfg.artifacts_dir,item['goal_id'])
                 e.store.event(e.store.latest_tick(),art.EVENT,{'address':'0'*64},goal_id=item['goal_id'])
                 self.assertFalse(e.store.audit()[0])
+            finally:e.close()
+
+    def test_interrupted_export_recovers_only_exact_bytes(self):
+        import subprocess,sys
+        script="""import os,sys
+from pathlib import Path
+from autogenesis.config import Config
+from autogenesis.engine import Autogenesis
+from autogenesis import invention_artifacts as art
+e=Autogenesis(Config(home=Path(sys.argv[1]),enable_coding=False,cognitive=True,knowledge=True,generalized_invention=True,max_experiments=1))
+for _ in range(30):
+    e.cycle()
+    if e.store.count('verified')==1 and not e.scheduler.active_count():break
+art.export_record=lambda *args:os._exit(82)
+art.export(e.store,e.cfg.artifacts_dir,1)
+"""
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);home=root/'habitat'
+            result=subprocess.run([sys.executable,'-c',script,str(home)],timeout=30)
+            self.assertEqual(result.returncode,82)
+            e=Autogenesis(Config(home=home,enable_coding=False,max_experiments=1))
+            try:
+                self.assertEqual(len(list(art.export_events(e.store))),0)
+                with self.assertRaises(ValueError):art.verify_exports(e.store,e.cfg.artifacts_dir)
+                folder=art.export(e.store,e.cfg.artifacts_dir,1)
+                self.assertEqual(len(list(art.export_events(e.store))),1)
+                art.verify_exports(e.store,e.cfg.artifacts_dir)
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+            snapshot=archive_habitat(home,root/'snapshot')
+            self.assertTrue(verify_snapshot(snapshot)[0])
+
+    def test_software_admission_requires_ready_isolation(self):
+        with TemporaryDirectory() as tmp:
+            e=Autogenesis(Config(home=Path(tmp),enable_coding=False,cognitive=True,knowledge=True,generalized_invention=True,max_experiments=1))
+            try:
+                a=e.store.agent('origin','generalist',1)
+                with self.assertRaises(ValueError):
+                    e.schedule_candidate(2,a,assemble('software_invention',{'version':1,'seed':1,'effort':3}))
+                self.assertEqual(e.store.count(),0)
+                self.assertEqual(e.scheduler.counts(),{})
             finally:e.close()
 
     def test_interrupted_invention_admission_is_atomic(self):

@@ -5,7 +5,7 @@ from pathlib import Path
 from autogenesis.config import Config
 from autogenesis.engine import Autogenesis
 from autogenesis.brains import assemble
-from autogenesis import software_invention as sw,invention_artifacts as art
+from autogenesis import software_invention as sw,invention_artifacts as art,invention_spaces as spaces
 from autogenesis.coding import DockerSandbox
 from autogenesis.store import Store
 from autogenesis.habitat import archive_habitat,verify_snapshot
@@ -56,7 +56,22 @@ def exercise(root):
     with closing(Store(restored/'state.sqlite3')) as store:
         require(store.audit()[0],'restored ledger')
         require(art.reuse(store,restored/'artifacts',path.name,'software_range_index',image_id=obs['environment']['image_id'])==manifest,'restored library manifest')
-    report={'goal':gid,'source_sha256':obs['holdout']['source_sha256'],'artifact_id':path.name,'selected':obs['selected'],
+    # Demonstrate autonomous admission as well as an explicitly scheduled
+    # software goal, under the same goal and task budgets.
+    auto=Autogenesis(Config(home=root/'autonomous',enable_coding=True,cognitive=True,knowledge=True,
+        generalized_invention=True,cognitive_max_steps=1,max_experiments=16,daily_experiment_limit=16,interval_seconds=0))
+    try:
+        for _ in range(240):
+            auto.cycle()
+            if auto.store.count()==16 and not auto.scheduler.active_count():break
+        require(auto.store.count()==16 and auto.scheduler.counts()=={'succeeded':32},'autonomous invention work failed: '+str(auto.scheduler.counts()))
+        auto_projects=art.catalog(auto.store,limit=50)
+        domains={x['observation']['domain'] for x in auto_projects if x['status']=='verified'}
+        require(domains==set((*spaces.DOMAINS,'software_range_index')),'autonomous domain coverage missing: '+str(domains))
+        require(any(x['family']=='software_invention' and x['exportable'] for x in auto_projects),'autonomous software replication absent')
+        require(auto.store.audit()[0],auto.store.audit()[1])
+    finally:auto.close()
+    report={'autonomous_goals':16,'autonomous_tasks':32,'autonomous_invention_domains':sorted(domains),'goal':gid,'source_sha256':obs['holdout']['source_sha256'],'artifact_id':path.name,'selected':obs['selected'],
             'discovery_candidates':[{k:r[k] for k in ('candidate','cases','all_passed','counterexamples')} for r in obs['discovery']],
             'holdout_cases':obs['holdout']['cases'],'replication_cases':rep['result']['cases'],
             'exported_library_replay_cases':len(cases),'fresh_seed_reuse_cases':reuse['record']['cases'],'environment':obs['environment'],'restoration':'verified'}

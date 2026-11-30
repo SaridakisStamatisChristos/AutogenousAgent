@@ -195,5 +195,10 @@ def no_offline_execute(p):
     validate(p);raise ValueError('software invention requires the isolated engine')
 
 
+def no_offline_verify(p,obs):
+    validate(p)
+    return False  # an isolated replication is required, not structural replay alone
+
+
 def inputs(p):
     validate(p);return {'discovery_cases':SPLIT_COUNT,'holdout_cases':SPLIT_COUNT,'replication_cases':SPLIT_COUNT}

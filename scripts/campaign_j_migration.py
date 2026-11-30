@@ -97,6 +97,13 @@ finally:e.close()
         require(st.audit()[0] and st.count()==90,'restored audit')
         require(prefix_digest(st.db,count)==digest,'restored prefix changed')
         art.verify_exports(st,restored/'artifacts')
+    base=[sys.executable,'-m','autogenesis','--home',str(restored),'general-invention']
+    selected=next(x for x in catalog if x['exportable'])
+    path=Path(json.loads(subprocess.check_output([*base,'export','--goal',str(selected['goal_id'])],text=True))['path'])
+    reused=json.loads(subprocess.check_output([*base,'reuse','--id',path.name,'--domain',selected['observation']['domain']],text=True))
+    require(reused['parent_goal']==selected['goal_id'],'CLI artifact provenance mismatch')
+    replay=json.loads(subprocess.check_output([*base,'replay-artifact','--id',path.name,'--domain',selected['observation']['domain']],text=True))
+    require(replay['replayed'],'CLI recipe replay failed')
     report={'old_goals':61,'new_goals':90,'historical_events':count,'historical_family_signatures':len(prior),
             'old_rows':{k:len(v) for k,v in old_rows.items()},'old_artifacts':len(artifacts),
             'quota_rows':len(quotas),'new_invention_projects':len(catalog),'exported_bundles':len(exported),

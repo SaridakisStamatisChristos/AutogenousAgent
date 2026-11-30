@@ -117,7 +117,7 @@ def verified_bundle(store,folder):
 
 
 def export_events(store):
-    return store.db.execute('SELECT goal_id,data_json FROM events WHERE type=? ORDER BY seq',(EVENT,))
+    return store.db.execute('SELECT seq,goal_id,data_json FROM events WHERE type=? ORDER BY seq',(EVENT,))
 
 
 def export_record(store,gid,address,files):
@@ -126,6 +126,8 @@ def export_record(store,gid,address,files):
     if matches:
         if len(matches)!=1 or tuple(matches[0])!=(gid,canon(data)):raise ValueError('artifact export event mismatch')
         return
+    if store.db.execute('SELECT COUNT(*) FROM events WHERE type=?',(EVENT,)).fetchone()[0]>=MAX_EXPORTS:
+        raise ValueError('artifact export event cap')
     store.event(store.latest_tick(),EVENT,data,goal_id=gid)
 
 
@@ -136,6 +138,8 @@ def audit_exports(store):
             if len(seen)>=MAX_EXPORTS:raise ValueError('artifact event cap')
             data=json.loads(r['data_json']);gid=r['goal_id']
             address,files=bundle(store,gid)
+            if not store.db.execute("SELECT 1 FROM events WHERE type='experiment_verified' AND goal_id=? AND seq<?",(gid,r['seq'])).fetchone():
+                raise ValueError('artifact export predates verification')
             if address in seen or canon(data)!=canon({'abi':ABI,'address':address,'parent_goal':gid,'manifest_sha256':h(files['manifest.json'])}):
                 raise ValueError('artifact export ledger mismatch')
             seen.add(address)
@@ -203,7 +207,9 @@ def replay_artifact(store,root,address,domain,*,sandbox=None,image_id=None,seed=
     inputs=software.cases(p,'replication')
     path=Path(root)/'generalized_invention'/address/'library.py'
     name=pr['observation']['selected']
-    observed=software.record(name,inputs,pinned.execute(path.read_text(encoding='utf-8'),inputs))
+    source=path.read_bytes()
+    if sha256(source).hexdigest()!=software.source_hash(name):raise ValueError('source changed after artifact validation')
+    observed=software.record(name,inputs,pinned.execute(source.decode('utf-8'),inputs))
     return {'artifact_id':address,'replayed':observed['all_passed'],'seed':seed,'record':observed,'scope':'fresh seed variant, not globally blinded'}
 
 
