@@ -200,7 +200,7 @@ def finite_size(d):
 def contains(d,x):
     kind=d["kind"]
     if kind=="rat" or kind=="finite_rat":
-        if type(x) is not list or len(x)!=2 or any(type(a) is not int for a in x) or not 1<=x[1]<=2**MAX_BITS or abs(x[0]).bit_length()>MAX_BITS:return False
+        if type(x) is not list or len(x)!=2 or any(type(a) is not int for a in x) or not (x[1]>0 and x[1].bit_length()<=MAX_BITS) or abs(x[0]).bit_length()>MAX_BITS:return False
         q=Fraction(*x)
         if [q.numerator,q.denominator]!=x:return False
         return kind=="rat" or (q*d["den"]).denominator==1 and d["lo"]<=q*d["den"]<=d["hi"]

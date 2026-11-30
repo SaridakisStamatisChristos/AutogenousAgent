@@ -49,9 +49,10 @@ def _prior_map(priors):
     return out
 
 
-def _tactics(s,policy,priors):
+def _tactics(s,policy,priors,limit):
     if policy not in POLICIES:raise ValueError("unregistered proof policy")
     total=m.finite_total(s)
+    if total is not None and total>limit:return []
     if policy=="fixed_v1":
         return [("finite",None)] if total is not None else [("ring",None)]
     if total is not None:return [("finite",None)]
@@ -82,7 +83,9 @@ def _search(s,limit,reference=False):
         residue=modular_filter(s,x)
         if residue is not None:
             screened+=1;mismatches+=bool(residue)
-        v=m.evaluate(s,x,reference=reference)
+        # A nonzero modular residue selects the independent exact witness
+        # path immediately; equal residues alone never skip exact evaluation.
+        v=m.evaluate(s,x,reference=reference or bool(residue))
         if residue and v in ("true","vacuous"):raise RuntimeError("unsound modular rejection")
         rows.append({"assignment":x,"result":v,"modular_mismatches":residue})
         if v=="false":
@@ -103,7 +106,7 @@ def research(statement,*,policy="adaptive_v1",priors=None,limit=m.MAX_CASES):
     if observations["witness"] is not None:
         state="refuted"
     else:
-        for rule,sid in _tactics(s,policy,registry):
+        for rule,sid in _tactics(s,policy,registry,limit):
             try:c=proof.produce(s,rule,registry.get(sid))
             except m.ResourceLimit:
                 attempts.append({"rule":rule,"lemma":sid,"state":"resource-limited"});continue
@@ -150,7 +153,7 @@ def verify_record(record,*,priors=None,expected_statement=None,expected_policy=N
         if type(attempts) is not list or len(attempts)>PROOF_BUDGET:return False
         if observations["witness"] is not None:
             return record["state"]=="refuted" and c is None and not attempts and record["certificate_sha256"] is None
-        tactics=_tactics(s,policy,registry);expected=[];checked=None
+        tactics=_tactics(s,policy,registry,limit);expected=[];checked=None
         for rule,sid in tactics:
             try:made=proof.produce(s,rule,registry.get(sid))
             except m.ResourceLimit:
