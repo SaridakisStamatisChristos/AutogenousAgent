@@ -1,6 +1,7 @@
 """User interface: launch an open-ended autonomous run without specifying goals."""
 from __future__ import annotations
 import argparse
+from contextlib import closing
 import json
 import sys
 from pathlib import Path
@@ -12,7 +13,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.5.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.6.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -32,6 +33,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--interval',type=float,default=0.0)
     run.add_argument('--max-experiments',type=int,default=None,help='Optional lifetime cap (finite runs default to 500; forever has no implicit cap)')
     run.add_argument('--min-free-mib',type=int,default=128,help='Stop safely below this free storage reserve')
+    run.add_argument('--max-pending-tasks',type=int,default=64,help='Maximum active scheduler tasks (2..4096)')
+    run.add_argument('--task-max-attempts',type=int,default=3,help='Persisted attempts per task (1..10)')
     run.add_argument('--daily-limit',type=int,default=100)
     run.add_argument('--max-agents',type=int,default=6)
     run.add_argument('--ollama-model',type=str,default=None,help='Optional local model name')
@@ -59,6 +62,10 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     meta.add_argument('--sync',action='store_true',help='Safely update the JSON ceiling values from confirmed metadata (creates .bak)')
     sub.add_parser('status',help='Inspect independently generated goals, agents, and evidence')
     sub.add_parser('audit',help='Recheck event-ledger integrity')
+    queue=sub.add_parser('queue',help='Inspect bounded scheduler task pages without dispatching')
+    queue.add_argument('--after',type=int,default=0,help='Only task IDs greater than this cursor')
+    queue.add_argument('--limit',type=int,default=50,help='Page size 1..200')
+    queue.add_argument('--all',action='store_true',help='Include terminal tasks')
     sub.add_parser('report',help='Write concise research digest')
     archive = sub.add_parser('archive',help='Create a verified offline habitat snapshot (stop engine first)')
     archive.add_argument('--destination',type=Path,required=True)
@@ -75,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever else 500,
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
+                     max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
                      enable_coding=not args.no_coding, coding_image=args.coding_image,
                      coding_proposals_without_sandbox=args.propose_code_without_sandbox,
                      research_network=args.research_network,
@@ -149,6 +157,18 @@ def main(argv: list[str] | None = None) -> int:
                       f"cooldown={'yes' if m['cooldown_until']>time.time() else 'no'}")
             return 0
         finally: store.close()
+    if args.command=='queue':
+        with closing(Store(args.home/'state.sqlite3')) as store:
+            try:
+                tasks=store.scheduler.page(after=args.after,limit=args.limit,include_terminal=args.all)
+                # Avoid exposing source checkpoint contents in operator status.
+                for task in tasks:
+                    task['checkpoint_present']=task.pop('checkpoint_json') is not None
+                print(json.dumps({'tasks':tasks,'next_after':tasks[-1]['id'] if tasks else args.after},indent=2))
+            except (ValueError,RuntimeError) as exc:
+                print(f'Queue inspection failed: {exc}',file=sys.stderr)
+                return 2
+        return 0
     if args.command in {'audit','status'}:
         store = Store(args.home/'state.sqlite3')
         try:
@@ -159,6 +179,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f'AUTOGENESIS habitat: {args.home.resolve()}')
             print(f'Active agents: {len(store.agents())}; experiment goals: {store.count()}')
             print('Goal states:', {s:store.count(s) for s in ('proposed','running','needs_verification','verified','evidence_checked','rejected','blocked')})
+            print('Scheduler states:',store.scheduler.counts())
             print('Agents:', [(a['name'],a['role']) for a in store.agents()])
             print('Legacy single-model Gemini reservations (Pacific):',store.inference_usage('gemini',pacific_day(time.time())))
             store.fleet_initialize()
