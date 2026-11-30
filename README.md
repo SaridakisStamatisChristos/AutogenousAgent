@@ -38,6 +38,21 @@ These are recorded v1.0 acceptance results, not live service statistics. [Eviden
 | Autonomous invention | Establishes a baseline, searches for shorter comparator networks, replicates results and exports software; optional isolated source holdouts. |
 | Continuous operations | Durable task recovery, quota and storage pauses, graceful signals, telemetry, local dashboard and verified restoration. |
 
+## Current exploration scope
+
+AUTOGENESIS v1.0 explores bounded, verification-friendly research domains.
+
+| Domain | What it explores |
+|---|---|
+| Number theory | Prime gaps, modular behavior, bijections, counterexamples |
+| Discrete mathematics | Modular permutations, finite conjecture testing |
+| Dynamical systems | Affine recurrences, cycle structure, periodicity |
+| Algorithms | Sorting behavior, exact correctness, reproducibility |
+| Algorithm invention | Comparator-network search and optimization |
+| Software engineering | Code generation, sandboxed execution, independent checking |
+| Research synthesis | Evidence-based dossiers and source-grounded summaries |
+| Knowledge accumulation | Hypothesis support, contradiction, recall, follow-up work |
+
 ## Quick start
 
 **Requirements:** Python 3.11 or newer, Git (for a source checkout), writable habitat directory. Linux is the deployment target. Docker and Gemini are optional; the example below uses neither.
