@@ -50,6 +50,7 @@ class Autogenesis:
 
     def _initialize(self, config: Config):
         self.store = Store(config.db_path)
+        self.store.director_discovery = config.research_director
         self.rng = random.Random(config.seed + self.store.latest_tick()*7919)
         self.generator = CandidateGenerator(self.rng)
         self.sandbox = DockerSandbox(image=config.coding_image,
@@ -458,6 +459,11 @@ class Autogenesis:
             goals=invention.admit(self,tick,founder)
             if goals:
                 return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
+        if self.cfg.research_director and tick%5!=0:
+            from .director import admit
+            goals=admit(self,tick,founder,allowed)
+            if goals:
+                return CycleResult(tick,None,f'research director admitted: {len(goals)} goals')
         if self.cfg.cognitive:
             goals = self.cognition.admit(tick,founder,allowed)
             if goals:

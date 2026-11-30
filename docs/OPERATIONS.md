@@ -133,3 +133,7 @@ If a process fails, capture the logs, stop it, verify the existing habitat, and 
 ## Scientific portfolios (v1.2)
 
 Use `--all-expansion-labs` for the original nine G families; add `--all-science-labs` for the fifteen H families, or repeat `--lab FAMILY` for a selected subset. Use `labs list`, `labs describe FAMILY` and `labs replay FAMILY --parameters JSON` for bounded registered experiments. Scientific method and uncertainty metadata appear in new evidence records and reports. All results remain synthetic computational evidence. [Campaign H](CAMPAIGN_H.md).
+
+## Research director (v1.3)
+
+Enable `--research-director` alongside `--knowledge --cognitive` and explicitly selected laboratories. Choose `--director-policy fair_v1` or `adaptive_v1`. Existing G/H opt-in flags retain their meanings. Use `director projects`, `director hypotheses`, `director assessments`, `director opportunities`, `director retrieve`, `director graph`, `director sources`, and `director packets` on a stopped habitat. Operator-only ingestion and typed proposals are documented in [Campaign I](CAMPAIGN_I.md). Corpus and director records live in SQLite and are included in verified snapshots. The dashboard shows advisory record counts, not scientific validation.

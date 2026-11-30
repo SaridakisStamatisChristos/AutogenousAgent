@@ -4,7 +4,7 @@
 
 ![Deployment recovery workflow](assets/recovery.svg)
 
-**Current release: v1.2.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
+**Current release: v1.3.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
 
 This setup does not require a cloud service or paid model API. AUTOGENESIS can perform its bounded internal research without inference. A locally installed Ollama model is optional.
 
@@ -107,3 +107,7 @@ Use the stopped-owner `archive` command and a verified `restore --source` into a
 ## v1.2 upgrade
 
 Stop the v1.1 owner, archive and verify the existing habitat, restore into a new directory and audit it using v1.2. Preserve the original backup and quota reconciliation; never mix writer versions. The existing service templates remain unchanged. Add `--all-science-labs` deliberately to a reviewed command if desired; the original G opt-in flag remains unchanged. See [Campaign H](CAMPAIGN_H.md) for verified scope and evidence.
+
+## v1.3 upgrade
+
+Stop v1.2, preserve a verified snapshot and restore to a separate habitat before enabling the opt-in director. Earlier records and quota reservations are retained; the director's new journal/projection is initialized only on explicit use. Do not mix writers. Service templates remain unchanged. See [Campaign I](CAMPAIGN_I.md).

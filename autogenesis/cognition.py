@@ -124,6 +124,11 @@ def decode_plan(raw: str, *, allowed, max_steps: int, exists) -> tuple[Step, ...
     return tuple(result)
 
 
+def decode_project_plan(raw: str, *, allowed, max_steps=2, max_cost=128) -> dict:
+    from .director_types import project_plan
+    return project_plan(strict_json(raw),allowed,max_steps,max_cost)
+
+
 def decode_review(raw: str) -> dict:
     obj = strict_json(raw)
     if (not isinstance(obj, dict) or set(obj) != {'accept', 'reason'} or

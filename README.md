@@ -2,7 +2,7 @@
 
 <img src="docs/assets/banner.svg" alt="AUTOGENESIS — autonomous research and invention engine" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-1.2.0-2563eb)](docs/CAMPAIGN_H.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-2563eb)](docs/CAMPAIGN_I.md)
 [![CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
@@ -18,7 +18,7 @@ AUTOGENESIS selects its own bounded research questions, executes connected exper
 
 ## At a glance
 
-| 289 inherited tests preserved; 307 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| 307 inherited tests preserved; 320 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
 | :---: | :---: | :---: | :---: |
 | Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 5 processes | Standard-library Python + SQLite |
 
@@ -40,7 +40,7 @@ These are recorded acceptance results, not live service statistics. Campaign H a
 
 ## Current exploration scope
 
-AUTOGENESIS v1.2 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
+AUTOGENESIS v1.3 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
 
 | Domain | What it explores |
 |---|---|
@@ -175,3 +175,9 @@ Source is released under the [MIT license](LICENSE). Keep `habitat/`, model keys
 [Implementation and evidence](docs/CAMPAIGN_H.md) · [PR #11](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/11).
 
 Enable both optional portfolios with `--all-expansion-labs --all-science-labs`, or select individual families with repeated `--lab FAMILY`. The G flag retains its original nine-family meaning. Neither portfolio is enabled by default. Inspect `python -m autogenesis labs list` and `python -m autogenesis labs describe harmonic_oscillator` before selection. Scientific records distinguish exact finite computations, numerical approximations, stochastic estimates, simulations and structural source checks; none asserts empirical validation of physical or social systems.
+
+## Campaign I — cross-domain research director (v1.3)
+
+[Implementation and evidence](docs/CAMPAIGN_I.md) · [PR #12](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/12).
+
+Enable `--research-director` together with `--cognitive --knowledge --all-expansion-labs --all-science-labs` to run a cumulative program. The director proposes typed hypotheses, records counterexamples and revisions, schedules verified-source-dependent cross-domain projects, and allocates exploration, exploitation, independent-seed replication and negative-result follow-up. It does not merge unrelated concepts or treat analogy as implication. `--director-policy fair_v1` selects the fixed fairness baseline. The director is opt-in. The local corpus is operator-supplied only; citation checks are structural, not scientific fact-checking.

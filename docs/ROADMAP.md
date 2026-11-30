@@ -86,3 +86,7 @@ Typed registry, graph theory, data structures and bounded combinatorial optimiza
 ## Milestone 7 — v1.2 multidisciplinary computational science (Campaign H)
 
 Fifteen opt-in scientific families, typed evidence methods and uncertainty, domain-aware admission/recall, independent verification, real v1.1 migration, recovery and 1,000-goal endurance. See [Campaign H](CAMPAIGN_H.md). Campaign I, cross-domain synthesis, is the next separate campaign.
+
+## Milestone 8 — v1.3 cross-domain research director (Campaign I)
+
+Typed hypotheses and discovery revisions, provenance graph, two trusted multi-laboratory projects, transparent research opportunity allocation and local corpus evidence packets. See [Campaign I](CAMPAIGN_I.md). Campaign J is the next separate generalized invention milestone.
