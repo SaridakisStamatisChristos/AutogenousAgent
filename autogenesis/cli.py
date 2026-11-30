@@ -14,7 +14,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.5.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v2.0.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')

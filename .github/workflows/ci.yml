@@ -1,4 +1,4 @@
-name: Campaign K v1.5 assurance
+name: AUTOGENESIS v2.0 release assurance
 on:
   push:
     branches: [main]
@@ -87,18 +87,23 @@ jobs:
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.5.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.0.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" director retrieve --limit 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis general-invention replay --json '{"version":1,"domain":3,"seed":17,"effort":4}'
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis lab-synthesis schema
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis portfolio schema > "$RUNNER_TEMP/release-profile.json"
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis portfolio validate --file "$RUNNER_TEMP/release-profile.json"
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python "$GITHUB_WORKSPACE/scripts/campaign_l_installed.py" --installed "$RUNNER_TEMP/ag-installed" --root "$RUNNER_TEMP/ag-l-installed"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis labs replay harmonic_oscillator --parameters '{"version":1,"position":1,"velocity":0,"coefficient":2,"steps":8}'
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v1.5-wheel-py${{ matrix.python }}
-          path: ${{ runner.temp }}/wheels/autogenesis_research-1.5.0-*.whl
+          name: autogenesis-v2.0-wheel-py${{ matrix.python }}
+          path: |
+            ${{ runner.temp }}/wheels/autogenesis_research-2.0.0-*.whl
+            ${{ runner.temp }}/ag-l-installed/installed.json
           if-no-files-found: error
   docker:
     name: Real Docker integration
@@ -117,6 +122,12 @@ jobs:
         run: python -m scripts.docker_smoke
       - name: Generalized software library in real Docker
         run: python -m scripts.campaign_j_docker --root "$RUNNER_TEMP/ag-j-docker"
+      - name: Installed v2 isolated software invention and unified workflow
+        run: |
+          python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.0.0-*.whl
+          cd "$RUNNER_TEMP"
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python "$GITHUB_WORKSPACE/scripts/campaign_l_installed.py" --installed "$RUNNER_TEMP/ag-installed" --root "$RUNNER_TEMP/ag-l-docker" --software
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -124,6 +135,8 @@ jobs:
           path: |
             ${{ runner.temp }}/ag-j-docker/docker-evidence.json
             ${{ runner.temp }}/ag-j-docker/habitat/artifacts/generalized_invention
+            ${{ runner.temp }}/ag-l-docker/installed.json
+            ${{ runner.temp }}/ag-l-docker/habitat/artifacts/generalized_invention
           if-no-files-found: warn
 
   expansion:
@@ -290,4 +303,57 @@ jobs:
             ${{ runner.temp }}/ag-k-migrate/proposal.json
             ${{ runner.temp }}/ag-k-migrate/replays.json
             ${{ runner.temp }}/campaign-k-benchmark.json
+          if-no-files-found: warn
+
+  unified:
+    name: Campaign L unified 1000-goal endurance and paired research evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Matched abstract-cost held-out research comparison
+        run: python -m scripts.campaign_l_policy --output "$RUNNER_TEMP/campaign-l-policy.json"
+      - name: Unified profile, approved composition, multi-process endurance and recovery
+        run: python -m scripts.campaign_l_endurance --root "$RUNNER_TEMP/ag-l1000" --goals 1000 --rounds 5
+      - name: Read-only portfolio status and dashboard
+        run: |
+          python -m autogenesis --home "$RUNNER_TEMP/ag-l1000/habitat" portfolio status
+          python -m autogenesis --home "$RUNNER_TEMP/ag-l1000/habitat" dashboard > "$RUNNER_TEMP/ag-v2-dashboard.html"
+          grep -q 'Research portfolio' "$RUNNER_TEMP/ag-v2-dashboard.html"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-l-endurance
+          path: |
+            ${{ runner.temp }}/ag-l1000/endurance.json
+            ${{ runner.temp }}/ag-l1000/profile.json
+            ${{ runner.temp }}/campaign-l-policy.json
+            ${{ runner.temp }}/ag-v2-dashboard.html
+          if-no-files-found: warn
+
+  release-migrations:
+    name: Campaign L all historical releases direct upgrade and rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Real old runtimes, six direct migration paths and offline rollback
+        run: python -m scripts.campaign_l_migration --root "$RUNNER_TEMP/ag-l-migrations"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-l-migration
+          path: ${{ runner.temp }}/ag-l-migrations/migration.json
           if-no-files-found: warn
