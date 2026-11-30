@@ -129,6 +129,7 @@ CUDA_SOURCE=r'''#include <cuda_runtime.h>
 #include <fstream>
 #include <iostream>
 #include <vector>
+#include <string>
 #define CHECK(x) do {cudaError_t e=(x);if(e!=cudaSuccess){std::cerr<<cudaGetErrorString(e)<<"\n";return 3;}}while(0)
 struct Params {uint64_t start,n,a,b,threshold;};
 __global__ void blocks(const Params* p,unsigned* out){
@@ -152,6 +153,9 @@ int main(){
   int devices=0,driver=0,runtime=0;size_t free_mem=0,total_mem=0;
   CHECK(cudaGetDeviceCount(&devices));if(devices!=1)return 4;
   CHECK(cudaSetDevice(0));CHECK(cudaDriverGetVersion(&driver));CHECK(cudaRuntimeGetVersion(&runtime));
+  cudaDeviceProp prop;CHECK(cudaGetDeviceProperties(&prop,0));
+  const char* hex="0123456789abcdef";std::string uuid="GPU-";
+  for(int i=0;i<16;++i){if(i==4||i==6||i==8||i==10)uuid+='-';unsigned c=static_cast<unsigned char>(prop.uuid.bytes[i]);uuid+=hex[c>>4];uuid+=hex[c&15];}
   CHECK(cudaMemGetInfo(&free_mem,&total_mem));
   unsigned nblocks=(p.n+1023)/1024;size_t bytes=nblocks*sizeof(unsigned);
   if(free_mem<64ULL*1024*1024+bytes+sizeof(Params))return 5;
@@ -169,7 +173,7 @@ int main(){
   CHECK(cudaEventDestroy(a));CHECK(cudaEventDestroy(b));CHECK(cudaFree(dp));CHECK(cudaFree(dout));
   std::cout<<"{\"outputs\":[";
   for(unsigned i=0;i<nblocks;++i){if(i)std::cout<<",";std::cout<<out[i];}
-  std::cout<<"],\"driver\":"<<driver<<",\"runtime\":"<<runtime<<",\"free_bytes\":"<<free_mem
+  std::cout<<"],\"uuid\":\""<<uuid<<"\",\"driver\":"<<driver<<",\"runtime\":"<<runtime<<",\"free_bytes\":"<<free_mem
            <<",\"total_bytes\":"<<total_mem<<",\"allocated_bytes\":"<<(bytes+sizeof(Params))
            <<",\"h2d_ms\":"<<h2d<<",\"kernel_ms\":"<<kernel<<",\"d2h_ms\":"<<d2h<<"}\n";
 }

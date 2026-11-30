@@ -222,7 +222,7 @@ class Frontier:
 
     def now(self):
         value = self.clock()
-        if type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<MAX_INT/1000-60:
+        if type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<MAX_INT/1000-(240 if self.cfg.hardware_adaptive else 60):
             raise ValueError("invalid lease clock")
         return int(value*1000)
 

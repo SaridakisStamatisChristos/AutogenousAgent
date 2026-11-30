@@ -102,7 +102,7 @@ def decode_caps(profile,policy,data):
                 raise ValueError("malformed smoke evidence")
             agrees=evidence["outputs"]==k.oracle(hb.SMOKE)
             if agrees!=(c.smoke=="verified"):raise ValueError("smoke result mismatch")
-            if cuda and c.runtime!=str(evidence["telemetry"]["device_metrics"]["runtime"]):
+            if cuda and (c.runtime!=str(evidence["telemetry"]["device_metrics"]["runtime"]) or evidence["telemetry"]["device_metrics"]["uuid"]!=device):
                 raise ValueError("runtime provenance mismatch")
         elif c.smoke in ("verified","refuted"):raise ValueError("missing smoke evidence")
         if c.state=="ready":
@@ -126,7 +126,8 @@ def _attempt(t,r,name,cap,plan):
     if state in ("verified","refuted"):
         if (not k.valid_output(t,out) or (out==k.oracle(t))!=(state=="verified")
             or r["reason"]!=("" if state=="verified" else "independent-oracle-mismatch")
-            or not telemetry(t,r["telemetry"],name,True)):
+            or not telemetry(t,r["telemetry"],name,True)
+            or (name=="cuda" and r["telemetry"]["device_metrics"]["uuid"]!=cap.device)):
             raise ValueError("independent result or telemetry mismatch")
     elif out is not None or not r["reason"] or not telemetry(t,r["telemetry"],name,False):
         raise ValueError("invalid incomplete attempt")

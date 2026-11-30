@@ -91,6 +91,8 @@ class Backend:
     source_sha256: str | None
     execute_hook: str
     verify_hook: str = "independent_direct_modular_oracle"
+    build_hook: str = "fixed_reviewed_source_or_native"
+    cost_model: str = "bounded_block_count_and_resource_plan_v1"
 
 
 REGISTRY=MappingProxyType({
@@ -227,7 +229,7 @@ class Isolated:
         if backend=="cpp":
             out=result;metrics={}
         else:
-            if type(result) is not dict or set(result)!={"outputs","driver","runtime","free_bytes","total_bytes","allocated_bytes","h2d_ms","kernel_ms","d2h_ms"}:
+            if type(result) is not dict or set(result)!={"outputs","uuid","driver","runtime","free_bytes","total_bytes","allocated_bytes","h2d_ms","kernel_ms","d2h_ms"}:
                 raise WorkerFailure("unknown","malformed-cuda-telemetry")
             out=result.pop("outputs");metrics=result
             if not valid_metrics(t,metrics):raise WorkerFailure("unknown","invalid-cuda-telemetry")
@@ -236,7 +238,8 @@ class Isolated:
 
 
 def valid_metrics(t,m):
-    return (type(m) is dict and set(m)=={"driver","runtime","free_bytes","total_bytes","allocated_bytes","h2d_ms","kernel_ms","d2h_ms"}
+    return (type(m) is dict and set(m)=={"uuid","driver","runtime","free_bytes","total_bytes","allocated_bytes","h2d_ms","kernel_ms","d2h_ms"}
+        and type(m["uuid"]) is str and hp.GPU_ID.fullmatch(m["uuid"]) is not None
         and all(type(m[x]) is int and m[x]>0 for x in ("driver","runtime","total_bytes","allocated_bytes"))
         and type(m["free_bytes"]) is int and GPU_RESERVE+m["allocated_bytes"]<=m["free_bytes"]<=m["total_bytes"]<=1024**5
         and m["allocated_bytes"]==40+4*((t.n+k.BLOCK-1)//k.BLOCK)
@@ -279,7 +282,7 @@ def capability(profile,policy,backend,*,runner_factory=Isolated):
             smoke="unknown";return finish("unavailable","malformed-smoke-output")
         metrics=telemetry["device_metrics"]
         if cuda:
-            if not valid_metrics(SMOKE,metrics):
+            if not valid_metrics(SMOKE,metrics) or metrics["uuid"]!=device:
                 smoke="unknown";return finish("unavailable","invalid-smoke-telemetry")
             runtime=str(metrics["runtime"])
         elif metrics!={}:
@@ -333,7 +336,7 @@ def attempt(t,name,cap,plan,*,runner_factory=Isolated):
             raise WorkerFailure("unknown","malformed-backend-output")
         if type(telemetry) is not dict or set(telemetry)!={"wall_ns","device_metrics"} or type(telemetry["wall_ns"]) is not int or telemetry["wall_ns"]<=0:
             raise WorkerFailure("unknown","invalid-worker-telemetry")
-        if (name=="cuda" and not valid_metrics(t,telemetry["device_metrics"])) or (name!="cuda" and telemetry["device_metrics"]!={}):
+        if (name=="cuda" and (not valid_metrics(t,telemetry["device_metrics"]) or telemetry["device_metrics"]["uuid"]!=cap.device)) or (name!="cuda" and telemetry["device_metrics"]!={}):
             raise WorkerFailure("unknown","invalid-device-telemetry")
         expected=k.oracle(t)
         state="verified" if out==expected else "refuted"

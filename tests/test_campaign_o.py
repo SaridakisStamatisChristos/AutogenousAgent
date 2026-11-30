@@ -36,7 +36,7 @@ def policy(mode="auto",**kw):
 
 
 def metrics(t):
-    return {"driver":12040,"runtime":12040,"free_bytes":2*GIB,"total_bytes":4*GIB,
+    return {"uuid":UUID,"driver":12040,"runtime":12040,"free_bytes":2*GIB,"total_bytes":4*GIB,
             "allocated_bytes":40+4*((t.n+k.BLOCK-1)//k.BLOCK),
             "h2d_ms":.1,"kernel_ms":.2,"d2h_ms":.1}
 
