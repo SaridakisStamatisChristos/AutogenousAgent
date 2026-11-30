@@ -265,6 +265,10 @@ class Store:
             ok,reason=audit_frontier(self)
             if not ok:return False,reason
             if reason!='frontier unused':message+='; '+reason
+            from .synthesis_store import audit as audit_synthesis_n
+            ok,reason=audit_synthesis_n(self)
+            if not ok:return False,reason
+            if reason!='synthesis unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:

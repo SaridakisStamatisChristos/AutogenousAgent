@@ -95,7 +95,7 @@ def build(domain,g):
         elif op in ("not","and","or"):
             for a in e[1:]:grammar(a)
         else:raise ValueError("unsupported predicate production")
-    t,_=ir.typecheck(p,("i","i","i"))
+    t,_=ir.typecheck(p,("i","i","i"),ir.Limits(nodes=96))
     if t!="b":raise ValueError("predicate must be boolean")
     grammar(p)
     v=g["variant"]
@@ -222,7 +222,9 @@ def project(domain,rank,*,policy="adaptive_v1",prior=None,budget=BUDGET):
     validation=verify.cases(domain,0,"validation",previous=discovery)
     rows=[];seen=set()
     def admit(g,operator,parents=(),source_rank=None):
-        program=build(domain,g);key=ir.digest(program)
+        try:program=build(domain,g)
+        except ir.ResourceLimit:return False
+        key=ir.digest(program)
         if key in seen:return False
         seen.add(key)
         result=verify.evaluate(program,discovery,phase="discovery")

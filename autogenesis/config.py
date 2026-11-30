@@ -45,10 +45,16 @@ class Config:
     enabled_labs: tuple[str,...] = ()
     portfolio: object | None = None
     open_ended: bool = False
+    program_synthesis: bool = False
+    synthesis_policy: str = "adaptive_v1"
 
     def __post_init__(self) -> None:
         if type(self.open_ended) is not bool:
             raise ValueError('open_ended must be boolean')
+        from .synthesis_search import POLICIES
+        if (type(self.program_synthesis) is not bool or (self.program_synthesis and not self.open_ended)
+            or self.synthesis_policy not in POLICIES):
+            raise ValueError('program synthesis requires --open-ended and a reviewed policy')
         from .registry import EXPANSION_FAMILIES
         if self.portfolio is not None:
             from .portfolio import Portfolio

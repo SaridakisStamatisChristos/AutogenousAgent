@@ -13,7 +13,7 @@ import shutil
 import time
 
 from .frontier_spaces import (
-    SPACES, PROFILE_FAMILIES, VERSION, MAX_INT, FUEL, SearchSpace,
+    SPACES, N_SPACES, PROFILE_FAMILIES, VERSION, MAX_INT, FUEL, SearchSpace,
     CandidateIdentity, SearchNode, Checkpoint, WorkSlice, EvidenceRef,
     canonical, digest, natural, advance, check, reference,
 )
@@ -265,7 +265,8 @@ class Frontier:
     def _spaces(self):
         profile = self.cfg.portfolio
         all_counts = family_counts(self.store) if profile is not None else {}
-        names = [name for name in SPACES if profile is None or
+        enabled=(*SPACES,*N_SPACES) if self.cfg.program_synthesis else SPACES
+        names = [name for name in enabled if profile is None or
                  profile.remaining(all_counts,PROFILE_FAMILIES[name])>0]
         if self.loop_control and profile is None and not self.db.execute(
             "SELECT 1 FROM m_nodes WHERE space='loop'").fetchone():
@@ -308,6 +309,9 @@ class Frontier:
         self.db.execute("UPDATE m_meta SET admissions=? WHERE id=1",(node,))
         _seal(self.store,"m_nodes",node,NODE_EVENT)
         _seal(self.store,"m_meta",1,META_EVENT)
+        if name in N_SPACES:
+            from .synthesis_store import plan
+            plan(self.store,node,c,self.cfg.synthesis_policy)
         return True
 
     def recover(self, *, exclusive_owner=False):
@@ -425,6 +429,11 @@ class Frontier:
                 committed = checkpoint if valid else cp
             else:
                 state, reason, committed = failure, failure, cp
+            if c.space.name in N_SPACES and state=="verified":
+                # M verification describes completed work, not correctness of
+                # a synthesized program. N owns the distinct outcome label.
+                from .synthesis_store import record
+                record(self.store,work)
             priority = row["priority"]
             if state=="ready" and c.space.name!="loop" and c.length-committed.position<=FUEL:
                 priority=max(priority,2)
