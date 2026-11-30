@@ -1,5 +1,5 @@
 """Synthetic accounting and diffusion scenarios; no real actors or trading."""
-from itertools import permutations
+from itertools import combinations
 from .science_common import draws, evidence, check_record
 
 def inputs(family,p):
@@ -36,6 +36,25 @@ def allocation(initial,demand,steps,oracle=False):
             'total':sum(holdings),'unmet':sum(max(0,b-a) for a,b in zip(holdings,demand))}
 
 
+def uniform_reference(bids,asks):
+    """Independent finite uniform-price feasibility and surplus oracle.
+
+    Bilateral matching with different prices is a different market model.
+    For each possible common integer price, determine feasible cardinality
+    by eligible buyers/sellers, then enumerate subsets at that cardinality.
+    Integral inputs ensure an integral common price exists when any price does.
+    """
+    if not bids or not asks: return (0,0)
+    best=(0,0)
+    for price in range(min(bids+asks),max(bids+asks)+1):
+        buy=[b for b in bids if b>=price]
+        sell=[a for a in asks if a<=price]
+        q=min(len(buy),len(sell))
+        surplus=max(map(sum,combinations(buy,q)))-min(map(sum,combinations(sell,q)))
+        best=max(best,(q,surplus))
+    return best
+
+
 def market(bids,asks,oracle=False):
     n=len(bids)
     buyers=sorted(range(n),key=lambda i:(-bids[i],i))
@@ -46,20 +65,9 @@ def market(bids,asks,oracle=False):
         pairs.append([i,j])
     q=len(pairs)
     if oracle:
-        # Maximal cardinality via subset matching DP; maximize surplus within
-        # cardinality. Independent of the sorting-based clearing mechanism.
-        dp={0:(0,0)}
-        for b in bids:
-            nxt=dict(dp)
-            for mask,(count,surplus) in dp.items():
-                for j,a in enumerate(asks):
-                    if mask>>j&1 or b<a: continue
-                    key=mask|(1<<j);value=(count+1,surplus+b-a)
-                    nxt[key]=max(nxt.get(key,(0,0)),value)
-            dp=nxt
-        expected=max(dp.values())
+        expected=uniform_reference(bids,asks)
         if expected!=(q,sum(bids[i]-asks[j] for i,j in pairs)):
-            raise ArithmeticError('market reference mismatch')
+            raise ArithmeticError('uniform-price reference mismatch')
     lo=max((asks[j] for _,j in pairs),default=0)
     hi=min((bids[i] for i,_ in pairs),default=0)
     price=lo if q else None
@@ -105,7 +113,7 @@ def evaluate(family,p,oracle=False):
         a=market(d['bids'],d['asks'],oracle)
         b=market([v+p['shock'] for v in d['bids']],d['asks'],oracle)
         return dict(evidence=evidence('simulation',
-            'Synthetic unit-demand buyers and unit-supply sellers, sorted compatible trades, lowest accepted seller ask bound as price (maximum accepted ask).',
+            'Synthetic unit-demand buyers and unit-supply sellers, maximum feasible uniform-price quantity, then maximum surplus; maximum accepted ask chosen as common price.',
             {'price':'synthetic tokens','quantity':'units','surplus':'tokens'},
             'Fixed bid-shift comparison; no empirical market or trade execution.'),
             baseline=a,scenario=b,quantity_baseline=a['quantity'],quantity_scenario=b['quantity'],

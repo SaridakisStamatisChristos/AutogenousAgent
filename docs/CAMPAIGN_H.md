@@ -28,3 +28,15 @@ one-cell perturbations. H4 adds synthetic token allocation, a bounded unit
 auction, and threshold diffusion. H5 adds three finite automata, three grammar
 languages, edit-distance alignment, and synthetic corpus frequencies/entropy.
 These kernels are not yet registered or verified by CI.
+
+## Falsification and repair ledger
+
+- F-H4-1: run 46422537047, exact head df40472dd2b1ca74063a83d633f8ad3b5b05f0ca.
+  All three Python matrix jobs exposed market oracle errors; migration also
+  failed the successful-task gate. Root cause: the oracle optimized arbitrary
+  bilateral matching, not the declared common-price market. Reproducer:
+  bids [2,1], asks [1,2]; bilateral quantity 2 but uniform-price quantity 1.
+  The repair independently enumerates common integer prices and feasible
+  participant subsets; the exhaustive small test independently enumerates
+  subsets with a nonempty common price interval. The contract, scheduler
+  and success thresholds are unchanged. Reverification required.

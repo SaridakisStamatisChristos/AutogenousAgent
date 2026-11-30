@@ -146,12 +146,27 @@ class CampaignH(unittest.TestCase):
         for bids in itertools.product(range(3),repeat=3):
             for asks in itertools.product(range(3),repeat=3):
                 a=econ.market(list(bids),list(asks),True)
-                q=max(sum(bids[i]>=asks[j] for i,j in enumerate(perm)) for perm in itertools.permutations(range(3)))
-                self.assertEqual(a['quantity'],q)
+                candidates=[(0,0)]
+                for q in range(1,4):
+                    for bb in itertools.combinations(bids,q):
+                        for aa in itertools.combinations(asks,q):
+                            if min(bb)>=max(aa):candidates.append((q,sum(bb)-sum(aa)))
+                q,surplus=max(candidates)
+                self.assertEqual((a['quantity'],a['surplus']),(q,surplus))
                 self.assertEqual(a['buyer_payment'],a['seller_receipts'])
                 if q:self.assertLessEqual(a['price_interval'][0],a['price_interval'][1])
                 b=econ.market([x+1 for x in bids],list(asks))
                 self.assertGreaterEqual(b['quantity'],q)
+
+    def test_uniform_price_is_not_bilateral_matching(self):
+        # Two separate bilateral trades would be feasible, but there is no
+        # common price for two trades: the uniform-price quantity is one.
+        bids=[2,1];asks=[1,2]
+        result=econ.market(bids,asks,True)
+        self.assertEqual(result['quantity'],1)
+        self.assertEqual(result['surplus'],1)
+        self.assertEqual(result['price_interval'],[1,2])
+        self.assertEqual(econ.uniform_reference(bids,asks),(1,1))
 
     def test_network_diffusion_monotonicity(self):
         lab=REGISTRY['network_diffusion']

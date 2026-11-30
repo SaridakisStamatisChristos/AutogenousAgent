@@ -65,7 +65,9 @@ def exercise(old,root):
     upgraded=root/'upgraded'
     run(None,upgraded,180,True)
     with closing(Store(upgraded/'state.sqlite3')) as s:
-        require(s.count()==180 and s.scheduler.counts()=={'succeeded':360},'upgrade completion')
+        require(s.count()==180 and s.scheduler.counts()=={'succeeded':360},
+                f'upgrade completion: goals={s.count()}, tasks={s.scheduler.counts()}, '+
+                f'non-success={[(r[0],r[1],r[2]) for r in s.db.execute("SELECT id,family,verification_json FROM goals WHERE status IN (\'rejected\',\'blocked\') LIMIT 8")]}')
         require(set(G_FAMILIES+SCIENCE_FAMILIES)<=set(s.counts_by_family()),'missing family coverage')
         require(prefix_digest(s.db,count)==digest,'ledger prefix changed')
         for table,rows in old_rows.items():
