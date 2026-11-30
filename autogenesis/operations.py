@@ -114,6 +114,7 @@ def status_record(engine, *, phase: str, now: float, start: float, cycles: int,
             'daily_limit': cfg.daily_experiment_limit, 'lifetime_limit': cfg.max_experiments,
             'goal_states': {s: engine.store.count(s) for s in ('verified','evidence_checked','rejected','blocked','needs_verification')},
             'tasks': engine.scheduler.counts(), 'pending_limit': cfg.max_pending_tasks,
+            'enabled_labs': list(cfg.enabled_labs), 'family_counts': engine.store.counts_by_family(),
             'coding_enabled': cfg.enable_coding, 'sandbox_ready': engine.sandbox_ready,
             'disk_free_bytes': shutil.disk_usage(cfg.home).free, 'disk_reserve_bytes': cfg.min_free_bytes,
             'quota': quota_summary(engine, now)}

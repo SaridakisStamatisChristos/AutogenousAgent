@@ -38,3 +38,9 @@ legacy admission behavior; already-admitted deterministic tasks can finish even
 when their family is no longer enabled. New records include version=1 in their
 parameter fingerprints. Legacy parameters and historical fingerprints are not
 rewritten. Equal-count selection is used only for expanded portfolios.
+
+Hosted gates added: 100-goal mixed-domain coverage in the existing Python
+matrix; a separate 1,000-goal/five-process run with prefix, audit, snapshot and
+restore checks; a real v1.0 worktree migration. These are acceptance mechanisms,
+not observed results until CI completes. Telemetry includes selected families and
+bounded counts. The version remains 1.0.0 pending completion of all G gates.
