@@ -1,4 +1,4 @@
-# Architecture — AUTOGENESIS v1.2
+# Architecture — AUTOGENESIS v1.3
 
 [Home](../README.md) · [Operations](OPERATIONS.md) · [Verification](VERIFICATION.md) · [Threat model](THREAT_MODEL.md)
 
@@ -171,3 +171,7 @@ they cannot admit additional work. See [Campaign G](CAMPAIGN_G.md).
 ## 9. Campaign H: method-aware multidisciplinary laboratories
 
 The existing immutable registry now describes 31 families. The fifteen new families use trusted independent producer/reference hooks; the scheduler and quota system are unchanged. H evidence records carry a method class and uncertainty kind, distinguishing bounded exact checks, numerical errors, stochastic intervals, simulations and structural checks. Historical records retain their original shapes. Admission considers least-admitted eligible families and recall reserves domain diversity when science is enabled. No empirical scientific claim follows from a verified computational record. See [Campaign H](CAMPAIGN_H.md).
+
+## 10. Campaign I: cross-domain research director
+
+The opt-in director adds an append-only typed journal, immutable scoped predicate candidates, distinct evidence roles, a namespaced graph, registered two-stage dataflow adapters, and fair/adaptive opportunity allocation. Source and target verification remain independent; a verified source cannot authorize arbitrary target parameters. Corpus sources enter only via explicit licensed local ingestion and produce structurally checked citation packets. See [Campaign I](CAMPAIGN_I.md).

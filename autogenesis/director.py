@@ -52,6 +52,9 @@ def initialize(store):
             kind TEXT NOT NULL, key TEXT NOT NULL, seq INTEGER NOT NULL UNIQUE,
             payload TEXT NOT NULL, PRIMARY KEY(kind,key))''')
         store.db.execute('CREATE INDEX ix_director_kind_seq ON director_records(kind,seq)')
+        store.db.execute("CREATE INDEX ix_director_assessment_goal ON director_records(kind,json_extract(payload,'$.goal'),seq)")
+        store.db.execute("CREATE INDEX ix_director_assessment_hypothesis ON director_records(kind,json_extract(payload,'$.hypothesis'),seq)")
+        store.db.execute("CREATE INDEX ix_director_link_target ON director_records(kind,json_extract(payload,'$.target'),seq)")
         store.db.execute("CREATE INDEX IF NOT EXISTS ix_director_event_type ON events(type,seq)")
         store.event(store.latest_tick(),'director_baseline_v1',{'schema':1})
         store.director_active=True
@@ -128,6 +131,13 @@ def validate_packet(store,data,before):
     if asmt!=expected: raise ValueError('contradictions or assessment provenance omitted')
 
 
+def evidence_role(store,hid,gid):
+    proposed=store.db.execute("SELECT seq FROM director_records WHERE kind='hypothesis' AND key=?",(hid,)).fetchone()
+    generated=store.db.execute("SELECT seq FROM events WHERE type='goal_self_generated' AND goal_id=? ORDER BY seq LIMIT 1",(gid,)).fetchone()
+    if proposed is None or generated is None:raise ValueError('missing hypothesis or goal origin')
+    return 'prospective' if generated[0]>proposed[0] else 'retrospective'
+
+
 def validate_record(store,kind,key,data,seq):
     if kind not in KINDS or type(key) is not str or not 1<=len(key)<=160: raise ValueError('invalid record identity')
     if kind=='hypothesis':
@@ -138,7 +148,9 @@ def validate_record(store,kind,key,data,seq):
             if any(parent[k]!=h[k] for k in ('family','field','unit')):
                 raise ValueError('revision changes typed subject')
     elif kind=='assessment':
-        exact_keys(data,'hypothesis goal seal verdict')
+        exact_keys(data,'hypothesis goal seal verdict evidence_role')
+        if data['evidence_role']!=evidence_role(store,data['hypothesis'],data['goal']):
+            raise ValueError('assessment temporal role mismatch')
         h=get(store,'hypothesis',data['hypothesis'],seq)
         src=source_goal(store,data['goal'],before=seq)
         origin=store.db.execute("SELECT payload FROM director_records WHERE kind='proposal_origin' AND key=? AND seq<?",(data['hypothesis'],seq)).fetchone()
@@ -282,7 +294,8 @@ def observe(store,gid):
         if origin is not None and json.loads(origin[0])['goal']==gid:continue
         if v!='out_of_scope':
             append(store,'assessment',row[0]+':'+str(gid),
-                   {'hypothesis':row[0],'goal':gid,'seal':src['source_state_sha256'],'verdict':v})
+                   {'hypothesis':row[0],'goal':gid,'seal':src['source_state_sha256'],'verdict':v,
+                    'evidence_role':evidence_role(store,row[0],gid)})
         # The source is discovery only. A later goal may test the revision.
         if (getattr(store,'director_discovery',False) and v=='counterexample'
                 and count(store,'proposal_origin')<MAX_DISCOVERY_REVISIONS
@@ -417,7 +430,7 @@ def admit(engine,tick,founder,allowed):
         n=count(store,'opportunity')
         # Alternate available adapters. Project costs are still governed by the
         # inherited global pending cost; a project starts only with two slots.
-        if not open_project and remaining(engine)>=2 and (n+count(store,'project'))%4==0:
+        if not open_project and engine.cfg.cognitive_max_steps>=2 and remaining(engine)>=2 and (n+count(store,'project'))%4==0:
             names=tuple(ADAPTERS);start=count(store,'project')%len(names)
             for i in range(len(names)):
                 name=names[(start+i)%len(names)]
@@ -428,7 +441,7 @@ def admit(engine,tick,founder,allowed):
                     p=REGISTRY[f].sample(engine.generator.rng)
                     if store.exists(f,p):continue
                     from .cognition import decode_project_plan
-                    plan=decode_project_plan(canon(make_plan(name,p)),allowed=allowed,max_steps=2)
+                    plan=decode_project_plan(canon(make_plan(name,p)),allowed=allowed,max_steps=engine.cfg.cognitive_max_steps)
                     gid=engine.schedule_candidate(tick,founder,assemble(f,p))
                     append(store,'project',str(gid),{'adapter':name,'source':gid,'version':1,'plan':plan})
                     return (gid,)

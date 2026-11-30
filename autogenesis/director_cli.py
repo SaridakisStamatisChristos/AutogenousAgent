@@ -20,7 +20,13 @@ def dispatch(args):
         with exclusive_habitat(args.home),closing(Store(args.home/'state.sqlite3')) as store:
             ok,reason=store.audit()
             if not ok:raise RuntimeError(reason)
-            if action=='propose':
+            if action=='plan':
+                from .cognition import decode_project_plan
+                from .registry import EXPANSION_FAMILIES,REGISTRY
+                plan=decode_project_plan(args.json,allowed=EXPANSION_FAMILIES)
+                result={'plan':plan,'abstract_cost_units':2*sum(REGISTRY[s['family']].cost for s in plan['steps']),
+                        'admission_authorized':False}
+            elif action=='propose':
                 result={'id':d.propose(store,payload)}
             elif action=='assess':
                 if args.goal is None:raise ValueError('--goal required')

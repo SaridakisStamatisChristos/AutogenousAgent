@@ -73,3 +73,7 @@ The inherited assurance jobs remain mandatory. Campaign G adds the expansion sui
 ## Campaign H scientific evidence
 
 [Campaign H](CAMPAIGN_H.md) records method-specific acceptance, adversarial repairs, 307 tests and real v1.1 migration plus 1,000-goal multidisciplinary endurance. The pre-release green run is [46423021115](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46423021115); exact release and merge checks are attached to [PR #11](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/11). Empirical validation is not claimed.
+
+## Campaign I director evidence
+
+[Campaign I](CAMPAIGN_I.md) maps typed hypotheses, source integrity, genuine cross-domain dataflow, paired policy comparisons and migration to tests. [PR #12](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/12) contains hosted exact-head verification and machine-readable artifacts. Policy outcomes are bounded comparisons, not general intelligence uplift.

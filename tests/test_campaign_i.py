@@ -166,6 +166,10 @@ class CampaignI(unittest.TestCase):
                 run_to(e,1)
                 a=d.get(e.store,'assessment',h+':'+str(gid))
                 self.assertEqual(a['verdict'],'counterexample')
+                self.assertEqual(a['evidence_role'],'prospective')
+                retrospective=d.propose(e.store,predicate(value=99))
+                with e.store.atomic():d.observe(e.store,gid)
+                self.assertEqual(d.get(e.store,'assessment',retrospective+':'+str(gid))['evidence_role'],'retrospective')
                 sid=d.ingest(e.store,corpus.normalized(META,'A fixture.'))
                 c=corpus.cite(d.get(e.store,'source',sid),1,1)
                 key=d.packet(e.store,'Unverified claim',[c],[h])
@@ -240,6 +244,18 @@ for _ in range(20):e.cycle()
         self.assertIn('graph_theory:v1:graph',concepts('graph_invariants'))
         self.assertNotEqual(set(concepts('cellular_automaton')),set(concepts('finite_automata')))
         self.assertTrue(all(':' in t for t in concepts('prime_gaps')))
+
+    def test_single_step_budget_disables_new_projects(self):
+        with TemporaryDirectory() as tmp:
+            e=Autogenesis(Config(home=Path(tmp),enable_coding=False,cognitive=True,knowledge=True,research_director=True,
+                director_policy='fair_v1',cognitive_max_steps=1,enabled_labs=('graph_invariants','knapsack'),
+                max_experiments=8,daily_experiment_limit=8))
+            try:
+                run_to(e,8)
+                self.assertEqual(g.projects(e.store),[])
+                self.assertTrue(d.scan(e.store,'opportunity'))
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
 
     def test_default_flag_and_bounds(self):
         with TemporaryDirectory() as tmp:

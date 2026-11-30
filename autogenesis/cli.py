@@ -14,7 +14,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.2.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.3.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -116,7 +116,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     labs.add_argument('family',nargs='?',choices=tuple(REGISTRY))
     labs.add_argument('--parameters',help='Bounded JSON parameters for deterministic offline replay')
     director=sub.add_parser('director',help='Inspect or explicitly extend the typed research director')
-    director.add_argument('action',choices=('hypotheses','assessments','projects','opportunities','sources','packets','retrieve','graph','packet-graph','propose','assess','ingest','packet'))
+    director.add_argument('action',choices=('hypotheses','assessments','projects','opportunities','sources','packets','retrieve','graph','packet-graph','plan','propose','assess','ingest','packet'))
     director.add_argument('--json',help='Strict JSON input for typed proposals and source metadata')
     director.add_argument('--file',type=Path,help='Operator-provided local corpus file')
     director.add_argument('--goal',type=int)
