@@ -173,3 +173,38 @@ jobs:
             ${{ runner.temp }}/ag-h1000/endurance.json
             ${{ runner.temp }}/campaign-h-benchmark.json
           if-no-files-found: warn
+
+  director:
+    name: Campaign I cross-domain projects, policy comparison and migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Actual v1.2 migration and cross-domain project replay
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ag-v120" 08ceabf799a72bd9a5759a5e0d44e60ad87d5d93
+          python -m scripts.campaign_i_migration --old "$RUNNER_TEMP/ag-v120" --root "$RUNNER_TEMP/ag-i-migrate"
+      - name: Paired held-out opportunity policy comparison
+        run: python -m scripts.campaign_i_policy --output "$RUNNER_TEMP/campaign-i-policy.json"
+      - name: Operator director CLI
+        run: |
+          python -m autogenesis --home "$RUNNER_TEMP/ag-i-migrate/restored" director projects --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-i-migrate/restored" director hypotheses --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-i-migrate/restored" director retrieve --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-i-migrate/restored" director sources
+          python -m autogenesis --home "$RUNNER_TEMP/ag-i-migrate/restored" audit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-i-evidence
+          path: |
+            ${{ runner.temp }}/ag-i-migrate/migration.json
+            ${{ runner.temp }}/campaign-i-policy.json
+          if-no-files-found: warn
