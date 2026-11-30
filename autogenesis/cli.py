@@ -22,6 +22,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     group = run.add_mutually_exclusive_group()
     group.add_argument('--cycles',type=int,default=12,help='Finite run length (default 12)')
     group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
+    run.add_argument('--program-synthesis',action='store_true',help='Opt in to typed program synthesis within the open-ended frontier')
+    run.add_argument('--synthesis-policy',choices=('enumerative_v1','adaptive_v1'),default='adaptive_v1')
     run.add_argument('--open-ended',action='store_true',help='Opt in to the persistent Campaign M research frontier')
     run.add_argument('--managed',action='store_true',help='Supervise with graceful signals, bounded waits and advisory heartbeat')
     run.add_argument('--seed',type=int,default=20261109)
@@ -151,6 +153,16 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     inv.add_argument('--seed',type=int)
     inv.add_argument('--after',type=int,default=0)
     inv.add_argument('--limit',type=int,default=20)
+    synthn=sub.add_parser('synthesis',help='Inspect, replay and explicitly export Campaign N programs')
+    synthn.add_argument('action',choices=('records','archive','show','replay','export','artifact','replay-artifact'))
+    synthn.add_argument('--node',type=int)
+    synthn.add_argument('--domain',choices=('sort','range','graph','knapsack'))
+    synthn.add_argument('--after',type=int,default=0)
+    synthn.add_argument('--limit',type=int,default=20)
+    synthn.add_argument('--python-image')
+    synthn.add_argument('--cpp-image')
+    synthn.add_argument('--address')
+    synthn.add_argument('--seed',type=int)
     hardware=sub.add_parser('hardware',help='Bounded offline machine capability inventory')
     hardware.add_argument('action',choices=('inspect',))
     hardware.add_argument('--json',action='store_true')
@@ -164,6 +176,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    if args.command=='synthesis':
+        from .synthesis_cli import dispatch
+        return dispatch(args)
     if args.command=='hardware':
         from .hardware import inspect
         print(json.dumps(inspect(args.home),indent=2,allow_nan=False))
@@ -227,7 +242,8 @@ def main(argv: list[str] | None = None) -> int:
                 print('Invalid portfolio: '+str(exc),file=sys.stderr);return 2
         cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever or args.open_ended else 500,
-                     open_ended=args.open_ended,
+                     open_ended=args.open_ended,program_synthesis=args.program_synthesis,
+                     synthesis_policy=args.synthesis_policy,
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
