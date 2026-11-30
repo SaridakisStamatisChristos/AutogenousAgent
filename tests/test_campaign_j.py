@@ -114,6 +114,9 @@ class CampaignJ(unittest.TestCase):
         self.assertEqual(sym.evaluate(sym.R(sym.B('add',sym.V('prev'),sym.V('i'))),6),[21,1])
         self.assertFalse(sym.evaluate(sym.candidates()[1],2))
         r=s.discover(params(3));self.assertTrue(s.verify(params(3),r))
+        self.assertNotEqual(r['origin'],s.discover(params(3,18))['origin'])
+        self.assertTrue(all(not set(r['origin']['fit_inputs'])&set(c['checks']['holdout']['inputs']) for c in r['candidates']))
+        self.assertEqual(sym.evaluate(sym.B('choose',sym.C(1),sym.C(3)),0),[0,1])
         self.assertIn('counterexample',{c['verdict'] for c in r['candidates']})
         self.assertIn('finite_survival',{c['verdict'] for c in r['candidates']})
         self.assertEqual(r['acceptance'],'finite_conjecture_evidence')
@@ -174,6 +177,9 @@ class CampaignJ(unittest.TestCase):
                 self.assertEqual(art.export(e.store,e.cfg.artifacts_dir,item['goal_id']),folder)
                 m=art.reuse(e.store,e.cfg.artifacts_dir,folder.name,item['observation']['domain'])
                 self.assertEqual(m['parent_goal'],item['goal_id'])
+                self.assertTrue(art.replay_artifact(e.store,e.cfg.artifacts_dir,folder.name,item['observation']['domain'])['replayed'])
+                self.assertEqual(len(list(art.export_events(e.store))),1)
+                self.assertTrue(e.store.audit()[0],e.store.audit())
                 with self.assertRaises(ValueError):art.reuse(e.store,e.cfg.artifacts_dir,folder.name,'other')
                 with self.assertRaises(ValueError):art.reuse(e.store,e.cfg.artifacts_dir,'../escape',item['observation']['domain'])
             finally:e.close()
@@ -188,6 +194,21 @@ class CampaignJ(unittest.TestCase):
                 bad.write_text('{}')
                 with self.assertRaises(ValueError):art.verify_exports(st,root/'restored'/'artifacts')
             finally:st.close()
+
+    def test_artifact_missing_and_forged_event_are_detected(self):
+        import shutil
+        with TemporaryDirectory() as tmp:
+            e=Autogenesis(Config(home=Path(tmp),enable_coding=False,cognitive=True,knowledge=True,generalized_invention=True,max_experiments=1))
+            try:
+                drain(e,1)
+                item=art.catalog(e.store)[0]
+                folder=art.export(e.store,e.cfg.artifacts_dir,item['goal_id'])
+                shutil.rmtree(folder)
+                with self.assertRaises(ValueError):art.verify_exports(e.store,e.cfg.artifacts_dir)
+                with self.assertRaises(ValueError):art.export(e.store,e.cfg.artifacts_dir,item['goal_id'])
+                e.store.event(e.store.latest_tick(),art.EVENT,{'address':'0'*64},goal_id=item['goal_id'])
+                self.assertFalse(e.store.audit()[0])
+            finally:e.close()
 
     def test_interrupted_invention_admission_is_atomic(self):
         import subprocess,sys

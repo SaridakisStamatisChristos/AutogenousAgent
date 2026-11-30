@@ -34,12 +34,35 @@ def exercise(old,root):
     run(old,home,3,'--invention')
     subprocess.run([sys.executable,'-m','autogenesis','--home',str(home),'invention-approve','1'],cwd=old,check=True,stdout=subprocess.DEVNULL)
     run(old,home,60,'--research-director','--all-expansion-labs','--all-science-labs')
+    # Produce a genuine old-version structural dossier rather than merely
+    # asserting preservation of an empty artifact directory.
+    old_script='''from pathlib import Path
+import sys
+from autogenesis.engine import Autogenesis
+from autogenesis.config import Config
+from autogenesis.brains import assemble
+e=Autogenesis(Config(home=Path(sys.argv[1]),enable_coding=False,max_experiments=61,daily_experiment_limit=200))
+try:
+    a=e.store.agents()[0]['id'];gid=e.schedule_candidate(e.store.latest_tick()+1,a,assemble('deep_research',{'topic':0,'seed':888881}))
+    for _ in range(40):
+        e.cycle()
+        if not e.scheduler.active_count():break
+    assert e.store.db.execute('SELECT status FROM goals WHERE id=?',(gid,)).fetchone()[0]=='evidence_checked'
+finally:e.close()
+'''
+    subprocess.run([sys.executable,'-c',old_script,str(home)],cwd=old,check=True,stdout=subprocess.DEVNULL)
+    source=root/'licensed.txt';source.write_text('Old director corpus fixture.\n',encoding='utf-8')
+    meta={'title':'Old fixture','author':'AUTOGENESIS','license':'CC0-1.0','version':'1','retrieved':'2026-11-30','kind':'full_text'}
+    base=[sys.executable,'-m','autogenesis','--home',str(home),'director']
+    sid=json.loads(subprocess.check_output([*base,'ingest','--file',str(source),'--json',json.dumps(meta)],cwd=old,text=True))['id']
+    hypothesis=json.loads(subprocess.check_output([*base,'hypotheses','--limit','1'],cwd=old,text=True))[0]['id']
+    subprocess.run([*base,'packet','--json',json.dumps({'claim':'Structural fixture','citations':[{'source_id':sid,'first':1,'last':1}],'hypotheses':[hypothesis]})],cwd=old,check=True,stdout=subprocess.DEVNULL)
     subprocess.run([sys.executable,'-c',
         "from pathlib import Path; from autogenesis.store import Store; import sys; s=Store(Path(sys.argv[1])); "
         "i,why=s.reserve_inference(provider='gemini',model='simulated-old',now=1700000000,day_bucket='2023-11-14',reserved_tokens=123,day_limit=10,minute_limit=10,day_token_limit=10000,minute_token_limit=10000); "
         "assert i is not None and not why; s.finish_inference(i,'failed','simulated'); s.close()",str(home/'state.sqlite3')],cwd=old,check=True)
     with closing(sqlite3.connect(home/'state.sqlite3')) as db:
-        require(db.execute('SELECT COUNT(*) FROM goals').fetchone()[0]==60,'baseline goal count')
+        require(db.execute('SELECT COUNT(*) FROM goals').fetchone()[0]==61,'baseline goal count')
         require(db.execute("SELECT COUNT(*) FROM tasks WHERE state!='succeeded'").fetchone()[0]==0,'baseline unfinished')
         tables=('goals','tasks','task_dependencies','events','agents','knowledge_records','knowledge_terms','knowledge_hypotheses','knowledge_assessments','director_records')
         old_rows={t:records(db,t) for t in tables}
@@ -48,6 +71,7 @@ def exercise(old,root):
         require(len(quotas)==1,'simulated quota missing')
         count=len(old_rows['events']);digest=prefix_digest(db,count)
     artifacts=artifact_hashes(home)
+    require(bool(artifacts),'old dossier artifacts missing')
     archive_habitat(home,root/'before');require(verify_snapshot(root/'before')[0],'baseline snapshot')
     upgraded=restore_snapshot(root/'before',root/'upgraded')
     run(None,upgraded,90,'--generalized-invention','--research-director','--all-expansion-labs','--all-science-labs')
@@ -73,7 +97,7 @@ def exercise(old,root):
         require(st.audit()[0] and st.count()==90,'restored audit')
         require(prefix_digest(st.db,count)==digest,'restored prefix changed')
         art.verify_exports(st,restored/'artifacts')
-    report={'old_goals':60,'new_goals':90,'historical_events':count,'historical_family_signatures':len(prior),
+    report={'old_goals':61,'new_goals':90,'historical_events':count,'historical_family_signatures':len(prior),
             'old_rows':{k:len(v) for k,v in old_rows.items()},'old_artifacts':len(artifacts),
             'quota_rows':len(quotas),'new_invention_projects':len(catalog),'exported_bundles':len(exported),
             'restoration':'verified'}

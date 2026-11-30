@@ -287,7 +287,8 @@ class Autogenesis:
         if item['family']=='general_invention':
             import platform
             extra_evidence['generalized_environment']={'python_version':platform.python_version(),
-                'implementation':platform.python_implementation(),'libraries':'stdlib only'}
+                'implementation':platform.python_implementation(),'compiler':platform.python_compiler(),
+                'machine':platform.machine(),'system':platform.system(),'libraries':'stdlib only'}
         evidence.update(extra_evidence)
         if item['family'] in SCIENCE_FAMILIES:
             lab=REGISTRY[item['family']]

@@ -10,12 +10,13 @@ import re
 import subprocess
 from hashlib import sha256
 from random import Random
+from types import MappingProxyType
 from .coding import DockerSandbox, SandboxUnavailable, CodeRejected, validate_source, strict_json_equal
 from .invention_spaces import digest,partition_seed,PARTITIONS
 from .store import canon
 
 SPEC='Closed integer interval count: solve({"values": list[int], "queries": list[[lo,hi]]}) -> list[int]; count duplicates; lo<=hi; arbitrary input order.'
-SOURCES={
+SOURCES=MappingProxyType({
     'scan':'''def solve(data):
     return [sum(lo <= value <= hi for value in data["values"]) for lo, hi in data["queries"]]
 ''',
@@ -35,7 +36,7 @@ SOURCES={
     'exclusive_upper':'''def solve(data):
     return [sum(lo <= value < hi for value in data["values"]) for lo, hi in data["queries"]]
 ''',
-}
+})
 # The optimization preference is fixed before the discovery data. This is a
 # functional synthesis experiment, not a measured runtime improvement claim.
 ORDER=('scan','binary_index','exclusive_upper')
@@ -135,7 +136,7 @@ def execute(p,sandbox):
     validate(p);sandbox,environment=pin(sandbox)
     discovery=cases(p,'discovery')
     rows=[isolated(name,discovery,sandbox) for name in ORDER[:p['effort']]]
-    name=choose(rows)
+    name=choose(rows) if rows[0]['all_passed'] else None
     holdout=isolated(name,cases(p,'holdout'),sandbox) if name is not None else None
     return {'protocol':1,'domain':'software_range_index','objective':SPEC,'baseline':'scan',
             'search_strategy':'fixed_preference_after_discovery_v1','discovery':rows,'selected':name,
@@ -162,7 +163,7 @@ def verify_observation(p,obs):
             len(obs['discovery'])!=p['effort'] or type(obs['candidate_count']) is not int or obs['candidate_count']!=p['effort']):
             return False
         if not all(check_record(name,cases(p,'discovery'),row) for name,row in zip(ORDER,obs['discovery'])):return False
-        name=choose(obs['discovery'])
+        name=choose(obs['discovery']) if obs['discovery'][0]['all_passed'] else None
         if name!=obs['selected']:return False
         if name is None:
             if obs['holdout'] is not None:return False

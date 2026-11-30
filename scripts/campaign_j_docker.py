@@ -34,7 +34,13 @@ def exercise(root):
         require(any(not r['all_passed'] for r in obs['discovery']),'negative candidate missing')
         require(len({obs['discovery'][0]['input_sha256'],obs['holdout']['input_sha256'],rep['result']['input_sha256']})==3,'partition overlap')
         path=art.export(e.store,e.cfg.artifacts_dir,gid)
-        manifest=art.reuse(e.store,e.cfg.artifacts_dir,path.name,'software_range_index')
+        manifest=art.reuse(e.store,e.cfg.artifacts_dir,path.name,'software_range_index',image_id=obs['environment']['image_id'])
+        reuse=art.replay_artifact(e.store,e.cfg.artifacts_dir,path.name,'software_range_index',sandbox=e.sandbox,
+                                 image_id=obs['environment']['image_id'],seed=p['seed']+1)
+        require(reuse['replayed'],'fresh-seed isolated reuse failed')
+        try:art.reuse(e.store,e.cfg.artifacts_dir,path.name,'software_range_index',image_id='sha256:'+'0'*64)
+        except ValueError:pass
+        else:raise RuntimeError('incompatible image reuse accepted')
         ast.parse((path/'test_library.py').read_text())
         source=(path/'library.py').read_text()
         # Run the exported source in the same pinned isolation image, never
@@ -49,11 +55,11 @@ def exercise(root):
     restored=restore_snapshot(snapshot,root/'restored')
     with closing(Store(restored/'state.sqlite3')) as store:
         require(store.audit()[0],'restored ledger')
-        require(art.reuse(store,restored/'artifacts',path.name,'software_range_index')==manifest,'restored library manifest')
+        require(art.reuse(store,restored/'artifacts',path.name,'software_range_index',image_id=obs['environment']['image_id'])==manifest,'restored library manifest')
     report={'goal':gid,'source_sha256':obs['holdout']['source_sha256'],'artifact_id':path.name,'selected':obs['selected'],
             'discovery_candidates':[{k:r[k] for k in ('candidate','cases','all_passed','counterexamples')} for r in obs['discovery']],
             'holdout_cases':obs['holdout']['cases'],'replication_cases':rep['result']['cases'],
-            'exported_library_replay_cases':len(cases),'environment':obs['environment'],'restoration':'verified'}
+            'exported_library_replay_cases':len(cases),'fresh_seed_reuse_cases':reuse['record']['cases'],'environment':obs['environment'],'restoration':'verified'}
     (root/'docker-evidence.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps({**report,'discovery_candidates':[{**x,'counterexamples':len(x['counterexamples'])} for x in report['discovery_candidates']]},indent=2))
 

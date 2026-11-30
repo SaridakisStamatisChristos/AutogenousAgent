@@ -21,7 +21,12 @@ def dispatch(args):
             if args.action=='catalog':result=artifacts.catalog(store,after=args.after,limit=args.limit,domain=args.domain)
             elif args.action=='show':result=artifacts.project(store,args.goal)
             elif args.action=='export':result={'path':str(artifacts.export(store,args.home/'artifacts',args.goal))}
-            elif args.action=='reuse':result=artifacts.reuse(store,args.home/'artifacts',args.id,args.domain)
+            elif args.action=='reuse':result=artifacts.reuse(store,args.home/'artifacts',args.id,args.domain,image_id=args.image_id)
+            elif args.action=='replay-artifact':
+                from .coding import DockerSandbox
+                sandbox=DockerSandbox(image=args.image_id,workspace_root=args.home/'sandbox_workspaces') if args.image_id else None
+                result=artifacts.replay_artifact(store,args.home/'artifacts',args.id,args.domain,sandbox=sandbox,image_id=args.image_id,seed=args.seed)
+                if not result['replayed']:return 1
             else:raise ValueError('unknown invention command')
             print(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False))
             return 0

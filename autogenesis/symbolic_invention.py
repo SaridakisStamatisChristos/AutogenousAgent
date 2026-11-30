@@ -72,7 +72,8 @@ def evaluate(expr,n,*,reference=False):
         if op=='lt':return a<b
         if op=='le':return a<=b
         if op=='choose':
-            if not 0<=b<=a<=64:raise ArithmeticError('binomial domain')
+            if not (0<=a<=64 and 0<=b<=64):raise ArithmeticError('binomial domain')
+            if b>a:return Fraction(0)
             if reference:
                 r=1
                 for j in range(int(b)):r=r*(int(a)-j)//(j+1)
@@ -115,11 +116,51 @@ def candidates():
     ]
 
 
+def synthesize(p):
+    """Fit a Newton-basis polynomial to discovery-only recurrence values.
+
+    A seed selects a bounded recurrence contract, not just a prewritten
+    identity. The fit is a conjecture; later inputs are never used to fit it.
+    """
+    from .invention_spaces import partition_seed
+    from random import Random
+    rng=Random(partition_seed(3,p['seed'],'discovery'))
+    coefficient=rng.randint(1,5);offset=rng.randint(-3,4);power=rng.randint(1,2)
+    i=V('i');n=V('n');term=i if power==1 else B('mul',i,i)
+    recurrence=R(B('add',V('prev'),B('add',B('mul',C(coefficient),term),C(offset))))
+    degree=power+1
+    fit_inputs=list(range(degree+1))
+    values=[Fraction(*evaluate(recurrence,x)) for x in fit_inputs]
+    deltas=[]
+    while values:
+        deltas.append(values[0])
+        values=[b-a for a,b in zip(values,values[1:])]
+    terms=[B('mul',C(v.numerator,v.denominator),B('choose',n,C(k))) for k,v in enumerate(deltas)]
+    poly=terms[0]
+    for term in terms[1:]:poly=B('add',poly,term)
+    wrong=B('add',poly,C(1))
+    omitted=terms[0]
+    for term in terms[1:-1]:omitted=B('add',omitted,term)
+    # Independent known closed-form candidate is separate from the fitted basis.
+    sum_i=B('div',B('mul',n,B('add',n,C(1))),C(2))
+    sum_power=sum_i if power==1 else B('div',B('mul',B('mul',n,B('add',n,C(1))),B('add',B('mul',C(2),n),C(1))),C(6))
+    formula=B('add',B('mul',C(coefficient),sum_power),B('mul',C(offset),n))
+    pool=[B('eq',recurrence,poly),B('eq',recurrence,wrong),
+          B('eq',recurrence,omitted),B('eq',recurrence,formula)]
+    return pool,{'coefficient':coefficient,'offset':offset,'power':power,'degree_bound':degree,
+                 'fit_inputs':fit_inputs,'basis_coefficients':[[v.numerator,v.denominator] for v in deltas],
+                 'selection_uses_holdout':False}
+
+
+def safe_evaluate(ast,n,reference):
+    try:return evaluate(ast,n,reference=reference)
+    except ArithmeticError:return 'unknown'
+
+
 def research(p):
     from .invention_spaces import digest,partition_seed
     from random import Random
-    pool=candidates()
-    # Always include a valid-looking and falsifiable identity when effort>=2.
+    pool,origin=synthesize(p)
     order=[0,1,2,3]
     if p['effort']>2:
         tail=order[2:];Random(partition_seed(3,p['seed'],'discovery')).shuffle(tail);order=order[:2]+tail
@@ -127,13 +168,11 @@ def research(p):
     for idx in order[:p['effort']]:
         ast,typ=normalize(pool[idx])
         checks={};verdict='finite_survival'
-        for part,ns in [('discovery',range(2,9)),('holdout',range(9,17)),('replication',range(17,25))]:
+        for part,ns in [('discovery',range(origin['degree_bound']+1,9)),('holdout',range(9,17)),('replication',range(17,25))]:
             results=[]
             for n in ns:
-                try:
-                    v=evaluate(ast,n);ref=evaluate(ast,n,reference=True)
-                    if v!=ref:raise RuntimeError('symbolic independent evaluation mismatch')
-                except ArithmeticError:v='unknown'
+                v=safe_evaluate(ast,n,False);ref=safe_evaluate(ast,n,True)
+                if v!=ref:raise RuntimeError('symbolic independent evaluation mismatch')
                 results.append([n,v])
             counter=[n for n,v in results if v is False]
             if counter:verdict='counterexample'
@@ -141,6 +180,6 @@ def research(p):
             checks[part]={'inputs':list(ns),'results':results,'counterexamples':counter,'sha256':digest(results)}
         rows.append({'candidate':idx,'predicate':ast,'type':typ,'checks':checks,'verdict':verdict})
     return {'protocol':1,'domain':'symbolic_identity','objective':'finite identity falsification',
-            'baseline':'exact iterative recurrence or combinatorial count','search_strategy':'bounded_typed_identity_templates_v1',
-            'candidates':rows,'candidate_count':len(rows),'all_correct':True,'improved':False,
+            'baseline':'exact iterative recurrence or combinatorial count','search_strategy':'discovery_only_exact_newton_fit_v1',
+            'origin':origin,'candidates':rows,'candidate_count':len(rows),'all_correct':True,'improved':False,
             'acceptance':'finite_conjecture_evidence','scope':'finite exact checks only; no proof backend'}
