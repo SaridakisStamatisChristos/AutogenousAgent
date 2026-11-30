@@ -25,6 +25,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--program-synthesis',action='store_true',help='Opt in to typed program synthesis within the open-ended frontier')
     run.add_argument('--synthesis-policy',choices=('enumerative_v1','adaptive_v1'),default='adaptive_v1')
     run.add_argument('--open-ended',action='store_true',help='Opt in to the persistent Campaign M research frontier')
+    run.add_argument('--hardware-adaptive',action='store_true',help='Opt in to Campaign O reviewed hardware workloads')
+    from .hardware_cli import add_policy_args
+    add_policy_args(run)
     run.add_argument('--managed',action='store_true',help='Supervise with graceful signals, bounded waits and advisory heartbeat')
     run.add_argument('--seed',type=int,default=20261109)
     run.add_argument('--profile',type=Path,help='Operator-owned v1 portfolio JSON; restrict new admissions')
@@ -164,8 +167,12 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     synthn.add_argument('--address')
     synthn.add_argument('--seed',type=int)
     hardware=sub.add_parser('hardware',help='Bounded offline machine capability inventory')
-    hardware.add_argument('action',choices=('inspect',))
+    hardware.add_argument('action',choices=('inspect','profile','bench','records'))
     hardware.add_argument('--json',action='store_true')
+    add_policy_args(hardware)
+    hardware.add_argument('--trials',type=int,default=3)
+    hardware.add_argument('--after',type=int,default=0)
+    hardware.add_argument('--limit',type=int,default=20)
     frontier=sub.add_parser('frontier',help='Inspect or pause/resume the persistent research frontier')
     frontier.add_argument('action',choices=('status','evidence','pause','resume'))
     frontier.add_argument('--after',type=int,default=0)
@@ -180,9 +187,8 @@ def main(argv: list[str] | None = None) -> int:
         from .synthesis_cli import dispatch
         return dispatch(args)
     if args.command=='hardware':
-        from .hardware import inspect
-        print(json.dumps(inspect(args.home),indent=2,allow_nan=False))
-        return 0
+        from .hardware_cli import dispatch
+        return dispatch(args)
     if args.command=='frontier':
         from .frontier import inspect_frontier,inspect_evidence
         from .portfolio import set_pause
@@ -244,6 +250,9 @@ def main(argv: list[str] | None = None) -> int:
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever or args.open_ended else 500,
                      open_ended=args.open_ended,program_synthesis=args.program_synthesis,
                      synthesis_policy=args.synthesis_policy,
+                     hardware_adaptive=args.hardware_adaptive,backend_policy=args.backend_policy,
+                     allow_cuda=args.allow_cuda,cuda_device=args.cuda_device,cuda_image=args.cuda_image,
+                     cpp_image=args.cpp_image,cpu_fallback=args.cpu_fallback,hardware_workers=args.hardware_workers,
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,

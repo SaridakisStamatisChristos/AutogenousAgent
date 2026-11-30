@@ -9,6 +9,7 @@ import json
 from . import hardware_profile as hp, hardware_backend as hb, hardware_kernels as k
 
 EVENT="hardware_run_v1"
+DISPATCH="hardware_dispatch_v1"
 SPACE="o_modular"
 MAX_RECORD=65536
 KEYS={"version","abi","task","policy","profile","capabilities","selection","attempts","state","oracle_sha256","scope"}
@@ -154,7 +155,7 @@ def verify_record(record,expected_task=None):
         _attempt(t,runs[0],name,caps[name],plan)
         if len(runs)==2:
             if name!="cuda" or not policy.cpu_fallback or runs[0]["state"]=="verified":return False
-            cpu_name="cpp" if policy.cpp_image else "cpu"
+            cpu_name="cpp"
             if caps[cpu_name].state!="ready":return False
             _attempt(t,runs[1],cpu_name,caps[cpu_name],hb.resource_plan(p,t,policy,cpu_name))
         return record["state"]==runs[-1]["state"]
@@ -178,9 +179,26 @@ def existing(store,fence):
     return json.loads(rows[0][0]) if rows else None
 
 
+def dispatch_data(work,policy):
+    if work.candidate.space.name!=SPACE or type(policy) is not hb.Policy:
+        raise ValueError("invalid hardware dispatch")
+    return {"version":1,"node":work.node_id,"fence":work.fence,"candidate":work.candidate.key,"policy":asdict(policy)}
+
+
+def dispatch(store,work,policy):
+    store.event(store.latest_tick()+1,DISPATCH,dispatch_data(work,policy))
+
+
+def _dispatch(store,fence):
+    rows=store.db.execute("SELECT data_json FROM events WHERE type=? AND json_extract(data_json,'$.fence')=? LIMIT 2",(DISPATCH,fence)).fetchall()
+    if len(rows)!=1:raise ValueError("missing or duplicate hardware policy seal")
+    return json.loads(rows[0][0])
+
+
 def seal(store,work,record,failure):
     d=data_for(work,record)
-    if existing(store,work.fence) is not None or failure_for(record)!=failure:
+    if (existing(store,work.fence) is not None or failure_for(record)!=failure
+        or not same(_dispatch(store,work.fence),dispatch_data(work,hb.Policy(**record["policy"])))):
         raise ValueError("hardware completion evidence conflict")
     store.event(store.latest_tick()+1,EVENT,d)
 
@@ -190,9 +208,18 @@ def audit(store):
         from .frontier import exists
         from .frontier_spaces import CandidateIdentity
         count=store.db.execute("SELECT COUNT(*) FROM events WHERE type=?",(EVENT,)).fetchone()[0]
+        dispatch_count=store.db.execute("SELECT COUNT(*) FROM events WHERE type=?",(DISPATCH,)).fetchone()[0]
         if not exists(store):
-            if count:raise ValueError("hardware journal without frontier")
+            if count or dispatch_count:raise ValueError("hardware journal without frontier")
             return True,"hardware unused"
+        expected_dispatches=0
+        for row in store.db.execute("""SELECT e.data_json,n.encoding FROM events e JOIN m_nodes n
+            ON n.id=json_extract(e.data_json,'$.node') WHERE e.type='frontier_dispatch_v1' AND n.space=?""",(SPACE,)):
+            expected_dispatches+=1;md=json.loads(row["data_json"]);d=_dispatch(store,md["fence"])
+            c=CandidateIdentity.decode(row["encoding"]);policy=hb.Policy(**d["policy"])
+            if not same(d,{"version":1,"node":md["node"],"fence":md["fence"],"candidate":c.key,"policy":asdict(policy)}):
+                raise ValueError("hardware policy dispatch mismatch")
+        if expected_dispatches!=dispatch_count:raise ValueError("detached hardware policy seal")
         expected=0
         for row in store.db.execute("SELECT r.fence,r.node_id,r.payload,n.encoding FROM m_receipts r JOIN m_nodes n ON n.id=r.node_id WHERE n.space=? ORDER BY r.fence",(SPACE,)):
             expected+=1;d=existing(store,row["fence"])
@@ -200,6 +227,7 @@ def audit(store):
             if (d is None or set(d)!={"version","node","fence","candidate","record"} or type(d["version"]) is not int or d["version"]!=1
                 or not same(d["node"],row["node_id"]) or not same(d["fence"],row["fence"]) or d["candidate"]!=c.key
                 or not verify_record(d["record"],k.task_for(c.rank))
+                or not same(d["record"]["policy"],_dispatch(store,row["fence"])["policy"])
                 or failure_for(d["record"])!=payload["failure"]
                 or (payload["failure"] is None and (payload["done"] is not True or payload["checkpoint"]!={"version":1,"position":1,"value":1}))):
                 raise ValueError("hardware receipt evidence mismatch")

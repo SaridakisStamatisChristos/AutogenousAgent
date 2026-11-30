@@ -58,6 +58,8 @@ class Policy:
         if type(self.min_free_bytes) is not int or not 1<=self.min_free_bytes<2**63:
             raise ValueError("invalid storage reserve")
         if self.cpp_image is not None:hp.image_id(self.cpp_image)
+        if self.cpu_fallback and (self.mode=="cpu" or self.cpp_image is None):
+            raise ValueError("CUDA fallback requires an explicitly pinned isolated C++ image")
         if self.allow_cuda:
             hp.gpu_id(self.cuda_device);hp.image_id(self.cuda_image)
             if self.mode=="cpu":raise ValueError("CPU-only policy cannot authorize CUDA")
@@ -271,13 +273,20 @@ def capability(profile,policy,backend,*,runner_factory=Isolated):
         if not worker:return finish("unavailable","isolated-device-visibility-mismatch")
         compiler=runner.compiler(backend)
         out,telemetry=runner.run(SMOKE,backend)
+        if (type(telemetry) is not dict or set(telemetry)!={"wall_ns","device_metrics"}
+            or type(telemetry["wall_ns"]) is not int or telemetry["wall_ns"]<=0
+            or not k.valid_output(SMOKE,out)):
+            smoke="unknown";return finish("unavailable","malformed-smoke-output")
         metrics=telemetry["device_metrics"]
+        if cuda:
+            if not valid_metrics(SMOKE,metrics):
+                smoke="unknown";return finish("unavailable","invalid-smoke-telemetry")
+            runtime=str(metrics["runtime"])
+        elif metrics!={}:
+            smoke="unknown";return finish("unavailable","invalid-smoke-telemetry")
         evidence={"task":asdict(SMOKE),"outputs":out,"telemetry":telemetry,
                   "source_sha256":REGISTRY[backend].source_sha256}
-        if cuda:
-            if not valid_metrics(SMOKE,metrics):return finish("unavailable","invalid-smoke-telemetry")
-            runtime=str(metrics["runtime"])
-        if not k.valid_output(SMOKE,out) or out!=k.oracle(SMOKE):
+        if out!=k.oracle(SMOKE):
             smoke="refuted";return finish("unavailable","smoke-oracle-mismatch")
         smoke="verified";return finish("ready","isolated-computation-verified")
     except WorkerFailure as e:
@@ -324,7 +333,7 @@ def attempt(t,name,cap,plan,*,runner_factory=Isolated):
             raise WorkerFailure("unknown","malformed-backend-output")
         if type(telemetry) is not dict or set(telemetry)!={"wall_ns","device_metrics"} or type(telemetry["wall_ns"]) is not int or telemetry["wall_ns"]<=0:
             raise WorkerFailure("unknown","invalid-worker-telemetry")
-        if name=="cuda" and not valid_metrics(t,telemetry["device_metrics"]):
+        if (name=="cuda" and not valid_metrics(t,telemetry["device_metrics"])) or (name!="cuda" and telemetry["device_metrics"]!={}):
             raise WorkerFailure("unknown","invalid-device-telemetry")
         expected=k.oracle(t)
         state="verified" if out==expected else "refuted"
@@ -372,10 +381,10 @@ class Controller:
             if r["state"]!="verified":
                 self.cache.invalidate()
                 # Never downgrade a requested compiled CPU worker to host.
-                # CUDA->CPU is an explicitly authorized backend change only
-                # for this fixed reviewed kernel, never generated code.
+                # CUDA->CPU is an explicitly authorized change to another
+                # isolated backend. Never fall back to host execution.
                 if name=="cuda" and pol.cpu_fallback:
-                    cpu_name="cpp" if pol.cpp_image else "cpu"
+                    cpu_name="cpp"
                     try:
                         if caps[cpu_name].state=="ready":
                             cp=resource_plan(p,t,pol,cpu_name)

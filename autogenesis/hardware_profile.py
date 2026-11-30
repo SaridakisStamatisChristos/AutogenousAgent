@@ -120,15 +120,43 @@ def _nvidia():
     return ("observed" if devices else "not-observed"),devices
 
 
-def _memory_limit():
-    cap=_read("/sys/fs/cgroup/memory.max")
-    if cap and cap.isdecimal():return int(cap)
-    cap=_read("/sys/fs/cgroup/memory/memory.limit_in_bytes")
-    if cap and cap.isdecimal() and int(cap)<2**60:return int(cap)
+def _cgroup_roots(controller):
+    """Standard Linux cgroup mounts and every visible ancestor; no arbitrary paths."""
+    base=Path("/sys/fs/cgroup")
+    out={base}
+    if controller!="unified":out.add(base/controller)
+    try:
+        with open("/proc/self/cgroup","r",encoding="ascii") as f:raw=f.read(16385)
+        if len(raw)>16384:return tuple(sorted(out))
+        for line in raw.splitlines():
+            parts=line.split(":",2)
+            if len(parts)!=3:continue
+            _,controllers,relative=parts
+            if (controller=="unified" and controllers) or (controller!="unified" and controller not in controllers.split(",")):
+                continue
+            path=Path(relative)
+            if not path.is_absolute() or ".." in path.parts:continue
+            root=base if controller=="unified" else base/controller
+            for i in range(len(path.parts)):
+                out.add(root.joinpath(*path.parts[1:i+1]))
+    except (OSError,UnicodeError):pass
+    return tuple(sorted(out))
+
+
+def _memory_constraints():
+    limits=[];heads=[]
     try:
         n=os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")
-        return n if n>0 else None
-    except (OSError,ValueError,AttributeError):return None
+        if n>0:limits.append(n)
+    except (OSError,ValueError,AttributeError):pass
+    for group,cap_name,used_name in (("unified","memory.max","memory.current"),
+                                    ("memory","memory.limit_in_bytes","memory.usage_in_bytes")):
+        for root in _cgroup_roots(group):
+            cap,used=_read(root/cap_name),_read(root/used_name)
+            if cap and cap.isdecimal() and int(cap)<2**60:
+                limit=int(cap);limits.append(limit)
+                if used and used.isdecimal():heads.append(max(0,limit-int(used)))
+    return min(limits,default=None),min(heads,default=None)
 
 
 def _isa():
@@ -149,14 +177,15 @@ def inspect(home):
     try:affinity=max(1,min(logical,len(os.sched_getaffinity(0))))
     except (AttributeError,OSError):affinity=logical
     effective=affinity
-    quota=_read("/sys/fs/cgroup/cpu.max")
-    if quota:
-        try:
-            q,p=quota.split()
-            if q!="max" and int(q)>0 and int(p)>0:effective=min(effective,max(1,int(q)//int(p)))
-        except ValueError:pass
-    else:
-        q,p=_read("/sys/fs/cgroup/cpu/cpu.cfs_quota_us"),_read("/sys/fs/cgroup/cpu/cpu.cfs_period_us")
+    for root in _cgroup_roots("unified"):
+        quota=_read(root/"cpu.max")
+        if quota:
+            try:
+                q,p=quota.split()
+                if q!="max" and int(q)>0 and int(p)>0:effective=min(effective,max(1,int(q)//int(p)))
+            except ValueError:pass
+    for root in _cgroup_roots("cpu"):
+        q,p=_read(root/"cpu.cfs_quota_us"),_read(root/"cpu.cfs_period_us")
         if q and p and q.isdecimal() and p.isdecimal() and int(q)>0 and int(p)>0:
             effective=min(effective,max(1,int(q)//int(p)))
     location=Path(home).absolute()
@@ -170,12 +199,10 @@ def inspect(home):
         if compiler:
             raw,state=_bounded([compiler,"--version"])
             nvcc=raw.strip().splitlines()[-1][:160] if raw and raw.strip() else state
-    memory=available_memory();cap=_memory_limit()
-    if memory is not None and cap is not None:memory=min(memory,cap)
-    # cgroup v1 headroom, if v2 is not present.
-    used=_read("/sys/fs/cgroup/memory/memory.usage_in_bytes")
-    if cap is not None and used and used.isdecimal():
-        head=max(0,cap-int(used));memory=head if memory is None else min(memory,head)
+    memory=available_memory();cap,head=_memory_constraints()
+    candidates=[x for x in (memory,cap,head) if x is not None]
+    # A limit alone is not available memory: require either headroom or OS availability.
+    memory=min(candidates) if memory is not None or head is not None else None
     return MachineProfile(VERSION,time.time_ns(),platform.machine(),platform.system(),logical,
         affinity,effective,cap,memory,disk,_isa(),visibility,devices,nvcc,
         "observed" if shutil.which("docker") else "unavailable",

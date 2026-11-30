@@ -354,7 +354,10 @@ class Frontier:
                 return None
             # One admission opportunity every four slices, or when no eligible
             # task exists. All waiting candidates reside in the cold SQLite set.
-            o_filter="" if self.cfg.hardware_adaptive else " AND space!='o_modular'"
+            # Deferred hardware attempts are revisited after a bounded cooldown;
+            # other spaces continue. A disabled O policy grants no old authority.
+            o_filter=(" AND (space!='o_modular' OR state IN ('ready','interrupted') OR updated<="+str(self.now()-60000)+")"
+                      if self.cfg.hardware_adaptive else " AND space!='o_modular'")
             has_ready = self.db.execute(
                 "SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','capability-unavailable','resource-limited') AND reason!='physical counter capacity'"+o_filter+" LIMIT 1").fetchone()
             if meta["dispatches"]%4==0 or not has_ready:
@@ -390,7 +393,11 @@ class Frontier:
             self.store.event(self.store.latest_tick()+1,"frontier_dispatch_v1",
                 {"node":row["id"],"candidate":c.key,"fence":fence,"lane":lane,"fuel":FUEL,
                  "checkpoint":asdict(cp),"version":VERSION})
-            return WorkSlice(row["id"],c,cp,fence,lane)
+            work=WorkSlice(row["id"],c,cp,fence,lane)
+            if c.space.name in O_SPACES:
+                from .hardware_evidence import dispatch
+                dispatch(self.store,work,self.hardware_controller.policy)
+            return work
 
     def complete(self, work, checkpoint=None, done=False, *, failure=None, hardware_result=None):
         """Only coordinator calls this. Idempotency includes exact result bytes."""
