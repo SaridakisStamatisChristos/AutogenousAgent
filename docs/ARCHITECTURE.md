@@ -1,4 +1,4 @@
-# Architecture — AUTOGENESIS v1.3
+# Architecture — AUTOGENESIS v1.4
 
 [Home](../README.md) · [Operations](OPERATIONS.md) · [Verification](VERIFICATION.md) · [Threat model](THREAT_MODEL.md)
 
@@ -175,3 +175,7 @@ The existing immutable registry now describes 31 families. The fifteen new famil
 ## 10. Campaign I: cross-domain research director
 
 The opt-in director adds an append-only typed journal, immutable scoped predicate candidates, distinct evidence roles, a namespaced graph, registered two-stage dataflow adapters, and fair/adaptive opportunity allocation. Source and target verification remain independent; a verified source cannot authorize arbitrary target parameters. Corpus sources enter only via explicit licensed local ingestion and produce structurally checked citation packets. See [Campaign I](CAMPAIGN_I.md).
+
+## 11. Campaign J: generalized invention
+
+The opt-in J portfolio adds bounded algorithm and symbolic projects plus Docker-only software projects, integrated with the unchanged goal/task scheduler and quota system. Trusted candidate searches preserve discovery-only selection, separate holdout/replication, negative outcomes and typed acceptance. The software verifier pins an immutable local image and checks a new independent partition. Content-addressed bundles are tied to the verified parent goal and sealed export journal; snapshots validate their actual bytes. See [Campaign J](CAMPAIGN_J.md).
