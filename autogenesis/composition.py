@@ -17,7 +17,7 @@ CAPABILITY='trusted_graph_v1'
 MAX_CASES=8
 MAX_SIZE=8
 MAX_RUNS=8
-MAX_COST=12000
+MAX_COST=24000
 IDENT=re.compile(r'[a-z][a-z0-9_]{0,47}',re.ASCII)
 METRICS=('reachable_pairs','finite_diameter')
 QUESTIONS=('How many ordered distinct vertex pairs are mutually reachable?',
@@ -57,12 +57,12 @@ def node(op,it,iu,ot,ou):return {'id':op,'input':typed(it,iu),'output':typed(ot,
 
 def estimate(hi,cases):
     # Conservative abstract bound for BFS plus Floyd and reduction in one run.
-    return cases*(hi**3+hi**3+4*hi**2+1)
+    return 2*cases*(hi**3+hi**3+4*hi**2+1)
 
 
-def proposal(metric=0,lo=1,hi=6,shape=6,cases=4):
+def proposal(metric=0,lo=1,hi=6,shape=7,cases=4):
     integer(metric,0,1);integer(lo,1,MAX_SIZE);integer(hi,lo,MAX_SIZE)
-    integer(shape,0,6);integer(cases,2,MAX_CASES)
+    integer(shape,0,7);integer(cases,2,MAX_CASES)
     return {'version':1,'question':QUESTIONS[metric],'domain':'graph_theory',
             'input':typed('graph_parameters','vertices'),'output':dict(OUTPUTS[metric]),
             'evidence':'exact_finite','metric':metric,
@@ -152,7 +152,7 @@ def validate_params(p):
     integer(p['version'],1,1);integer(p['proposal'],1,2**31-1);integer(p['run'],0,MAX_RUNS-1)
     integer(p['seed'],0,999999);integer(p['metric'],0,1)
     integer(p['size_min'],1,MAX_SIZE);integer(p['size_max'],p['size_min'],MAX_SIZE)
-    integer(p['shape'],0,6);integer(p['cases'],2,MAX_CASES)
+    integer(p['shape'],0,7);integer(p['cases'],2,MAX_CASES)
     if estimate(p['size_max'],p['cases'])>MAX_COST:raise ValueError('run resource cap')
 
 
@@ -166,8 +166,9 @@ def inputs(p,partition):
     for i in range(p['cases']):
         n=r.randint(p['size_min'],p['size_max'])
         seed=r.randrange(500000)+(500000 if partition=='hidden' else 0)
-        edges=graph_lab.edges(n,seed,p['shape'])
-        result.append({'n':n,'seed':seed,'edges':[list(e) for e in edges]})
+        shape=(i%4 if partition=='discovery' else 4+i%3) if p['shape']==7 else p['shape']
+        edges=graph_lab.edges(n,seed,shape)
+        result.append({'n':n,'seed':seed,'shape':shape,'edges':[list(e) for e in edges]})
     return result
 
 
@@ -176,6 +177,11 @@ def records(p,partition,fn):
     for c in inputs(p,partition):
         result.append({'input_sha256':digest(c),'value':fn(p['metric'],c['n'],c['edges'])})
     return result
+
+
+def no_offline_execute(p):
+    validate_params(p)
+    raise ValueError('controlled composition requires scoped operator dispatch')
 
 
 def execute(p):

@@ -11,7 +11,7 @@ from functools import partial
 from . import graph_lab, structure_lab, optimization_lab
 from . import physics_lab, statistics_lab, ecology_lab, economics_lab, language_lab
 from .science_common import METHODS
-from . import invention_spaces, software_invention
+from . import invention_spaces, software_invention, composition
 
 
 @dataclass(frozen=True)
@@ -235,6 +235,13 @@ _J=(
 )
 J_FAMILIES=tuple(lab.id for lab in _J)
 _DESCRIPTORS+=_J
+_K=(new(composition.FAMILY,'controlled_composition',
+        (('proposal',1,2**31-1),('run',0,composition.MAX_RUNS-1),seed,('metric',0,1),
+         ('size_min',1,composition.MAX_SIZE),('size_max',1,composition.MAX_SIZE),('shape',0,7),('cases',2,composition.MAX_CASES)),
+        ('cases','metric','total'),('composition','laboratory','canary','graph','verification'),8,
+        execute=composition.no_offline_execute,verify=composition.verify,inputs=partial(composition.inputs,partition='discovery')),)
+K_FAMILIES=tuple(lab.id for lab in _K)
+_DESCRIPTORS+=_K
 APPROVED=MappingProxyType({lab.id:lab for lab in _DESCRIPTORS})
 REGISTRY=build_registry(_DESCRIPTORS)
 EXPANSION_PENDING_COST_LIMIT=128  # abstract cost units, not elapsed time

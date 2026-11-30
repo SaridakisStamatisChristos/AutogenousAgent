@@ -34,6 +34,8 @@ class Config:
     task_max_attempts: int = 3
     invention: bool = False
     generalized_invention: bool = False
+    lab_synthesis: bool = False
+    lab_synthesis_model: bool = False
     research_director: bool = False
     director_policy: str = 'adaptive_v1'
     knowledge: bool = False
@@ -58,6 +60,8 @@ class Config:
             raise ValueError('research director requires knowledge and cognitive mode')
         if self.director_policy not in POLICIES:
             raise ValueError('unknown director policy')
+        if type(self.lab_synthesis) is not bool or type(self.lab_synthesis_model) is not bool or (self.lab_synthesis and not self.knowledge) or (self.lab_synthesis_model and not self.lab_synthesis):
+            raise ValueError('lab synthesis requires knowledge/cognitive; model proposal flag requires synthesis')
         if type(self.generalized_invention) is not bool or (self.generalized_invention and not self.knowledge):
             raise ValueError('generalized invention requires knowledge and cognitive mode')
         if type(self.invention) is not bool or (self.invention and not self.knowledge):

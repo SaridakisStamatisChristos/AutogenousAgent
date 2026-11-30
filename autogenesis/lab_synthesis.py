@@ -91,7 +91,7 @@ def history(store,*,check_goals=True):
         action=row['type'][len(PREFIX):];data=json.loads(row['data_json']);seq=row['seq'];gid=row['goal_id']
         if action not in ACTIONS or type(data) is not dict:fail('invalid synthesis journal event')
         if action=='attempt':
-            if gid is not None or attempts>=MAX_ATTEMPTS or data!={'version':1,'attempt':attempts+1}:fail('proposal attempt budget')
+            if gid is not None or last_attempt is not None or attempts>=MAX_ATTEMPTS or not c.graph_lab.same(data,{'version':1,'attempt':attempts+1}):fail('proposal attempt budget')
             attempts+=1;last_attempt=seq;continue
         if action=='invalid':
             if gid is not None or set(data)!={'attempt_seq','response_sha256','reason'} or data['attempt_seq']!=last_attempt or data['reason'] not in ('invalid_schema','duplicate','transport_unavailable'):
@@ -322,7 +322,7 @@ def propose_running(engine,tick):
             from .cognition import strict_json
             p=strict_json(raw)
         else:
-            p=c.proposal(metric=attempts%2,lo=1,hi=4+(attempts//2)%4,shape=attempts%7,cases=4)
+            p=c.proposal(metric=attempts%2,lo=1,hi=4+(attempts//2)%5,shape=7,cases=4)
         digest=submit(store,p,origin,attempt)
     except (ValueError,TypeError,KeyError,UnicodeError):
         import hashlib

@@ -15,7 +15,7 @@ from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
 from .brains import FAMILIES
-from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT, J_FAMILIES
+from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT, J_FAMILIES, K_FAMILIES
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
 from .inference import HybridRouter, build_cloud_client
@@ -64,6 +64,8 @@ class Autogenesis:
         self.scheduler.recover(self.store.latest_tick()+1,time.time(),safe_to_retry=self._safe_to_retry)
         self._recover_interrupted_goals()
         recover_round(self.store)
+        from .lab_synthesis import reconcile
+        reconcile(self.store,self.store.latest_tick()+1)
         self.cognition = CognitiveRuntime(self)
         local = OllamaBrain(config.llm_model,config.llm_url) if config.llm_model else None
         if config.fleet_config_path is not None:
@@ -123,7 +125,7 @@ class Autogenesis:
         return True
 
     def _expansion_pending_cost(self):
-        return sum(self.scheduler.active_family(f)*REGISTRY[f].cost for f in EXPANSION_FAMILIES+J_FAMILIES)
+        return sum(self.scheduler.active_family(f)*REGISTRY[f].cost for f in EXPANSION_FAMILIES+J_FAMILIES+K_FAMILIES)
 
     def _first_families(self,allowed):
         allowed=tuple(allowed)
@@ -143,6 +145,7 @@ class Autogenesis:
             allowed.append(invention.FAMILY)
             allowed.extend(EXPANSION_FAMILIES)  # admitted work must remain verifiable after opt-out
             allowed.append('general_invention')
+            allowed.extend(K_FAMILIES)
             if self.cfg.enable_coding and self.sandbox_ready:allowed.append('software_invention')
         else:
             allowed.extend(f for f in self.cfg.enabled_labs if self.scheduler.active_family(f)+2<=REGISTRY[f].pending_limit
@@ -167,6 +170,13 @@ class Autogenesis:
 
     def _run_extended_lab(self, goal_id:int, candidate:dict, tick:int, task:Task|None=None) -> dict:
         family=candidate['family']; p=candidate['parameters']
+        if family=='composed_lab':
+            from .lab_synthesis import authorize
+            from .composition import isolated
+            if task is None:raise ValueError('composition requires scheduler dispatch')
+            authorize(self.store,goal_id,p)
+            return {'observations':isolated(p,'discovery'),'hypothesis_supported':None,
+                    'details':'Trusted bounded subprocess; independent hidden checks pending'}
         if family=='software_invention':
             from .software_invention import execute
             return {'observations':execute(p,self.sandbox),'hypothesis_supported':None,
@@ -250,7 +260,14 @@ class Autogenesis:
         result = json.loads(item['result_json'])
         extra_evidence={}
         try:
-            if item['family']=='software_invention':
+            if item['family']=='composed_lab':
+                from .lab_synthesis import authorize
+                from .composition import isolated,verify,verify_hidden
+                authorize(self.store,item['id'],p)
+                hidden=isolated(p,'hidden');extra_evidence['composition_hidden']=hidden
+                ok=verify(p,result['observations']) and verify_hidden(p,hidden)
+                reason='Independent Floyd oracle, dedicated trusted worker and hidden partition'
+            elif item['family']=='software_invention':
                 from .software_invention import replicate,verified
                 obs=result['observations'];replication=replicate(p,obs,self.sandbox)
                 ok=verified(p,obs,replication)
@@ -299,6 +316,9 @@ class Autogenesis:
             self.store.event(tick,event_type,evidence,agent_id=actor,goal_id=item['id'])
             if task:
                 self.scheduler.finish(task,tick,success=ok,reason=status)
+            if item['family']=='composed_lab':
+                from .lab_synthesis import reconcile
+                reconcile(self.store,tick)
             if ok and item['family']==invention.FAMILY:
                 invention.propose_extension(self.store,item['id'],tick)
         return status
@@ -349,6 +369,7 @@ class Autogenesis:
         candidate=assemble(candidate['family'],candidate['parameters'],candidate.get('hypothesis',''))
         with self.store.atomic():
             family=candidate['family']
+            if family in K_FAMILIES:raise ValueError('controlled laboratory requires scoped approval dispatch')
             if family in J_FAMILIES:
                 if not self.cfg.generalized_invention:raise ValueError('generalized invention is disabled')
                 if family=='software_invention' and (not self.cfg.enable_coding or not self.sandbox_ready):
@@ -403,6 +424,9 @@ class Autogenesis:
                 self.store.update_goal(goal_id,'rejected',result=failure)
                 self.store.event(tick,'experiment_error',failure,agent_id=founder,goal_id=goal_id)
                 self.scheduler.finish(task,tick,success=False,reason=type(exc).__name__)
+                if candidate['family']=='composed_lab':
+                    from .lab_synthesis import reconcile
+                    reconcile(self.store,tick)
             message='experiment failed, recorded for future research'
         else:
             # Database errors are deliberately outside the lab exception handler.
@@ -463,6 +487,7 @@ class Autogenesis:
         # Opt-out stops new admissions; already admitted deterministic work drains.
         dispatch.extend(f for f in EXPANSION_FAMILIES if f not in dispatch)
         dispatch.append('general_invention')
+        dispatch.extend(K_FAMILIES)
         if self.cfg.enable_coding and self.sandbox_ready:dispatch.append('software_invention')
         task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
         if task:
@@ -484,6 +509,12 @@ class Autogenesis:
         # Otherwise a failed dependency could consume the entire pending queue.
         if not self.sandbox_ready and self.scheduler.active_family('code_challenge'):
             allowed=[f for f in allowed if f!='code_challenge']
+        if self.cfg.lab_synthesis:
+            from .lab_synthesis import dispatch as dispatch_composition,propose_running
+            gid=dispatch_composition(self,tick,founder)
+            if gid is not None:return CycleResult(tick,None,'approved controlled laboratory run admitted')
+            proposal=propose_running(self,tick)
+            if proposal is not None:return CycleResult(self.store.latest_tick(),None,'inert controlled laboratory proposal awaiting operator')
         if self.cfg.invention and (self.store.count()==0 or tick%3==0):
             goals=invention.admit(self,tick,founder)
             if goals:
