@@ -94,3 +94,7 @@ Typed hypotheses and discovery revisions, provenance graph, two trusted multi-la
 ## Milestone 9 — v1.4 generalized invention (Campaign J)
 
 Three algorithm search spaces, typed exact symbolic conjecture fitting, isolated software library search, verified content-addressed artifacts and migration. See [Campaign J](CAMPAIGN_J.md). Campaign K is the next separate controlled laboratory synthesis milestone.
+
+## Milestone 10 — v1.5 controlled laboratory synthesis (Campaign K)
+
+Strict declarative proposals, independent review, scoped operator approval, canary/quarantine/activation/retirement and historical replay. See [Campaign K](CAMPAIGN_K.md). Campaign L is the remaining v2.0 generalized orchestration and release assurance milestone.

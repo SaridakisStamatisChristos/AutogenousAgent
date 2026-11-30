@@ -179,3 +179,7 @@ The opt-in director adds an append-only typed journal, immutable scoped predicat
 ## 11. Campaign J: generalized invention
 
 The opt-in J portfolio adds bounded algorithm and symbolic projects plus Docker-only software projects, integrated with the unchanged goal/task scheduler and quota system. Trusted candidate searches preserve discovery-only selection, separate holdout/replication, negative outcomes and typed acceptance. The software verifier pins an immutable local image and checks a new independent partition. Content-addressed bundles are tied to the verified parent goal and sealed export journal; snapshots validate their actual bytes. See [Campaign J](CAMPAIGN_J.md).
+
+## 12. Campaign K: controlled laboratory synthesis
+
+The opt-in K controller maintains an append-only digest-bound approval lifecycle over strict inert typed graph proposals. Preflight checks independently enumerated fixtures, oracle separation, mutations, capabilities and resource bounds. A scoped local operator approval admits one scheduler canary; verified canary and explicit activation are required for later runs. Separate trusted worker processes and independent oracle evidence are versioned and replayable. No arbitrary executable operators can be installed. See [Campaign K](CAMPAIGN_K.md).

@@ -165,11 +165,11 @@ def history(store,*,check_goals=True):
             item['phase']='quarantined'
         elif action=='disable':
             exact(data,{'digest':digest,'authority':'local_operator'})
-            if phase!='active' or not verified_goal(store,item['runs'][-1],before=seq):fail('disable requires drained active lab')
+            if phase not in ('active','canary_pending') or not item['runs'] or not verified_goal(store,item['runs'][-1],before=seq):fail('disable requires drained verified lab')
             item['phase']='disabled'
         elif action=='retire':
             exact(data,{'digest':digest,'authority':'local_operator'})
-            if phase not in ('disabled','quarantined','revoked','rejected','missing','submitted'):
+            if phase not in ('disabled','quarantined','revoked','rejected','missing','submitted','reviewed'):
                 fail('disable or resolve the lab before retirement')
             item['phase']='retired'
     if check_goals:
@@ -261,9 +261,9 @@ def operator_action(store,digest,action):
             if phase!='canary_pending' or not verified_goal(store,item['runs'][0]):fail('canary not independently verified')
             data.update(canary_goal=item['runs'][0],approval_seq=item['approval_seq'])
         elif action=='disable':
-            if phase!='active' or not verified_goal(store,item['runs'][-1]):fail('disable requires drained active lab')
+            if phase not in ('active','canary_pending') or not item['runs'] or not verified_goal(store,item['runs'][-1]):fail('disable requires drained verified lab')
         elif action=='retire':
-            if phase not in ('disabled','quarantined','revoked','rejected','missing','submitted'):fail('resolve or disable first')
+            if phase not in ('disabled','quarantined','revoked','rejected','missing','submitted','reviewed'):fail('resolve or disable first')
         else:fail('unknown operator action')
         event(store,store.latest_tick()+1,action,data)
     return view(store,lookup(store,digest))

@@ -115,3 +115,7 @@ Stop v1.2, preserve a verified snapshot and restore to a separate habitat before
 ## v1.4 upgrade
 
 Stop v1.3, preserve a verified snapshot and restore to a separate habitat before enabling generalized invention. E comparator approvals and I director records retain their historical contracts. Software projects require the existing local Docker boundary; do not enable host fallback. Service templates remain unchanged. See [Campaign J](CAMPAIGN_J.md).
+
+## v1.5 upgrade
+
+Stop v1.4, verify an archive and restore to a separate habitat before enabling controlled laboratory synthesis. Defaults and existing service templates remain unchanged. No model-generated executable installation, additional network privilege or host fallback. See [Campaign K](CAMPAIGN_K.md).

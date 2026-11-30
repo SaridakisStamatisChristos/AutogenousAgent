@@ -239,6 +239,30 @@ class CampaignK(unittest.TestCase):
                 self.assertTrue(all(k.replay(st,g)['independent_replay'] for g in item['runs']))
             finally:st.close()
 
+    def test_operator_can_decline_activation_or_retire_reviewed_proposal(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            e=Autogenesis(config(root/'reviewed'))
+            try:
+                digest=proposed(e)
+                k.operator_action(e.store,digest,'retire')
+                self.assertEqual(k.lookup(e.store,digest)['phase'],'retired')
+                with self.assertRaises(ValueError):k.approve(e.store,digest,1)
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+            e=Autogenesis(config(root/'canary'))
+            try:
+                digest=proposed(e);k.approve(e.store,digest,3)
+                until(e,lambda:finished(e,digest,'canary_passed'))
+                k.operator_action(e.store,digest,'disable')
+                k.operator_action(e.store,digest,'retire')
+                self.assertEqual(k.lookup(e.store,digest)['phase'],'retired')
+                self.assertEqual(len(k.lookup(e.store,digest)['runs']),1)
+                with self.assertRaises(ValueError):k.operator_action(e.store,digest,'activate')
+                self.assertIsNone(k.dispatch(e,100,e.store.agents()[0]['id']))
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+
     def test_failed_canary_quarantines_and_cancels(self):
         with TemporaryDirectory() as tmp:
             for stage in ('discovery','hidden'):
