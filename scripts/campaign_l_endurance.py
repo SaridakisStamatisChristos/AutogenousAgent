@@ -2,7 +2,7 @@
 from contextlib import closing
 import argparse,json,platform,subprocess,sys,time
 from pathlib import Path
-from autogenesis import portfolio as p,lab_synthesis as k,director_graph as g,invention,invention_artifacts as art
+from autogenesis import portfolio as p,lab_synthesis as k,director_graph as g,invention,invention_artifacts as art,invention_spaces
 from autogenesis.registry import REGISTRY,EXPANSION_FAMILIES
 from autogenesis.store import Store,canon
 from autogenesis.habitat import archive_habitat,verify_snapshot
@@ -67,7 +67,7 @@ def exercise(root,goals,rounds):
             page=g.projects(s,after=after,limit=50)
             if not page:break
             complete.extend(x for x in page if x['state']=='completed')
-            after=int(page[-1]['data']['source'])
+            after=page[-1]['seq']
             if len(page)<50:break
         from autogenesis.director_types import ADAPTERS
         require({x['data']['adapter'] for x in complete}==set(ADAPTERS),'cross-domain adapter coverage')
@@ -77,7 +77,7 @@ def exercise(root,goals,rounds):
         require(all(k.replay(s,gid)['independent_replay'] for gid in item['runs']),'composition replay failure')
         require(any(x['status']=='replicated' for x in invention.projects(s,limit=50)),'E replication absent')
         for d in range(4):
-            candidate=next(x for x in art.catalog(s,domain=__import__('autogenesis.invention_spaces',fromlist=['DOMAINS']).DOMAINS[d],limit=50) if x['exportable'])
+            candidate=next(x for x in art.catalog(s,domain=invention_spaces.DOMAINS[d],limit=50) if x['exportable'])
             art.export(s,home/'artifacts',candidate['goal_id'])
         states={key:s.count(key) for key in ('verified','evidence_checked','rejected','blocked','needs_verification')}
         method_counts={}

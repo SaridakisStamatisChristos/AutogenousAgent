@@ -122,7 +122,7 @@ class CampaignL(unittest.TestCase):
             home=Path(tmp);e=engine(home,prof,limit=1)
             try:
                 e.cycle();item=k.catalog(e.store)[0];key=item['digest'];k.approve(e.store,key,3)
-                drain(e,1);self.assertEqual(k.lookup(e.store,key)['phase'],'canary_passed')
+                drain(e,1);self.assertEqual(k.view(e.store,k.lookup(e.store,key))['phase'],'canary_passed')
                 k.operator_action(e.store,key,'activate')
             finally:e.close()
             e=engine(home,prof,limit=5)

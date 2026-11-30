@@ -546,7 +546,7 @@ class Autogenesis:
             proposal=propose_running(self,tick)
             if proposal is not None:return CycleResult(self.store.latest_tick(),None,'inert controlled laboratory proposal awaiting operator')
         special=portfolio.special_eligible(self,allowed)
-        if self.cfg.invention and 'algorithm_invention' in special and (self.store.count()==0 or tick%3==0 or not allowed):
+        if self.cfg.invention and 'algorithm_invention' in special and (self.cfg.portfolio is not None or self.store.count()==0 or tick%3==0):
             goals=invention.admit(self,tick,founder)
             if goals:
                 return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
@@ -604,6 +604,9 @@ class Autogenesis:
                 continue
             if outcome.activity.startswith('halt:'):
                 break
+            if outcome.activity=='pause: operator admission paused' and cycles is None:
+                time.sleep(2.0)
+                continue
             if outcome.activity.startswith('idle:') and cycles is None:
                 time.sleep(max(30.0 if 'sandbox' in outcome.activity else 1.0,self.cfg.interval_seconds))
             elif (cycles is None or len(history)<cycles) and self.cfg.interval_seconds:
