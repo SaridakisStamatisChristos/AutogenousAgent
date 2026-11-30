@@ -277,6 +277,10 @@ class Store:
             ok,reason=audit_math(self)
             if not ok:return False,reason
             if reason!='math unused':message+='; '+reason
+            from .lab_evolution import audit as audit_evolution
+            ok,reason=audit_evolution(self)
+            if not ok:return False,reason
+            if reason!='lab evolution unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
@@ -321,15 +325,20 @@ class Store:
 
     def budget_count(self) -> int:
         from .frontier import counts
-        return self.count()+counts(self)
+        from .lab_evolution import count
+        return self.count()+counts(self)+count(self)
 
     def budget_today_count(self) -> int:
         from .frontier import counts
-        return self.today_count()+counts(self,today=True)
+        from .lab_evolution import count
+        return self.today_count()+counts(self,today=True)+count(self,today=True)
 
     def budget_family_counts(self) -> dict[str,int]:
         from .frontier import family_counts
-        return family_counts(self)
+        from .lab_evolution import count
+        result=family_counts(self);n=count(self)
+        if n:result['composed_lab']=result.get('composed_lab',0)+n
+        return result
 
     def counts_by_family(self) -> dict[str, int]:
         return {r['label']:int(r['n']) for r in self.db.execute("SELECT label,n FROM goal_counters WHERE kind='family' AND n>0")}

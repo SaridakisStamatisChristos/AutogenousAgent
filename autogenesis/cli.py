@@ -25,6 +25,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--program-synthesis',action='store_true',help='Opt in to typed program synthesis within the open-ended frontier')
     run.add_argument('--synthesis-policy',choices=('enumerative_v1','adaptive_v1'),default='adaptive_v1')
     run.add_argument('--open-ended',action='store_true',help='Opt in to the persistent Campaign M research frontier')
+    run.add_argument('--laboratory-evolution',action='store_true',help='Opt in to controlled Campaign Q declarative laboratories')
     run.add_argument('--mathematical-discovery',action='store_true',help='Opt in to Campaign P exact conjecture research')
     run.add_argument('--proof-policy',choices=('fixed_v1','adaptive_v1'),default='adaptive_v1')
     run.add_argument('--hardware-adaptive',action='store_true',help='Opt in to Campaign O reviewed hardware workloads')
@@ -168,6 +169,16 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     synthn.add_argument('--cpp-image')
     synthn.add_argument('--address')
     synthn.add_argument('--seed',type=int)
+    q=sub.add_parser('lab-evolution',help='Review and control typed laboratory composition')
+    q.add_argument('action',choices=('schema','list','submit','show','review','approve','activate','revoke','disable','retire','replay'))
+    q.add_argument('--domain',choices=('graph_optimization','symbolic_proof','algorithm_benchmark','simulation_statistics'),default='graph_optimization')
+    q.add_argument('--scale',type=int,default=4)
+    q.add_argument('--source',type=Path)
+    q.add_argument('--id')
+    q.add_argument('--runs',type=int,default=2)
+    q.add_argument('--run',type=int,default=0)
+    q.add_argument('--after',type=int,default=0)
+    q.add_argument('--limit',type=int,default=20)
     mathp=sub.add_parser('math',help='Investigate, inspect and verify exact mathematical certificates')
     mathp.add_argument('action',choices=('investigate','records','show','certificate','check'))
     mathp.add_argument('--rank',type=int)
@@ -196,6 +207,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
     if args.command=='synthesis':
         from .synthesis_cli import dispatch
+        return dispatch(args)
+    if args.command=='lab-evolution':
+        from .lab_evolution_cli import dispatch
         return dispatch(args)
     if args.command=='math':
         from .math_cli import dispatch
@@ -265,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
                      open_ended=args.open_ended,program_synthesis=args.program_synthesis,
                      synthesis_policy=args.synthesis_policy,
                      mathematical_discovery=args.mathematical_discovery,proof_policy=args.proof_policy,
+                     laboratory_evolution=args.laboratory_evolution,
                      hardware_adaptive=args.hardware_adaptive,backend_policy=args.backend_policy,
                      allow_cuda=args.allow_cuda,cuda_device=args.cuda_device,cuda_image=args.cuda_image,
                      cpp_image=args.cpp_image,cpu_fallback=args.cpu_fallback,hardware_workers=args.hardware_workers,
