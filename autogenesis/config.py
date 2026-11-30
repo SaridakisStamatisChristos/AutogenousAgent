@@ -55,6 +55,8 @@ class Config:
     cpp_image: str | None = None
     cpu_fallback: bool = False
     hardware_workers: int = 4
+    mathematical_discovery: bool = False
+    proof_policy: str = "adaptive_v1"
 
     def __post_init__(self) -> None:
         if type(self.open_ended) is not bool:
@@ -63,6 +65,12 @@ class Config:
         if (type(self.program_synthesis) is not bool or (self.program_synthesis and not self.open_ended)
             or self.synthesis_policy not in POLICIES):
             raise ValueError('program synthesis requires --open-ended and a reviewed policy')
+        from .math_search import POLICIES as PROOF_POLICIES
+        if (type(self.mathematical_discovery) is not bool
+            or (self.mathematical_discovery and not self.open_ended)
+            or self.proof_policy not in PROOF_POLICIES
+            or (not self.mathematical_discovery and self.proof_policy!="adaptive_v1")):
+            raise ValueError("mathematical discovery requires --open-ended and reviewed proof policy")
         from .hardware_backend import Policy
         if type(self.hardware_adaptive) is not bool or (self.hardware_adaptive and not self.open_ended):
             raise ValueError('hardware adaptive frontier requires --open-ended')

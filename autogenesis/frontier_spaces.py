@@ -15,10 +15,11 @@ FUEL = 32
 SPACES = ("graph", "recurrence", "expression", "algorithm")
 N_SPACES = ("n_sort", "n_range", "n_graph", "n_knapsack")
 O_SPACES = ("o_modular",)
+P_SPACES = ("p_conjecture",)
 PROFILE_FAMILIES = {"graph": "graph_invariants", "recurrence": "affine_period",
                     "expression": "general_invention", "algorithm": "sort_benchmark",
                     "n_sort":"sort_benchmark", "n_range":"general_invention",
-                    "n_graph":"graph_invariants", "n_knapsack":"knapsack", "o_modular":"modular_permutation"}
+                    "n_graph":"graph_invariants", "n_knapsack":"knapsack", "o_modular":"modular_permutation", "p_conjecture":"general_invention"}
 STATES = ("ready", "leased", "verified", "refuted", "unknown", "timeout",
           "interrupted", "capability-unavailable", "deferred", "resource-limited")
 
@@ -45,7 +46,7 @@ class SearchSpace:
     oracle: int = VERSION
 
     def __post_init__(self):
-        if self.name not in (*SPACES, *N_SPACES, *O_SPACES, "loop") or any(
+        if self.name not in (*SPACES, *N_SPACES, *O_SPACES, *P_SPACES, "loop") or any(
             type(x) is not int or x != VERSION
             for x in (self.version, self.generator, self.oracle)
         ):
@@ -87,11 +88,14 @@ class CandidateIdentity:
             from .synthesis_ir import validate
             domain=self.space.name[2:]
             return validate(build(domain,genome(domain,self.rank)))
+        if self.space.name in P_SPACES:
+            from .math_statements import complexity,generated
+            return complexity(generated(self.rank))
         return (self.rank+1).bit_length() if self.space.name == "expression" else self.rank+1
 
     @property
     def length(self):
-        if self.space.name in (*N_SPACES,*O_SPACES):return 1
+        if self.space.name in (*N_SPACES,*O_SPACES,*P_SPACES):return 1
         return ((self.rank+1).bit_length()-1 if self.space.name == "expression"
                 else self.rank+2)
 
@@ -173,7 +177,7 @@ def advance(work):
     name = c.space.name
     if name == "loop":
         return Checkpoint(VERSION, p+min(work.fuel, MAX_INT-p), 0), False
-    if name in (*N_SPACES,*O_SPACES):
+    if name in (*N_SPACES,*O_SPACES,*P_SPACES):
         # A scheduling token only. The coordinator must atomically record
         # the actual synthesis project and independent oracle evidence.
         return Checkpoint(VERSION,1,1), True
@@ -204,7 +208,7 @@ def reference(candidate, position):
         return 0
     if position > n:
         raise ValueError("position outside domain")
-    if name in (*N_SPACES,*O_SPACES):return position
+    if name in (*N_SPACES,*O_SPACES,*P_SPACES):return position
     if name == "graph":
         return 0 if position == 0 else 2*position-1-int(position==n)
     if name == "recurrence":

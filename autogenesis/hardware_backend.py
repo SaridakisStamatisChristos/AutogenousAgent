@@ -15,6 +15,7 @@ from . import hardware_profile as hp, hardware_kernels as k
 from .coding import DockerSandbox, bounded_run, CodeRejected, SandboxUnavailable
 
 VERSION=1
+TOOLCHAIN_PROBE_TIMEOUT=20  # bounded cold startup, separate from compile/run
 POLICIES=("auto","cpu","cuda")
 CPP_FLAGS=("-std=c++17","-O2","-Wall","-Wextra","-pedantic-errors")
 CUDA_FLAGS=("-std=c++17","-O2","-arch=native")
@@ -200,7 +201,7 @@ class Isolated:
 
     def compiler(self,backend):
         tool="nvcc" if backend=="cuda" else "g++"
-        raw=self._invoke(tool,["--version"])
+        raw=self._invoke(tool,["--version"],timeout=TOOLCHAIN_PROBE_TIMEOUT)
         try:lines=raw.decode("ascii").strip().splitlines()
         except UnicodeError as e:raise WorkerFailure("unknown","malformed-compiler-version") from e
         if not lines or len(raw)>4096:raise WorkerFailure("capability-unavailable","missing-compiler-version")

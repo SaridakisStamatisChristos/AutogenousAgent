@@ -13,7 +13,7 @@ import shutil
 import time
 
 from .frontier_spaces import (
-    SPACES, N_SPACES, O_SPACES, PROFILE_FAMILIES, VERSION, MAX_INT, FUEL, SearchSpace,
+    SPACES, N_SPACES, O_SPACES, P_SPACES, PROFILE_FAMILIES, VERSION, MAX_INT, FUEL, SearchSpace,
     CandidateIdentity, SearchNode, Checkpoint, WorkSlice, EvidenceRef,
     canonical, digest, natural, advance, check, reference,
 )
@@ -274,6 +274,7 @@ class Frontier:
         if self.cfg.hardware_adaptive and not self.db.execute(
                 "SELECT 1 FROM m_nodes WHERE space='o_modular' AND state NOT IN ('verified','refuted') LIMIT 1").fetchone():
             enabled=(*enabled,*O_SPACES)
+        if self.cfg.mathematical_discovery:enabled=(*enabled,*P_SPACES)
         names = [name for name in enabled if profile is None or
                  profile.remaining(all_counts,PROFILE_FAMILIES[name])>0]
         if self.loop_control and profile is None and not self.db.execute(
@@ -320,6 +321,9 @@ class Frontier:
         if name in N_SPACES:
             from .synthesis_store import plan
             plan(self.store,node,c,self.cfg.synthesis_policy)
+        if name in P_SPACES:
+            from .math_store import plan
+            plan(self.store,node,c,self.cfg.proof_policy)
         return True
 
     def recover(self, *, exclusive_owner=False):
@@ -358,6 +362,7 @@ class Frontier:
             # other spaces continue. A disabled O policy grants no old authority.
             o_filter=(" AND (space!='o_modular' OR state IN ('ready','interrupted') OR updated<="+str(self.now()-60000)+")"
                       if self.cfg.hardware_adaptive else " AND space!='o_modular'")
+            if not self.cfg.mathematical_discovery:o_filter+=" AND space!='p_conjecture'"
             has_ready = self.db.execute(
                 "SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','capability-unavailable','resource-limited') AND reason!='physical counter capacity'"+o_filter+" LIMIT 1").fetchone()
             if meta["dispatches"]%4==0 or not has_ready:
@@ -459,6 +464,10 @@ class Frontier:
                 # a synthesized program. N owns the distinct outcome label.
                 from .synthesis_store import record
                 record(self.store,work)
+            if c.space.name in P_SPACES and state=="verified":
+                # A completed mathematical research token is not a theorem.
+                from .math_store import record
+                record(self.store,work)
             if hardware:
                 he.seal(self.store,work,hardware_result,failure)
             priority = row["priority"]
@@ -501,7 +510,7 @@ class Frontier:
         try:
             return self.complete(work,cp,done)
         except ArithmeticError:
-            if work.candidate.space.name not in N_SPACES:raise
+            if work.candidate.space.name not in (*N_SPACES,*P_SPACES):raise
             # The entire synthesis transaction rolls back before retry; no
             # completed scheduling token can survive missing research evidence.
             return self.complete(work,failure="resource-limited")

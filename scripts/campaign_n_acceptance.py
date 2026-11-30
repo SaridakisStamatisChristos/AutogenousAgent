@@ -127,6 +127,12 @@ def fill(e,*,minimum=3,max_cycles=40):
 
 
 def docker_gate(root,python_image,cpp_image):
+    from scripts.docker_diagnostics import diagnostic
+    with diagnostic(backend):
+        return _docker_gate(root,python_image,cpp_image)
+
+
+def _docker_gate(root,python_image,cpp_image):
     root.mkdir(parents=True,exist_ok=False)
     e=engine(root/"habitat");result=[]
     try:

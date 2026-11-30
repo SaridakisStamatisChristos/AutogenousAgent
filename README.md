@@ -245,3 +245,7 @@ The v2.2 experimental branch adds a versioned pure program IR, size-first gramma
 ## Experimental hardware-adaptive execution (Campaign O)
 
 v2.3 adds a local machine/capability profile, deterministic CPU/CUDA policy, exact reviewed modular predicate workloads, resource-adaptive CPU worker fan-out, pinned isolated C++/optional CUDA, and durable backend evidence. CPU is the default and no CUDA device or toolchain is required. CUDA requires explicit device and image authorization plus actual isolated computation; physical qualification remains **UNVERIFIED** without real device evidence. See [Campaign O](docs/CAMPAIGN_O.md) for commands, boundaries, and measured acceptance.
+
+## Experimental open-ended mathematics (Campaign P)
+
+v2.4 adds typed quantified conjectures, exact counterexample search, polynomial/induction/finite certificates and checked earlier-lemma reuse. Enable with `--open-ended --mathematical-discovery`; inspect results with `math records`, export a self-contained certificate using `math certificate --node ID`, and independently check it using `math check --source FILE`. Finite survival is never proof. See [Campaign P](docs/CAMPAIGN_P.md) for precise supported domains, proof rules, budgets and acceptance evidence.

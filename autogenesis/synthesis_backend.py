@@ -13,6 +13,7 @@ from . import synthesis_ir as ir, synthesis_lower as lower, synthesis_verify as 
 IMAGE=re.compile(r"sha256:[0-9a-f]{64}")
 BACKENDS=("python","cpp")
 VERSION=1
+TOOLCHAIN_PROBE_TIMEOUT=20  # bounded cold container startup, not candidate runtime
 
 
 def text_hash(s):return sha256(s.encode("utf-8")).hexdigest()
@@ -66,7 +67,7 @@ class Backend:
         self.pin()
         entry="python" if lang=="python" else "g++"
         try:
-            versions=self._invoke(lang,entry,["--version"],timeout=8).decode("utf-8").splitlines()
+            versions=self._invoke(lang,entry,["--version"],timeout=TOOLCHAIN_PROBE_TIMEOUT).decode("utf-8").splitlines()
         except (CodeRejected,UnicodeError) as exc:
             raise SandboxUnavailable("local pinned toolchain unavailable") from exc
         if not versions or not versions[0]:raise SandboxUnavailable("local pinned toolchain unavailable")

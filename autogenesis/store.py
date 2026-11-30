@@ -273,6 +273,10 @@ class Store:
             ok,reason=audit_hardware(self)
             if not ok:return False,reason
             if reason!='hardware unused':message+='; '+reason
+            from .math_store import audit as audit_math
+            ok,reason=audit_math(self)
+            if not ok:return False,reason
+            if reason!='math unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
