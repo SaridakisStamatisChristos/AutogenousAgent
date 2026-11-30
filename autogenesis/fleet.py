@@ -331,7 +331,7 @@ class GeminiFleetRouter:
         Unlike propose(), output is untrusted text. Only a separate trusted lab
         may interpret it, and generated code may run ONLY inside Docker.
         """
-        role_tasks={'cognitive_plan':'complex_ideation','cognitive_review':'ideation','invention_seed':'complex_ideation'}
+        role_tasks={'cognitive_plan':'complex_ideation','cognitive_review':'ideation','invention_seed':'complex_ideation','lab_proposal':'complex_ideation'}
         if task not in ('coding','deep_research',*role_tasks) or not isinstance(prompt,str):
             raise ValueError('unsupported task or prompt')
         cognitive=task in role_tasks

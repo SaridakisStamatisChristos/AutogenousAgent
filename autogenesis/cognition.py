@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .brains import FAMILIES, assemble, CandidateExhausted
-from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT, J_FAMILIES
+from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT, J_FAMILIES, K_FAMILIES
 ALL_FAMILIES = FAMILIES + EXPANSION_FAMILIES
 from .fleet import CallBudget, GeminiFleetRouter, TextDecision
 from .inference import pacific_day
@@ -33,7 +33,7 @@ OBSERVATIONS = {
     'sort_benchmark': ('correct', 'length', 'pattern'),
     'code_challenge': ('all_passed',),
     'algorithm_invention': ('comparators','baseline_comparators','binary_cases','improved'),
-    **{f: REGISTRY[f].observations for f in EXPANSION_FAMILIES+J_FAMILIES},
+    **{f: REGISTRY[f].observations for f in EXPANSION_FAMILIES+J_FAMILIES+K_FAMILIES},
 }
 
 

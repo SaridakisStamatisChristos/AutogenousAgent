@@ -256,6 +256,11 @@ class Store:
                 ok,reason=audit_exports(self)
                 if not ok:return False,reason
                 if not reason.startswith('0 '):message+='; '+reason
+            if hasattr(self,'scheduler'):
+                from .lab_synthesis import audit as audit_synthesis
+                ok,reason=audit_synthesis(self)
+                if not ok:return False,reason
+                if not reason.startswith('0 '):message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
@@ -480,7 +485,7 @@ class Store:
         if (type(input_tokens) is not int or type(output_tokens) is not int or
             input_tokens < 1 or output_tokens < 0 or now <= 0):
             raise ValueError('invalid quota reservation')
-        if task_label not in ('legacy','cognitive_plan','cognitive_review','invention_seed'):
+        if task_label not in ('legacy','cognitive_plan','cognitive_review','invention_seed','lab_proposal'):
             raise ValueError('invalid fleet task label')
         total=input_tokens+output_tokens
         self.db.execute('BEGIN IMMEDIATE')

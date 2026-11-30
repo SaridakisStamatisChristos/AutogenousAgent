@@ -2,7 +2,7 @@
 
 <img src="docs/assets/banner.svg" alt="AUTOGENESIS — autonomous research and invention engine" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-1.4.0-2563eb)](docs/CAMPAIGN_J.md)
+[![Version](https://img.shields.io/badge/version-1.5.0-2563eb)](docs/CAMPAIGN_K.md)
 [![CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
@@ -18,7 +18,7 @@ AUTOGENESIS selects its own bounded research questions, executes connected exper
 
 ## At a glance
 
-| 320 inherited tests preserved; 334 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| 334 inherited tests preserved; 347 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
 | :---: | :---: | :---: | :---: |
 | Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 5 processes | Standard-library Python + SQLite |
 
@@ -40,7 +40,7 @@ These are recorded acceptance results, not live service statistics. Campaign H a
 
 ## Current exploration scope
 
-AUTOGENESIS v1.4 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
+AUTOGENESIS v1.5 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
 
 | Domain | What it explores |
 |---|---|
@@ -187,3 +187,9 @@ Enable `--research-director` together with `--cognitive --knowledge --all-expans
 [Implementation and evidence](docs/CAMPAIGN_J.md) · [PR #13](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/13).
 
 Enable `--generalized-invention --cognitive --knowledge` for bounded autonomous invention. The existing G/H portfolios and I director remain separately opt-in. Graph shortest paths, range-index strategies and bounded knapsack use discovery-only selection and independent holdout/replication; symbolic research fits exact typed expressions from discovery values and checks separate finite domains. With ready Docker, the engine also admits isolated software library projects and verifies replicated source. Use `general-invention catalog`, `show`, `export`, `reuse` and `replay-artifact` to inspect and reuse sealed local artifacts. No source is auto-deployed or executed on the host. Finite survival is not proof; operation counts and microbenchmarks do not establish SOTA or novelty.
+
+## Campaign K — controlled laboratory synthesis (v1.5)
+
+[Implementation and evidence](docs/CAMPAIGN_K.md) · [PR #14](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/14).
+
+Enable `--lab-synthesis --cognitive --knowledge` for inert declarative proposals. The system proposes bounded graph compositions, validates typed units and operator identities, and runs an independent preflight; it cannot approve or activate a laboratory. Use the stopped-owner `lab-synthesis` CLI to inspect, export, approve a digest and run budget, activate only after an independently checked canary, disable or retire, and replay historical runs. Unknown operators remain inert development specifications. `--lab-synthesis-model` is optional and uses the existing quota router; the default is procedural. No unrestricted code installation, shell execution from model text or automatic privilege expansion.

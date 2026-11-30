@@ -14,7 +14,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.4.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.5.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -42,6 +42,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--task-max-attempts',type=int,default=3,help='Persisted attempts per task (1..10)')
     run.add_argument('--research-director',action='store_true',help='Opt in to typed cross-domain projects and opportunity allocation (requires knowledge/cognitive)')
     run.add_argument('--director-policy',choices=('fair_v1','adaptive_v1'),default='adaptive_v1')
+    run.add_argument('--lab-synthesis',action='store_true',help='Opt in to inert laboratory proposals and approved compositions')
+    run.add_argument('--lab-synthesis-model',action='store_true',help='Opt in to quota-routed model proposals (requires --lab-synthesis)')
     run.add_argument('--generalized-invention',action='store_true',help='Opt in to bounded generalized invention (requires knowledge/cognitive)')
     run.add_argument('--invention',action='store_true',help='Opt in to bounded algorithm research projects (requires --knowledge --cognitive)')
     run.add_argument('--knowledge',action='store_true',help='Opt in to historical evidence reuse (requires --cognitive)')
@@ -125,6 +127,14 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     director.add_argument('--concept',action='append',default=[])
     director.add_argument('--after',type=int,default=0)
     director.add_argument('--limit',type=int,default=8)
+    synth=sub.add_parser('lab-synthesis',help='Review and explicitly control inert laboratory proposals')
+    synth.add_argument('action',choices=('schema','list','submit','show','export','review','approve','revoke','activate','disable','retire','replay'))
+    synth.add_argument('--id')
+    synth.add_argument('--json')
+    synth.add_argument('--runs',type=int)
+    synth.add_argument('--goal',type=int)
+    synth.add_argument('--after',type=int,default=0)
+    synth.add_argument('--limit',type=int,default=16)
     inv=sub.add_parser('general-invention',help='Replay, inspect and export bounded generalized invention projects')
     inv.add_argument('action',choices=('catalog','show','replay','export','reuse','replay-artifact'))
     inv.add_argument('--json')
@@ -141,6 +151,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    if args.command=='lab-synthesis':
+        from .lab_synthesis_cli import dispatch
+        return dispatch(args)
     if args.command=='general-invention':
         from .invention_cli import dispatch
         return dispatch(args)
@@ -173,6 +186,7 @@ def main(argv: list[str] | None = None) -> int:
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
                      research_director=args.research_director,director_policy=args.director_policy,
+                     lab_synthesis=args.lab_synthesis,lab_synthesis_model=args.lab_synthesis_model,
                      generalized_invention=args.generalized_invention,
                      invention=args.invention,knowledge=args.knowledge,cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
                      enabled_labs=tuple(dict.fromkeys((* (G_FAMILIES if args.all_expansion_labs else ()),

@@ -81,3 +81,7 @@ The inherited assurance jobs remain mandatory. Campaign G adds the expansion sui
 ## Campaign J invention evidence
 
 [Campaign J](CAMPAIGN_J.md) maps discovery/holdout/replication, independent finite oracles, symbolic counterexamples, actual isolated software verification, artifact restoration and migration to gates. [PR #13](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/13) contains exact-head CI and raw benchmark/isolated library artifacts. Correct finite observations are not proof, novelty or general performance superiority.
+
+## Campaign K evidence
+
+[Campaign K](CAMPAIGN_K.md) maps typed schema, independent fixture and mutation review, digest-bound authorization, isolated canary and hidden checks, quarantine, owner-lock/crash recovery, actual v1.4 migration and benchmark to acceptance gates. [PR #14](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/14) contains exact-head CI and raw evidence. The K worker executes trusted code only; no untrusted host execution or novel operator installation.

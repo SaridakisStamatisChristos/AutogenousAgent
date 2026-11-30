@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 from .labs import validate, InvalidExperiment
-from .registry import REGISTRY, EXPANSION_FAMILIES, LEGACY_FAMILIES, J_FAMILIES
+from .registry import REGISTRY, EXPANSION_FAMILIES, LEGACY_FAMILIES, J_FAMILIES, K_FAMILIES
 
 FAMILIES = LEGACY_FAMILIES
 DOMAIN = {f:lab.domain for f,lab in REGISTRY.items()}
@@ -15,6 +15,10 @@ DOMAIN = {f:lab.domain for f,lab in REGISTRY.items()}
 
 def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
     validate(family, params)
+    if family in K_FAMILIES:
+        return {'family':family,'domain':DOMAIN[family],'parameters':params,
+                'title':f'Controlled composition {params["proposal"]} run {params["run"]}',
+                'hypothesis':'Does the approved composition agree with the independent oracle?'}
     if family in J_FAMILIES:
         from .invention_spaces import DOMAINS
         domain=DOMAINS[params['domain']] if family=='general_invention' else 'software_range_index'

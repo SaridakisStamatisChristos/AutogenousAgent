@@ -141,3 +141,7 @@ Enable `--research-director` alongside `--knowledge --cognitive` and explicitly 
 ## Generalized invention (v1.4)
 
 Opt in with `--generalized-invention --cognitive --knowledge`; optionally combine with existing G/H/I flags. A ready local Docker image is required for autonomous software projects; `--no-coding` restricts J to algorithm/symbolic work. Use the `general-invention` catalog, show, replay, export, reuse and replay-artifact operations on a stopped habitat. The new artifact bundles are included in verified snapshots and reconciled with sealed export events. See [Campaign J](CAMPAIGN_J.md).
+
+## Controlled laboratory synthesis (v1.5)
+
+Opt in with `--lab-synthesis --cognitive --knowledge`; `--lab-synthesis-model` is a separate quota-routed opt-in. The engine can propose but never approve or activate. Stop the owner before `lab-synthesis` CLI operations; inspect the digest and review, approve the explicit run scope, run the canary, and activate only after independent verification. Revocation before dispatch and drained disable/retirement preserve all evidence. See [Campaign K](CAMPAIGN_K.md).
