@@ -40,3 +40,5 @@ These kernels are not yet registered or verified by CI.
   participant subsets; the exhaustive small test independently enumerates
   subsets with a nonempty common price interval. The contract, scheduler
   and success thresholds are unchanged. Reverification required.
+
+- F-H6-2: Python 3.11 compile and migration jobs in run 46422835162 exposed a diagnostic f-string using a backslash inside its expression. Python 3.12+ permits this grammar, but the supported 3.11 runtime does not. Extract the SQL query into a separate statement; keep the migration completion assertions unchanged. Reverify all jobs.
