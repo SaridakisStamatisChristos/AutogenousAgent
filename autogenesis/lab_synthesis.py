@@ -57,8 +57,9 @@ def verified_goal(store,gid,before=None):
     ev=json.loads(row['verification_json'])
     if ev.get('valid') is not True or not c.verify(p,obs) or not c.verify_hidden(p,ev.get('composition_hidden')):return False
     if not store.scheduler.task_for(gid,'verify') or store.scheduler.task_for(gid,'verify')['state']!='succeeded':return False
-    return bool(store.db.execute("SELECT 1 FROM events WHERE type='experiment_verified' AND goal_id=? AND seq<?",
-                                 (gid,before if before is not None else 2**63-1)).fetchone())
+    matches=store.db.execute("SELECT data_json FROM events WHERE type='experiment_verified' AND goal_id=? AND seq<?",
+                                 (gid,before if before is not None else 2**63-1)).fetchall()
+    return len(matches)==1 and c.graph_lab.same(json.loads(matches[0][0]),ev)
 
 
 def terminal_failure(store,gid):
@@ -141,6 +142,12 @@ def history(store,*,check_goals=True):
             first=store.db.execute("SELECT 1 FROM events WHERE type='task_transition' AND goal_id=? AND seq<? AND json_extract(data_json,'$.to')='running'",(gid,seq)).fetchone()
             if first:fail('run started before dispatch authorization')
             if run and not verified_goal(store,item['runs'][-1],before=seq):fail('prior run has no verified evidence')
+            execute=store.scheduler.task_for(gid,'execute');verify=store.scheduler.task_for(gid,'verify')
+            deps=[] if run==0 else [store.scheduler.task_for(item['runs'][-1],'verify')['id']]
+            if execute is None or verify is None or execute['max_attempts']!=1 or verify['max_attempts']!=1:
+                fail('composed scheduler budget differs')
+            if list(store.scheduler._deps(execute['id']))!=deps or list(store.scheduler._deps(verify['id']))!=[execute['id']]:
+                fail('composed scheduler dependency mismatch')
             seen.add(gid);item['runs'].append(gid)
             if not run:item['phase']='canary_pending'
         elif action=='activate':
@@ -171,6 +178,16 @@ def history(store,*,check_goals=True):
                 r=goal(store,gid)
                 if r['status']=='verified' and not verified_goal(store,gid):fail('invalid composed finite evidence')
     return items,attempts,last_attempt
+
+
+def replay(store,gid):
+    row=goal(store,gid)
+    if not verified_goal(store,gid):fail('verified historical composition required')
+    p=json.loads(row['parameters_json']);obs=json.loads(row['result_json'])['observations']
+    items,_,_=history(store)
+    item=next(x for x in items.values() if x['seq']==p['proposal'])
+    return {'goal':gid,'digest':item['digest'],'version':p['version'],'parameters':p,
+            'observation':obs,'independent_replay':True,'phase':view(store,item)['phase']}
 
 
 def audit(store):
@@ -277,7 +294,8 @@ def dispatch(engine,tick,founder):
     if not cfg.lab_synthesis:return None
     with store.atomic():
         if store.scheduler.active_family(c.FAMILY):return None
-        if store.scheduler.active_count()+2>cfg.max_pending_tasks or engine._expansion_pending_cost()+16>128:return None
+        from .registry import REGISTRY,EXPANSION_PENDING_COST_LIMIT
+        if store.scheduler.active_count()+2>cfg.max_pending_tasks or engine._expansion_pending_cost()+2*REGISTRY[c.FAMILY].cost>EXPANSION_PENDING_COST_LIMIT:return None
         if (cfg.max_experiments is not None and store.count()>=cfg.max_experiments) or store.today_count()>=cfg.daily_experiment_limit:return None
         items,_,_=history(store)
         for item in items.values():
@@ -322,7 +340,7 @@ def propose_running(engine,tick):
             from .cognition import strict_json
             p=strict_json(raw)
         else:
-            p=c.proposal(metric=attempts%2,lo=1,hi=4+(attempts//2)%5,shape=7,cases=4)
+            p=c.proposal(metric=attempts%2,lo=1,hi=4+(attempts//2)%5,shape=7 if attempts<10 else (attempts//10-1)%7,cases=4)
         digest=submit(store,p,origin,attempt)
     except (ValueError,TypeError,KeyError,UnicodeError):
         import hashlib

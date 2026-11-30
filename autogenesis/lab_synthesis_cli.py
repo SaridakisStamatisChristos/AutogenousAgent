@@ -26,6 +26,7 @@ def dispatch(args):
                 result={'sha256':item['digest'],'proposal':item['proposal']}
             elif args.action=='review':result=k.review(store,args.id)
             elif args.action=='approve':result=k.approve(store,args.id,args.runs)
+            elif args.action=='replay':result=k.replay(store,args.goal)
             elif args.action in ('activate','revoke','disable','retire'):result=k.operator_action(store,args.id,args.action)
             else:raise ValueError('unknown operation')
             print(json.dumps(result,indent=2,allow_nan=False))

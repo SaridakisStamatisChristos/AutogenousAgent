@@ -17,7 +17,7 @@ def signatures():
     from autogenesis.registry import REGISTRY
     import random
     return {f:{'candidate':assemble(f,p),'fingerprint':fingerprint(f,p)}
-            for f,lab in REGISTRY.items() if f not in ('general_invention','software_invention') for p in (lab.sample(random.Random(1803)),)}
+            for f,lab in REGISTRY.items() if f not in ('general_invention','software_invention','composed_lab') for p in (lab.sample(random.Random(1803)),)}
 
 
 def run(cwd,home,limit,director=False):

@@ -162,7 +162,7 @@ class CampaignJ(unittest.TestCase):
     def test_registry_and_hostile_contracts(self):
         self.assertEqual(set(J_FAMILIES),{'general_invention','software_invention'})
         self.assertFalse(set(J_FAMILIES)&set(EXPANSION_FAMILIES))
-        self.assertEqual(len(REGISTRY),33)
+        self.assertEqual(len(set(REGISTRY)-{'composed_lab'}),33)
         for p in (params(domain=4),params(seed=-1),params(effort=0),{**params(),'domain':True},{**params(),'script':'exec'}):
             with self.assertRaises(ValueError):s.discover(p)
         with TemporaryDirectory() as tmp:
