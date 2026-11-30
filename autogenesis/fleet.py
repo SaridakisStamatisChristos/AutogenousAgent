@@ -11,6 +11,7 @@ import os
 import re
 import time
 from dataclasses import dataclass
+from collections import OrderedDict
 from pathlib import Path
 from typing import Callable, Any
 
@@ -160,6 +161,19 @@ class TextDecision:
     reason: str
 
 
+class CallBudget:
+    """Shared, in-process attempt budget for one bounded cognitive round."""
+    def __init__(self, limit: int):
+        if type(limit) is not int or not 0 <= limit <= 8:
+            raise ValueError('call budget must be 0..8')
+        self.remaining = limit
+
+    def consume(self):
+        if self.remaining <= 0:
+            raise RuntimeError('cognitive call budget exhausted')
+        self.remaining -= 1
+
+
 class GeminiFleetRouter:
     """Route each autonomous goal to the best eligible model under hard local caps."""
     def __init__(self,store,settings:FleetSettings,*,local=None,local_max_calls=10000,
@@ -171,9 +185,19 @@ class GeminiFleetRouter:
         self.local_calls=0
         self.now=now or time.time
         self.key=settings.check_launch()
-        self.clients={}
+        self.clients=OrderedDict()
         self.client_factory=client_factory or (lambda m: GeminiBrain(m.id,self.key,max_output_tokens=m.max_output_tokens))
         self.store.fleet_initialize()
+
+    def _client(self, model, requested):
+        from dataclasses import replace
+        key=(model.id,requested)
+        if key not in self.clients:
+            self.clients[key]=self.client_factory(replace(model,max_output_tokens=requested))
+            if len(self.clients)>64:
+                self.clients.popitem(last=False)
+        self.clients.move_to_end(key)
+        return self.clients[key]
 
     def _local(self,recent):
         if self.local is None or self.local_calls>=self.local_max_calls: return None
@@ -276,11 +300,7 @@ class GeminiFleetRouter:
                 continue
             attempts+=1
             try:
-                client_key=(model.id,requested)
-                if client_key not in self.clients:
-                    from dataclasses import replace
-                    self.clients[client_key]=self.client_factory(replace(model,max_output_tokens=requested))
-                goal=self.clients[client_key].propose(recent)
+                goal=self._client(model,requested).propose(recent)
                 self.store.fleet_finish(claim,'success')
                 if self.store.exists(goal['family'],goal['parameters']):
                     last_reason='duplicate_'+model.id
@@ -304,26 +324,44 @@ class GeminiFleetRouter:
 
 
     def complete(self,task:str,prompt:str,*,complexity:int=4,tick:int=0,
-                 output_target:int|None=None) -> TextDecision:
+                 output_target:int|None=None, validator:Callable|None=None,
+                 budget:CallBudget|None=None, reserve_calls:int=0) -> TextDecision:
         """Model-selected code/research generation, with atomic per-call reservations.
 
         Unlike propose(), output is untrusted text. Only a separate trusted lab
         may interpret it, and generated code may run ONLY inside Docker.
         """
-        if task not in ('coding','deep_research') or not isinstance(prompt,str):
+        role_tasks={'cognitive_plan':'complex_ideation','cognitive_review':'ideation'}
+        if task not in ('coding','deep_research',*role_tasks) or not isinstance(prompt,str):
             raise ValueError('unsupported task or prompt')
+        cognitive=task in role_tasks
+        if cognitive and (validator is None or budget is None):
+            raise ValueError('cognitive completion requires a validator and shared budget')
+        if type(reserve_calls) is not int or reserve_calls<0 or (budget is None and reserve_calls):
+            raise ValueError('invalid reserved call count')
+        category=role_tasks.get(task,task)
+        def can_call():
+            return budget is None or budget.remaining>reserve_calls
+        def charge():
+            if budget is not None: budget.consume()
         if len(prompt.encode('utf-8'))>40000:
             raise ValueError('prompt too large')
         if output_target is not None and (type(output_target) is not int or output_target < 256):
             raise ValueError('output_target must be >= 256')
+        local_tried=False
         def local_result():
-            if self.local is None or self.local_calls>=self.local_max_calls:
+            nonlocal local_tried
+            if local_tried or self.local is None or self.local_calls>=self.local_max_calls or not can_call():
                 return None
+            local_tried=True
             self.local_calls+=1
+            charge()
             try:
-                budget=min(self.settings.task_output_tokens[task],output_target or self.settings.task_output_tokens[task])
-                return TextDecision(self.local.complete(prompt,task,budget),
-                                    'local','local completion')
+                cap=min(self.settings.task_output_tokens[category],output_target or self.settings.task_output_tokens[category])
+                generated=self.local.complete(prompt,task,cap)
+                if not isinstance(generated,str): raise ModelFailure('completion is not text')
+                if validator is not None: validator(generated)
+                return TextDecision(generated,'local','local completion')
             except Exception:
                 return None
         if self.settings.routing=='local_first':
@@ -332,7 +370,7 @@ class GeminiFleetRouter:
         if not self.settings.enabled:
             return local_result() or TextDecision(None,'procedural','fleet_disabled')
         now=self.now()
-        plan={p['model']:p for p in self.plan(task,prompt,now)}
+        plan={p['model']:p for p in self.plan(category,prompt,now)}
         choices=[]
         day=pacific_day(now)
         for model in self.settings.models:
@@ -344,22 +382,24 @@ class GeminiFleetRouter:
                              effective(model.rpd,self.settings.safety_fraction),tick)
             # Complex code and scientific synthesis benefit from higher capability.
             rank += 0.5*model.quality if complexity>=4 else 0
+            if cognitive:
+                # Small bounded adjustment; eligibility and reservations remain authoritative.
+                rank += 2.0*(self.store.fleet_task_reliability(self.settings.project,model.id,task)-0.5)
             choices.append((rank,model,requested))
         choices.sort(key=lambda x:(x[0],x[1].id),reverse=True)
         attempts=0
         for _,model,requested in choices:
-            if attempts>=self.settings.max_attempts_per_cycle:break
+            if attempts>=self.settings.max_attempts_per_cycle or not can_call():break
             claim,why=self.store.fleet_reserve(self.settings,model,now=self.now(),
-                   input_tokens=estimated_input_tokens(prompt),output_tokens=requested)
+                   input_tokens=estimated_input_tokens(prompt),output_tokens=requested,
+                   task_label=task if cognitive else 'legacy')
             if claim is None:continue
             attempts+=1
+            charge()
             try:
-                key=(model.id,requested)
-                if key not in self.clients:
-                    from dataclasses import replace
-                    self.clients[key]=self.client_factory(replace(model,max_output_tokens=requested))
-                generated=self.clients[key].complete(prompt,task)
+                generated=self._client(model,requested).complete(prompt,task)
                 if not isinstance(generated,str):raise ModelFailure('completion is not text')
+                if validator is not None:validator(generated)
                 self.store.fleet_finish(claim,'success')
                 return TextDecision(generated,'gemini:'+model.id,
                                     f'model_selected_for_{task}')

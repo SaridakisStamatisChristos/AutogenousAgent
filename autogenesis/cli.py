@@ -13,7 +13,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.6.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.7.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -35,6 +35,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--min-free-mib',type=int,default=128,help='Stop safely below this free storage reserve')
     run.add_argument('--max-pending-tasks',type=int,default=64,help='Maximum active scheduler tasks (2..4096)')
     run.add_argument('--task-max-attempts',type=int,default=3,help='Persisted attempts per task (1..10)')
+    run.add_argument('--cognitive',action='store_true',help='Enable bounded planner/critic collaboration and connected experiments')
+    run.add_argument('--cognitive-max-steps',type=int,default=3,help='Maximum goals per cognitive round (1..4)')
+    run.add_argument('--cognitive-call-budget',type=int,default=2,help='Maximum model attempts per cognitive round (2..8, also capped by fleet settings)')
     run.add_argument('--daily-limit',type=int,default=100)
     run.add_argument('--max-agents',type=int,default=6)
     run.add_argument('--ollama-model',type=str,default=None,help='Optional local model name')
@@ -66,6 +69,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     queue.add_argument('--after',type=int,default=0,help='Only task IDs greater than this cursor')
     queue.add_argument('--limit',type=int,default=50,help='Page size 1..200')
     queue.add_argument('--all',action='store_true',help='Include terminal tasks')
+    cognitive=sub.add_parser('cognitive-history',help='Inspect bounded cognitive journal pages')
+    cognitive.add_argument('--after',type=int,default=0)
+    cognitive.add_argument('--limit',type=int,default=50)
     sub.add_parser('report',help='Write concise research digest')
     archive = sub.add_parser('archive',help='Create a verified offline habitat snapshot (stop engine first)')
     archive.add_argument('--destination',type=Path,required=True)
@@ -83,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
+                     cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
                      enable_coding=not args.no_coding, coding_image=args.coding_image,
                      coding_proposals_without_sandbox=args.propose_code_without_sandbox,
                      research_network=args.research_network,
@@ -157,6 +164,16 @@ def main(argv: list[str] | None = None) -> int:
                       f"cooldown={'yes' if m['cooldown_until']>time.time() else 'no'}")
             return 0
         finally: store.close()
+    if args.command=='cognitive-history':
+        from .cognition import history_page
+        with closing(Store(args.home/'state.sqlite3')) as store:
+            try:
+                rows=history_page(store,after=args.after,limit=args.limit)
+                print(json.dumps({'events':rows,'next_after':rows[-1]['seq'] if rows else args.after},indent=2))
+            except ValueError as exc:
+                print(f'Cognitive history failed: {exc}',file=sys.stderr)
+                return 2
+        return 0
     if args.command=='queue':
         with closing(Store(args.home/'state.sqlite3')) as store:
             try:

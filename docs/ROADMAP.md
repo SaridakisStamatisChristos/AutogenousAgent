@@ -29,6 +29,8 @@
 - [ ] Contradiction detection and hypothesis revision rather than isolated independent sampling
 - [ ] Agent retirement/merger driven by productivity, not only agent birth
 - [x] Single-owner persistent task graph, capability-aware FIFO, bounded retry, crash-atomic task/goal/event writes (v0.6; distributed leases not required for this deployment)
+- [x] Opt-in bounded planner/critic role contracts, verified context, connected experiment plans and atomic journal/graph admission (v0.7)
+- [x] Task-specific response-reliability adaptation within unchanged Gemini quotas (v0.7; not measured model utility or intelligence)
 - [ ] Statistical performance benchmarking and multiple-comparison safeguards
 - [ ] Real knowledge corpus with source citation, freshness, and deduplication
 

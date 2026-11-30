@@ -32,6 +32,9 @@ class Config:
     min_free_bytes: int = 128 * 1024 * 1024
     max_pending_tasks: int = 64
     task_max_attempts: int = 3
+    cognitive: bool = False
+    cognitive_max_steps: int = 3
+    cognitive_call_budget: int = 2
 
     def __post_init__(self) -> None:
         if self.max_experiments is not None and (type(self.max_experiments) is not int or self.max_experiments < 1):
@@ -40,6 +43,12 @@ class Config:
             raise ValueError('pending task limit must be 2..4096')
         if type(self.task_max_attempts) is not int or not 1 <= self.task_max_attempts <= 10:
             raise ValueError('task attempts must be 1..10')
+        if type(self.cognitive) is not bool:
+            raise ValueError('cognitive flag must be boolean')
+        if type(self.cognitive_max_steps) is not int or not 1 <= self.cognitive_max_steps <= 4:
+            raise ValueError('cognitive plan steps must be 1..4')
+        if type(self.cognitive_call_budget) is not int or not 2 <= self.cognitive_call_budget <= 8:
+            raise ValueError('cognitive call budget must be 2..8')
         if type(self.min_free_bytes) is not int or self.min_free_bytes < 1:
             raise ValueError('storage reserve must be positive')
         if any(type(n) is not int or n<1 for n in (self.max_agents,self.daily_experiment_limit)):

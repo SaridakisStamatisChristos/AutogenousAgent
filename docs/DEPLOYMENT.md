@@ -64,3 +64,10 @@ The existing `autogenesis-gemini.service` retains its hardened unprivileged user
 Stop v0.4 before using v0.5. Preserve a verified copy of the old habitat first (a stopped SQLite backup plus artifacts and reports). Do not use v0.4 binaries against a migrated database. The example service files retain their explicit experiment limits; remove `--max-experiments N` deliberately if indefinite operation is desired. The free-space reserve remains enabled by default (`--min-free-mib 128`), and the daily budget is unchanged.
 
 Use `python -m autogenesis --home HABITAT archive --destination NEW_DIRECTORY` while the engine is stopped, then `python -m autogenesis check-archive --source NEW_DIRECTORY`. Restore into a separate directory and audit it before running. Archive destinations must not be inside the source habitat. Snapshots omit API credentials and external model configuration; retain those separately and securely. Do not remove the engine lock file or SQLite WAL files while an engine is active. Never delete retained evidence automatically.
+
+
+## v0.7 cognitive mode
+
+After stopping the v0.6 service, preserve a verified pre-upgrade snapshot and test the new release on a separate working habitat. Fleet initialization adds only a role label and index to its existing reservations; the scheduler schema stays at v2. Do not mix writers or reuse an immutable snapshot as live state.
+
+The supplied service templates are intentionally unchanged. To enable bounded collaborative research, add `--cognitive` to the administrator-reviewed existing run command, keeping the same home, quota configuration, resource limits and isolation settings. The default cognitive round uses up to two model attempts shared by its planner and critic; actual Gemini hard quotas and the configured fleet attempt cap still apply. Coding remains excluded from cognitive plans when Docker is not ready. An unavailable or rejecting model falls back to procedural research rather than promoting unverified work. Inspect `cognitive-history --limit 20`, `queue`, `models` and `audit`. For the live Gemini smoke acceptance condition and rollback procedure see [Campaign C](CAMPAIGN_C.md).

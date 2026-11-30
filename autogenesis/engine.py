@@ -12,6 +12,7 @@ from pathlib import Path
 from .config import Config
 from .store import Store
 from .scheduler import Task
+from .cognition import CognitiveRuntime, recover_round
 from .brains import FAMILIES
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
@@ -59,6 +60,8 @@ class Autogenesis:
         self.scheduler = self.store.scheduler
         self.scheduler.recover(self.store.latest_tick()+1,time.time(),safe_to_retry=self._safe_to_retry)
         self._recover_interrupted_goals()
+        recover_round(self.store)
+        self.cognition = CognitiveRuntime(self)
         local = OllamaBrain(config.llm_model,config.llm_url) if config.llm_model else None
         if config.fleet_config_path is not None:
             settings=FleetSettings.load(config.fleet_config_path)
@@ -347,6 +350,8 @@ class Autogenesis:
         return CycleResult(tick,candidate['title'],message)
 
     def cycle(self) -> CycleResult:
+        if self.cfg.cognitive:
+            recover_round(self.store)
         tick=self.store.latest_tick()+1
         self._refresh_sandbox()
         paths=(self.cfg.home,self.cfg.artifacts_dir,self.cfg.reports_dir)
@@ -395,6 +400,11 @@ class Autogenesis:
         # Otherwise a failed dependency could consume the entire pending queue.
         if not self.sandbox_ready and self.scheduler.active_family('code_challenge'):
             allowed=[f for f in allowed if f!='code_challenge']
+        if self.cfg.cognitive:
+            goals = self.cognition.admit(tick,founder,allowed)
+            if goals:
+                return CycleResult(tick,None,f'cognitive plan admitted: {len(goals)} goals')
+            return CycleResult(tick,None,'idle: no eligible cognitive plan')
         extra=self._model_suggestion(tick,founder)
         try:
             candidate,score=self.generator.choose(self.store,extra,families=allowed)

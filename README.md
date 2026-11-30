@@ -1,4 +1,4 @@
-# AUTOGENESIS v0.6.0 — Autonomous coding and evidence research
+# AUTOGENESIS v0.7.0 — Autonomous coding and evidence research
 
 AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
 
@@ -21,6 +21,18 @@ Every newly admitted goal has a persistent execution task and an independent ver
 
 Inspect active tasks with `python -m autogenesis --home habitat queue`; use `--all --limit 50 --after 0` for bounded historical pages. Existing evidence and provider reservations are preserved. Back up the habitat before upgrading and never mix old and new writers.
 
+## v0.7 cognitive runtime
+
+Enable `--cognitive` for bounded specialist collaboration: a planner proposes a typed connected experiment graph, a critic reviews it, and the trusted controller atomically admits only validated work into the durable scheduler. The two roles share a projection of up to eight sealed, independently verified observations. A failed, unavailable or rejecting model review falls back to procedural research, never to unverified evidence. Role-specific validated-response history adjusts Gemini selection within unchanged hard quotas. No provider is required for offline cognitive mode.
+
+```bash
+python -m autogenesis --home habitat run --cognitive --no-coding --cycles 50 --interval 0 --max-experiments 30
+python -m autogenesis --home habitat cognitive-history --limit 10
+python -m autogenesis --home habitat audit
+```
+
+For continuous Gemini collaboration, add `--cognitive` to the existing reviewed `--gemini-config ... --forever` command. Plan size defaults to three (`--cognitive-max-steps 1..4`); the shared attempt budget defaults to two (`--cognitive-call-budget 2..8`, further limited by the fleet's existing attempt setting). Existing services are unchanged unless explicitly enabled. See [Campaign C](docs/CAMPAIGN_C.md) for role, recovery, quota and upgrade contracts, observed verification and the optional live-provider smoke gate.
+
 ## Quick start
 
 ```bash
@@ -38,7 +50,7 @@ docker image pull python:3.11-alpine
 python -m autogenesis --home habitat lab-check
 ```
 
-The coding laboratory **never falls back to executing generated Python on the host**. For explicitly collecting source proposals without a sandbox, use `run --propose-code-without-sandbox`: such goals will be recorded `blocked`, not verified.
+The coding laboratory **never falls back to executing generated Python on the host**. For explicitly collecting source proposals without a sandbox in the original single-goal mode, use `run --propose-code-without-sandbox`: such goals cannot become verified without real sandbox verification. Cognitive plans exclude coding until the sandbox is ready.
 
 ## Enable the Gemini fleet
 
@@ -75,7 +87,8 @@ model-plan              preview actual requested output token budgets
 model-limits            read provider maximum output capacities; --sync creates backup
 status                  inspect active roles, goals, pending work and ledger
 report                  write derived digest in habitat/reports/latest.md
-audit                   verify event chain, head, state seals and counters
+audit                   verify event chain, head, state seals, scheduler, cognitive journal and counters
+cognitive-history       inspect bounded role/round journal pages
 archive                 create an offline verified habitat snapshot
 check-archive           verify a snapshot without changing it
 lab-check               report container availability; execute no generated code
@@ -112,7 +125,7 @@ The snapshot contains the SQLite database, retained coding/research artifacts an
 
 - Docker is a security-critical dependency: prefer a **disposable dedicated machine with rootless Docker**, a pinned trusted image, and no sensitive credentials accessible to the Docker daemon. Docker socket membership can confer host-level privileges. The orchestrator does not pass API keys or environment secrets into the candidate container.
 - Each coding candidate is parsed on the host but **never evaluated or imported there**. It is run with no network, read-only mounts, no additional Linux capabilities, a non-root identity, and CPU, memory, process, time and output limits. The static syntax filter is **not** itself a security sandbox.
-- The Docker image must already exist locally (`--pull=never`); the agent does not pull images or install packages. The coding lab was tested with a mock execution adapter because this build environment has no Docker daemon; **live Docker isolation is not verified here**.
+- The Docker image must already exist locally (`--pull=never`); the agent does not pull images or install packages. The local regression suite uses a mock execution adapter when Docker is unavailable. Hosted CI separately exercises trusted fixtures in real Docker containers; this is not proof of containment or validation of rootless Docker on your target machine.
 - All research network access is opt-in, sourced from an allowlisted endpoint; metadata or abstracts should be treated as untrusted material. Research output is not a replacement for expert review.
 - Reusing a single Google project across several machines with separate SQLite habitats requires an external central quota coordinator. This package enforces only limits recorded in its own habitat.
 - Autonomous experiments use a bounded list of domain families, not a self-generated unrestricted tool ecosystem. Model-created source never patches the trusted kernel or deploys itself.
