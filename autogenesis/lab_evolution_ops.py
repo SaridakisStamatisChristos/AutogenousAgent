@@ -39,7 +39,9 @@ def bench(p):
         # Fixed Q partition separate from N training and final partitions.
         for arr in ([3,-2,3,0,-1,8,7],[],[9,7,5,3,1,0,-2,-4]):
             case=[arr];value,cost=ir.evaluate(row["program"],case)
-            extra.append({"input":case,"output":value,"cost":cost})
+            expected=v.reference("sort",case)
+            extra.append({"input":case,"output":value,"cost":cost,"reference":expected,
+                          "state":"verified" if d.same(value,expected) else "refuted"})
     return {"project":p,"extra":extra}
 
 def trajectory(case):

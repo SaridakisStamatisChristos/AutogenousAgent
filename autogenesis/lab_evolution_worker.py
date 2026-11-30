@@ -34,6 +34,15 @@ def validate_environment(e):
     return e
 
 def _entry(raw):
+    # Additional process-local resource ceilings where supported. The parent
+    # always enforces the output bound and wall timeout.
+    try:
+        import resource
+        for key,value in ((resource.RLIMIT_AS,512*1024**2),(resource.RLIMIT_CPU,25),(resource.RLIMIT_CORE,0)):
+            soft,hard=resource.getrlimit(key)
+            limit=value if hard==resource.RLIM_INFINITY else min(value,hard)
+            resource.setrlimit(key,(limit,limit))
+    except ImportError:pass
     from .lab_evolution_ops import execute
     x=d.load(raw)
     if type(x) is not dict or set(x)!={"plan","case"}:raise ValueError("invalid worker request")

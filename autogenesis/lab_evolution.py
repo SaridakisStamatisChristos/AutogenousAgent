@@ -12,6 +12,7 @@ from . import lab_evolution_dsl as d,lab_evolution_verify as v,lab_evolution_wor
 EVENT="lab_evolution_v1"
 MAX_EVENTS=d.MAX_PROPOSALS*(d.MAX_RUNS*2+10)
 TERMINAL=("rejected","missing","revoked","quarantined","disabled","retired","exhausted")
+RETIRABLE=("submitted","reviewed","rejected","missing","revoked","quarantined","disabled")
 OPEN=("submitted","reviewed","approved","canary_pending","active")
 FAILURES=("worker-nonzero","worker-timeout","worker-unavailable","worker-output-invalid")
 ACTIONS=("proposal","review","approve","revoke","dispatch","result","interrupt","activate","disable","retire")
@@ -117,7 +118,7 @@ def _validate_result(item,dispatch,data):
     equal(data["state"],"refuted" if bad else "unknown" if unknown else "verified")
     if len(d.canonical(data))>d.MAX_RECORD:raise ValueError("result bound")
 
-def history(store,*,check_results=True):
+def history(store,*,check_results=False):
     items={};pending=None;count=0
     for row in store.db.execute("SELECT seq,data_json FROM events WHERE type=? ORDER BY seq",(EVENT,)):
         count+=1
@@ -140,8 +141,11 @@ def history(store,*,check_results=True):
         it=items[key];phase=it["phase"]
         if a=="review":
             if phase!="submitted":raise ValueError("not reviewable")
-            expected=review_data(it,x["capabilities"])
-            equal(x,expected);it["review"]=x;it["phase"]=x["report"]["state"]
+            if (type(x) is not dict or set(x)!={"digest","capabilities","report"}
+                or x["capabilities"] not in ([],[d.CAPABILITY])
+                or x["report"]["state"] not in ("reviewed","missing","rejected")):raise ValueError("invalid review")
+            if check_results:equal(x,review_data(it,x["capabilities"]))
+            it["review"]=x;it["phase"]=x["report"]["state"]
         elif a=="approve":
             if phase!="reviewed":raise ValueError("approval without review")
             equal(x,approval_data(it,x["runs"],x["environment"]))
@@ -164,6 +168,7 @@ def history(store,*,check_results=True):
             else:
                 if check_results:_validate_result(it,run,x)
                 state=x["state"]
+                if state not in ("verified","refuted","unknown"):raise ValueError("invalid result state")
             run.update(state=state,result_seq=seq,result=x);pending=None
             it["phase"]=("quarantined" if state!="verified" else "canary_pending" if run["run"]==0 else
                          "exhausted" if len(it["runs"])==it["approval"]["runs"] else "active")
@@ -171,20 +176,20 @@ def history(store,*,check_results=True):
             if a=="revoke" and not (phase=="approved" and not it["runs"]):raise ValueError("consumed approval")
             if a=="activate" and not (phase=="canary_pending" and it["runs"][0]["state"]=="verified"):raise ValueError("canary not verified")
             if a=="disable" and phase not in ("canary_pending","active","exhausted"):raise ValueError("disable requires drained work")
-            if a=="retire" and phase not in ("submitted","reviewed",*TERMINAL[:-1]):raise ValueError("resolve or disable first")
+            if a=="retire" and phase not in RETIRABLE:raise ValueError("resolve or disable first")
             equal(x,action_data(it,a))
             it["phase"]={"revoke":"revoked","activate":"active","disable":"disabled","retire":"retired"}[a]
     return items,pending
 
 def audit(store):
     try:
-        items,pending=history(store)
+        items,pending=history(store,check_results=True)
         return True,"lab evolution unused" if not items else f"{len(items)} sealed laboratory evolution proposals"
     except (ValueError,TypeError,KeyError,AttributeError,RuntimeError,ArithmeticError,RecursionError) as exc:
         return False,"lab evolution audit: "+str(exc)[:160]
 
 def event(store,action,data):
-    if action not in ACTIONS or len(d.canonical(data))>d.MAX_RECORD:raise ValueError("Q event bound")
+    if action not in ACTIONS or len(d.canonical(data))>d.MAX_RECORD-256:raise ValueError("Q event bound")
     store.event(store.latest_tick()+1,EVENT,{"version":1,"action":action,"data":data})
     return store.db.execute("SELECT MAX(seq) FROM events").fetchone()[0]
 
@@ -219,7 +224,7 @@ def operator_action(store,key,action):
     with store.atomic():
         it=lookup(store,key);phase=it["phase"]
         allowed={"revoke":("approved",),"activate":("canary_pending",),"disable":("canary_pending","active","exhausted"),
-                 "retire":("submitted","reviewed",*TERMINAL[:-1])}
+                 "retire":RETIRABLE}
         if action not in allowed or phase not in allowed[action]:raise ValueError("invalid operator transition")
         if action=="activate" and not d.same(it["approval"]["environment"],w.environment()):
             raise ValueError("environment changed; submit revised plan and requalify")
@@ -245,9 +250,11 @@ def eligible(engine):
     from .portfolio import allowance,control
     from .hardware import available_memory
     memory=available_memory()
+    from .frontier import exists
+    leased=store.db.execute("SELECT COUNT(*) FROM m_nodes WHERE state='leased'").fetchone()[0] if exists(store) else 0
     return (not control(cfg.home)["paused"] and shutil.disk_usage(cfg.home).free>=cfg.min_free_bytes+2*1024**2
             and (memory is None or memory>=64*1024**2)
-            and store.scheduler.active_count()<cfg.max_pending_tasks
+            and store.scheduler.active_count()+leased<cfg.max_pending_tasks
             and (cfg.max_experiments is None or store.budget_count()<cfg.max_experiments)
             and store.budget_today_count()<cfg.daily_experiment_limit and allowance(engine,"composed_lab"))
 
@@ -325,7 +332,7 @@ def propose_running(engine):
     return None
 
 def step(engine):
-    if not engine.cfg.laboratory_evolution:return None
+    if not engine.cfg.laboratory_evolution or not eligible(engine):return None
     claimed=claim(engine)
     if claimed:
         it,dispatch=claimed
@@ -348,4 +355,20 @@ def catalog(store,after=0,limit=20):
                      "origin":it["origin"],"source":it["source"],"phase":it["phase"],"runs":len(it["runs"]),
                      "environment_current":None if not it["approval"] else d.same(it["approval"]["environment"],w.environment())})
         if len(rows)>=limit:break
-    return {"version":1,"rows":rows,"next_after":rows[-1]["seq"] if rows else after,"utility":utility(items)}
+    stats=utility(items)
+    recommendations=[{"domain":x["domain"],"action":"review_revision" if x["counterexamples"] else
+                      "consider_more_coverage" if x["verified_runs"] else "collect_evidence",
+                      "basis":x,"authority":"advisory_only"} for x in stats]
+    return {"version":1,"rows":rows,"next_after":rows[-1]["seq"] if rows else after,
+            "utility":stats,"portfolio_recommendations":recommendations,
+            "active_registry":[x["digest"] for x in items.values() if x["phase"] in ("active","active_running")]}
+
+def replay(store,key,run):
+    it=lookup(store,key);d.integer(run,0,d.MAX_RUNS-1)
+    if run>=len(it["runs"]):raise ValueError("unknown run")
+    r=it["runs"][run]
+    if r["state"] not in ("verified","refuted","unknown"):raise ValueError("no completed research result")
+    _validate_result(it,r,r["result"])
+    return {"version":1,"digest":key,"run":run,"result":r["result"],
+            "phase":it["phase"],"independent_replay":True}
+

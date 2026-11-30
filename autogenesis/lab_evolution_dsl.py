@@ -6,7 +6,7 @@ from types import MappingProxyType
 
 VERSION=1
 CAPABILITY="reviewed_local_cpu_v1"
-MAX_COST=8_000_000
+MAX_COST=2_000_000_000
 MAX_NODES=8
 MAX_CASES=4
 MAX_RUNS=8
@@ -63,9 +63,9 @@ OPS=MappingProxyType({
     "independent_set_v1":((T_ADJ,T_WEIGHT),T_OPT,4096),
     "greedy_set_v1":((T_ADJ,T_WEIGHT),T_OPT,256),
     "statement_v1":((T_RANK,),T_STMT,4096),
-    "proof_search_v1":((T_STMT,),T_PROOF,3000000),
-    "program_search_v1":((T_ALG,),T_PROJECT,1000000),
-    "heldout_benchmark_v1":((T_PROJECT,),T_BENCH,1000000),
+    "proof_search_v1":((T_STMT,),T_PROOF,200000000),
+    "program_search_v1":((T_ALG,),T_PROJECT,500000000),
+    "heldout_benchmark_v1":((T_PROJECT,),T_BENCH,50000000),
     "trajectory_v1":((T_SIM,),T_PATH,256),
     "frequency_v1":((T_PATH,),T_FREQ,256),
     "statistics_v1":((T_FREQ,),T_STAT,1024),
@@ -77,8 +77,8 @@ CONTRACTS=MappingProxyType({
     "simulation_statistics":(T_SIM,T_STAT,"estimate_finite_trajectory_moments","residue_trajectory","closed_form_trajectory_v1"),
 })
 # Bounded declared resource accounting units are not measured CPU instructions.
-ORACLE_COST={"graph_optimization":4096,"symbolic_proof":3000000,
-             "algorithm_benchmark":2000000,"simulation_statistics":2048}
+ORACLE_COST={"graph_optimization":4096,"symbolic_proof":200000000,
+             "algorithm_benchmark":1000000000,"simulation_statistics":2048}
 # One case per partition for expensive domains; 2..4 for inexpensive domains.
 def estimate(domain,nodes,cases):
     return cases*(sum(OPS[n["op"]][2] if n["op"] in OPS else MAX_COST for n in nodes)+ORACLE_COST[domain])
@@ -194,6 +194,8 @@ def fixtures(p,run,partition):
         if domain=="graph_optimization":
             n=s;edges=[[a,b] for a,b in combinations(range(n),2) if rng.randrange(3)==0]
             weights=[rng.randrange(1,10) for _ in range(n)]
+            # Distinct actual inputs, not merely distinct metadata hashes.
+            weights[0]=1+4*("discovery","hidden","review").index(partition)+j
             if partition=="review" and j==0: # star: greedy high weight center loses to leaves
                 n=max(3,s);edges=[[0,i] for i in range(1,n)];weights=[3]+[2]*(n-1)
             case={"n":n,"edges":edges,"weights":weights}
@@ -203,7 +205,8 @@ def fixtures(p,run,partition):
         elif domain=="algorithm_benchmark":
             case={"rank":(s-2)*12+((0 if partition=="discovery" else 1 if partition=="hidden" else 2)+j+run)%12}
         else:
-            case={"seed":rng.randrange(97),"steps":s*16+j,
-                  "namespace":partition,"run":run}
+            # Disjoint seed bands per partition; distinct steps within it.
+            case={"seed":32*("discovery","hidden","review").index(partition)+rng.randrange(32),
+                  "steps":s*16+j}
         out.append(case)
     return out

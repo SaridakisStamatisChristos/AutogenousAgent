@@ -10,8 +10,11 @@ def graph(g):
         if value>best[0]:best=(value,mask)
     return {"value":best[0],"mask":best[1]}
 
+def closed_trajectory(c):
+    return [(pow(7,i,97)*c["seed"]+3*(pow(7,i,97)-1)*pow(6,-1,97))%97 for i in range(1,c["steps"]+1)]
+
 def simulation(c):
-    xs=[(pow(7,i,97)*c["seed"]+3*(pow(7,i,97)-1)*pow(6,-1,97))%97 for i in range(1,c["steps"]+1)]
+    xs=closed_trajectory(c)
     n=len(xs);mu=Fraction(sum(xs),n);var=sum((Fraction(x)-mu)**2 for x in xs)/n
     return {"n":n,"mean":[mu.numerator,mu.denominator],"variance":[var.numerator,var.denominator],
             "coverage":len(set(xs)),"frequencies":[xs.count(i) for i in range(97)]}
@@ -26,6 +29,22 @@ def check(plan,case,obs):
             d.sha(t["sha256"])
         if trace[-1]["id"]!=p["sink"] or trace[-1]["sha256"]!=d.digest(out):return False
         domain=p["domain"]
+        # Independently bind every intermediate digest, not only the sink.
+        if domain=="graph_optimization":
+            masks=[sum(1<<j for j in range(case["n"]) if [min(i,j),max(i,j)] in case["edges"]) for i in range(case["n"])]
+            refs={"graph_adjacency_v1":masks,"graph_weights_v1":case["weights"],
+                  "independent_set_v1":graph(case),"greedy_set_v1":graph(case)}
+        elif domain=="simulation_statistics":
+            xs=closed_trajectory(case)
+            refs={"trajectory_v1":xs,"frequency_v1":[xs.count(i) for i in range(97)],
+                  "statistics_v1":simulation(case)}
+        elif domain=="symbolic_proof":
+            from .math_statements import generated
+            refs={"statement_v1":generated(case["rank"]),"proof_search_v1":out}
+        elif domain=="algorithm_benchmark":
+            refs={"program_search_v1":out["project"],"heldout_benchmark_v1":out}
+        else:return False
+        if any(t["sha256"]!=d.digest(refs[n["op"]]) for n,t in zip(p["nodes"],trace)):return False
         if domain=="graph_optimization":return d.same(out,graph(case))
         if domain=="simulation_statistics":return d.same(out,simulation(case))
         if domain=="symbolic_proof":
@@ -41,8 +60,9 @@ def check(plan,case,obs):
             if pr["state"]=="verified" and row:
                 for a in ([3,-2,3,0,-1,8,7],[],[9,7,5,3,1,0,-2,-4]):
                     c=[a];val,cost=ir.evaluate(row["program"],c)
-                    if not d.same(val,v.reference("sort",c)):return False
-                    expected.append({"input":c,"output":val,"cost":cost})
+                    ref=v.reference("sort",c)
+                    expected.append({"input":c,"output":val,"cost":cost,"reference":ref,
+                                     "state":"verified" if d.same(val,ref) else "refuted"})
             return d.same(out["extra"],expected)
         return False
     except (ValueError,TypeError,KeyError,AttributeError,RuntimeError,ArithmeticError,RecursionError):return False
