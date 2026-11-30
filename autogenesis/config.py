@@ -40,8 +40,8 @@ class Config:
     enabled_labs: tuple[str,...] = ()
 
     def __post_init__(self) -> None:
-        from .registry import NEW_FAMILIES
-        if (type(self.enabled_labs) is not tuple or any(type(f) is not str or f not in NEW_FAMILIES for f in self.enabled_labs)
+        from .registry import EXPANSION_FAMILIES
+        if (type(self.enabled_labs) is not tuple or any(type(f) is not str or f not in EXPANSION_FAMILIES for f in self.enabled_labs)
                 or len(set(self.enabled_labs))!=len(self.enabled_labs)):
             raise ValueError('enabled_labs must be distinct registered expansion family IDs')
         if self.max_experiments is not None and (type(self.max_experiments) is not int or self.max_experiments < 1):

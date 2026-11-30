@@ -41,6 +41,7 @@ TOPICS = (
 
 
 def local_sources(store,limit=12) -> list[dict]:
+    from .registry import REGISTRY, SCIENCE_FAMILIES
     output=[]
     for r in store.verified(limit):
         if r['family']=='deep_research':
@@ -51,10 +52,14 @@ def local_sources(store,limit=12) -> list[dict]:
         except (TypeError,ValueError,KeyError):
             continue
         # Coding results expose only test evidence and provenance, not full source.
+        scope='Verified only under the stated bounded computational check; no generalization.'
+        if r['family'] in SCIENCE_FAMILIES:
+            lab=REGISTRY[r['family']]
+            scope=f'{lab.method_class}; {lab.uncertainty_kind}; synthetic bounded computation, not empirical validation.'
         output.append({'id':f'LOCAL:{r["id"]}', 'kind':'local_experiment',
                        'title':str(r['title'])[:180], 'family':r['family'],
                        'evidence':canon(observation)[:900],
-                       'scope':'Verified only under the stated bounded computational check; no generalization.'})
+                       'scope':scope})
     return output
 
 

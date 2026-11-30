@@ -5,7 +5,7 @@ from math import gcd, isfinite
 from statistics import median
 from time import perf_counter_ns
 import random
-from .registry import REGISTRY
+from .registry import REGISTRY, SCIENCE_FAMILIES
 
 
 class InvalidExperiment(ValueError):
@@ -121,6 +121,9 @@ def affine_floyd(m: int, a: int, c: int) -> tuple[int,int]:
 
 def run(family: str, p: dict) -> Outcome:
     validate(family,p)
+    if family in SCIENCE_FAMILIES:
+        lab=REGISTRY[family]
+        return Outcome(lab.execute(p),None,f'{lab.method_class}: bounded synthetic computation; not empirical validation')
     if REGISTRY[family].version:
         return Outcome(REGISTRY[family].execute(p), None, 'Versioned bounded finite experiment; not a scientific novelty claim')
     if family == 'algorithm_invention':
@@ -166,6 +169,9 @@ def run(family: str, p: dict) -> Outcome:
 
 def independently_verify(family: str, p: dict, observation: dict) -> tuple[bool,str]:
     validate(family,p)
+    if family in SCIENCE_FAMILIES:
+        lab=REGISTRY[family]
+        return lab.verify(p,observation), f'Independent {lab.method_class} reference/replay; {lab.uncertainty_kind}; no empirical validation'
     if REGISTRY[family].version:
         return REGISTRY[family].verify(p,observation), 'Independent bounded reference or certificate check (schema v1)'
     if family == 'algorithm_invention':
