@@ -158,3 +158,13 @@ tamper rejection, archive/restore, actual old O checkout migration with
 N/O artifacts and an actual historical J symbolic goal, separate-path old
 runtime rollback, installed-wheel CLI and all inherited CI gates. No
 promotion to main, deployment or release authority.
+
+## Inherited readiness repair
+
+The recurring N/O CI failures were localized by failure-only Docker diagnostics
+and retained unsuccessful benchmark records to a cold toolchain version-probe
+timeout. The bounded probe allowance is 20 seconds rather than 8; generated
+program execution and actual compiled kernel timeouts, resource and isolation
+limits, and exact acceptance checks are unchanged. This is a startup tolerance
+change, not a proof or performance threshold change. The original failures
+remain in CI history; the precise cause of slow container startup is unknown.

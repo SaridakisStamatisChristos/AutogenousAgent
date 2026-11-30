@@ -272,4 +272,24 @@ class Durable(unittest.TestCase):
         finally:e.close()
 
 
+class InheritedReadiness(unittest.TestCase):
+    def test_version_probe_budget_distinct_from_runtime(self):
+        from autogenesis import hardware_backend as hb,synthesis_backend as nb
+        from autogenesis import synthesis_search as ns,synthesis_verify as nv
+        image="sha256:"+"a"*64
+        isolated=hb.Isolated(image)
+        with patch.object(isolated,"_invoke",return_value=b"g++ (GCC) 14.3.0") as invoke:
+            self.assertIn("GCC",isolated.compiler("cpp"))
+            self.assertEqual(invoke.call_args.kwargs["timeout"],20)
+        worker=nb.Backend(image)
+        program=ns.build("sort",ns.genome("sort",0))
+        inputs=nv.cases("sort",0,"discovery")
+        with patch.object(worker,"pin"),patch.object(worker,"_invoke",side_effect=[b"Python 3.11.18",b"[]"]) as invoke:
+            with self.assertRaises((ValueError,RuntimeError)):
+                worker.run(program,inputs,"python")
+            self.assertEqual(invoke.call_args_list[0].kwargs["timeout"],20)
+            self.assertNotIn("timeout",invoke.call_args_list[1].kwargs)
+        self.assertEqual(worker.timeout,30)
+
+
 if __name__=="__main__":unittest.main()
