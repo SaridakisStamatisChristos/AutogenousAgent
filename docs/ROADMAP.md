@@ -81,4 +81,8 @@ v1.0 is a bounded autonomous research release, not completion of every future re
 
 ## Milestone 6 — v1.1 extensible computational laboratories (Campaign G)
 
-Typed registry, graph theory, data structures and bounded combinatorial optimization are implemented as opt-in research domains. The next campaign broadens scientific methods and evidence semantics; it is not included in this release. See [Campaign G](CAMPAIGN_G.md).
+Typed registry, graph theory, data structures and bounded combinatorial optimization are implemented as opt-in research domains. Campaign H extends this registry without changing the original portfolio. See [Campaign G](CAMPAIGN_G.md).
+
+## Milestone 7 — v1.2 multidisciplinary computational science (Campaign H)
+
+Fifteen opt-in scientific families, typed evidence methods and uncertainty, domain-aware admission/recall, independent verification, real v1.1 migration, recovery and 1,000-goal endurance. See [Campaign H](CAMPAIGN_H.md). Campaign I, cross-domain synthesis, is the next separate campaign.

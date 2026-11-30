@@ -129,3 +129,7 @@ Before enabling continuous service: check power and cooling, target Python versi
 If a process fails, capture the logs, stop it, verify the existing habitat, and restart only if evidence integrity holds. If the audit fails, preserve the affected habitat and restore a verified snapshot into a separate directory; do not edit the evidence ledger to make it pass.
 
 [Deployment and service templates](DEPLOYMENT.md) · [Operational contracts](CAMPAIGN_F.md) · [Security limitations](THREAT_MODEL.md)
+
+## Scientific portfolios (v1.2)
+
+Use `--all-expansion-labs` for the original nine G families; add `--all-science-labs` for the fifteen H families, or repeat `--lab FAMILY` for a selected subset. Use `labs list`, `labs describe FAMILY` and `labs replay FAMILY --parameters JSON` for bounded registered experiments. Scientific method and uncertainty metadata appear in new evidence records and reports. All results remain synthetic computational evidence. [Campaign H](CAMPAIGN_H.md).
