@@ -8,15 +8,20 @@ import urllib.request
 from urllib.parse import urlparse
 from .labs import validate, InvalidExperiment
 
-FAMILIES = ('affine_period','modular_permutation','prime_gaps','sort_benchmark','code_challenge','deep_research')
-DOMAIN = {'affine_period':'discrete_dynamics', 'modular_permutation':'number_theory',
-          'prime_gaps':'number_theory', 'sort_benchmark':'algorithmics',
-          'code_challenge':'software_engineering','deep_research':'evidence_synthesis',
-          'algorithm_invention':'algorithmics'}
+from .registry import REGISTRY, LEGACY_FAMILIES, NEW_FAMILIES, PROPOSAL_FAMILIES, get
+
+# All recognized proposal IDs (including historical replay); default sampling stays legacy.
+FAMILIES = PROPOSAL_FAMILIES
+DOMAIN = {f:d.domain for f,d in REGISTRY.items()}
 
 
 def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
     validate(family, params)
+    if family in NEW_FAMILIES:
+        descriptor=get(family)
+        title=f'{descriptor.domain.replace("_"," ").title()}: {family} ({", ".join(f"{k}={v}" for k,v in sorted(params.items()))})'
+        question=hypothesis or 'What do the bounded experiment and independent reference establish for this instance?'
+        return {'family':family,'domain':descriptor.domain,'parameters':params,'title':title,'hypothesis':question[:350]}
     if family == 'affine_period':
         title = f'Explore affine dynamics modulo {params["modulus"]}: a={params["multiplier"]}, c={params["increment"]}'
     elif family == 'modular_permutation':
@@ -56,28 +61,12 @@ class CandidateGenerator:
         self.rng = rng
 
     def sample(self, family: str) -> dict:
-        r = self.rng
-        if family == 'affine_period':
-            m = r.randint(2,125)
-            p = {'modulus':m,'multiplier':r.randrange(m),'increment':r.randrange(m)}
-        elif family == 'modular_permutation':
-            m = r.randint(2,200)
-            p = {'modulus':m,'factor':r.randrange(m)}
-        elif family == 'prime_gaps':
-            p = {'limit':r.randrange(100,5001,11)}
-        elif family == 'sort_benchmark':
-            p = {'length':r.randint(16,350),'seed':r.randrange(1000000),
-                 'pattern':r.randrange(4)}
-        elif family == 'code_challenge':
-            p = {'challenge':r.randrange(6),'seed':r.randrange(1000000)}
-        else:
-            p = {'topic':r.randrange(6),'seed':r.randrange(1000000)}
-        return assemble(family,p)
+        return assemble(family,get(family).sample(self.rng))
 
     def choose(self, store, extra: dict | None = None, *, families=None) -> tuple[dict, float]:
         """An information-gain/value/cost heuristic; no externally supplied tasks."""
         counts = store.counts_by_family()
-        allowed = tuple(families) if families is not None else FAMILIES
+        allowed = tuple(families) if families is not None else LEGACY_FAMILIES
         proposals = [self.sample(f) for f in allowed for _ in range(4)]
         if extra and extra['family'] in allowed:
             proposals.append(extra)
@@ -90,10 +79,10 @@ class CandidateGenerator:
             uncertainty = 1.0 / math.sqrt(1 + visits)
             value = {'affine_period':0.9, 'modular_permutation':0.9,
                      'prime_gaps':0.8,'sort_benchmark':0.9,
-                     'code_challenge':1.0,'deep_research':1.0}[family]
+                     'code_challenge':1.0,'deep_research':1.0}.get(family,0.9)
             cost = {'affine_period':0.12,'modular_permutation':0.12,
                     'prime_gaps':0.25,'sort_benchmark':0.3,
-                    'code_challenge':0.42,'deep_research':0.38}[family]
+                    'code_challenge':0.42,'deep_research':0.38}.get(family,get(family).cost_units/10)
             # Score mixes intrinsic novelty with opportunity value and bounded cost.
             score = (0.45*uncertainty + 0.35*value + 0.2*self.rng.random())/(1+cost)
             if extra is candidate:
@@ -106,6 +95,10 @@ class CandidateGenerator:
                 if candidate is not None and not store.exists(candidate['family'],candidate['parameters']):
                     return candidate,0.0
             raise CandidateExhausted('bounded candidate search exhausted')
+        if any(f in NEW_FAMILIES for f in allowed):
+            # Deterministic least-visited selection when expanded, then legacy value/cost score.
+            minimum=min(counts.get(c['family'],0) for _,c in scored)
+            scored=[(v,c) for v,c in scored if counts.get(c['family'],0)==minimum]
         score,candidate = max(scored,key=lambda x:x[0])
         return candidate,round(score,5)
 

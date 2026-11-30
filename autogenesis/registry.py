@@ -25,10 +25,10 @@ class Lab:
     followup_key: str|None=None
 
     def validate(self,p):
-        if type(p) is not dict or set(p)!={k for k,_,_ in self.bounds}:
+        if not isinstance(p,dict) or set(p)!={k for k,_,_ in self.bounds}:
             raise ValueError('unknown family or unexpected parameters')
         for k,lo,hi in self.bounds:
-            if type(p[k]) is not int:
+            if (isinstance(p[k],bool) or not isinstance(p[k],int)) if self.default else type(p[k]) is not int:
                 raise ValueError('parameters must be integer values')
             if not lo<=p[k]<=hi:
                 raise ValueError(f'{k} outside bounded range [{lo}, {hi}]')
@@ -39,8 +39,22 @@ class Lab:
                 raise ValueError('source outside graph')
 
     def sample(self,rng):
-        if self.default:
-            raise ValueError('legacy sampler is retained by CandidateGenerator')
+        if self.id=='affine_period':
+            m=rng.randint(2,125)
+            return {'modulus':m,'multiplier':rng.randrange(m),'increment':rng.randrange(m)}
+        if self.id=='modular_permutation':
+            m=rng.randint(2,200)
+            return {'modulus':m,'factor':rng.randrange(m)}
+        if self.id=='prime_gaps':
+            return {'limit':rng.randrange(100,5001,11)}
+        if self.id=='sort_benchmark':
+            return {'length':rng.randint(16,350),'seed':rng.randrange(1000000),'pattern':rng.randrange(4)}
+        if self.id=='code_challenge':
+            return {'challenge':rng.randrange(6),'seed':rng.randrange(1000000)}
+        if self.id=='deep_research':
+            return {'topic':rng.randrange(6),'seed':rng.randrange(1000000)}
+        if self.id=='algorithm_invention':
+            raise ValueError('invention requires the existing project admission protocol')
         p={k:rng.randint(lo,hi) for k,lo,hi in self.bounds}
         if self.id in ('graph_topology','graph_shortest_paths'):
             if p['pattern']==0 and p['n']<=6:
@@ -49,13 +63,25 @@ class Lab:
                 p['source']=rng.randrange(p['n'])
         return p
 
+    def followups(self,p):
+        if self.followup_key is None:
+            return
+        key=self.followup_key
+        for delta in (1,-1,2,-2):
+            q={**p,key:p[key]+delta}
+            try:
+                self.validate(q)
+            except ValueError:
+                continue
+            yield q
+
     def schema(self):
         return {k:{'type':'integer','minimum':lo,'maximum':hi} for k,lo,hi in self.bounds}
 
     def describe(self):
         return {'id':self.id,'schema_version':self.version,'domain':self.domain,
                 'capability':self.capability,'evidence_kind':self.evidence,
-                'default':self.default,'pending_task_limit':self.pending_limit,
+                'default':self.default and self.id!='algorithm_invention','pending_task_limit':self.pending_limit,
                 'estimated_cost_units':self.cost_units,'concepts':list(self.concepts),
                 'parameters':{'type':'object','additionalProperties':False,
                               'required':[k for k,_,_ in self.bounds],'properties':self.schema()},

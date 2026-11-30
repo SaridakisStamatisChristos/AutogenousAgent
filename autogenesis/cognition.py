@@ -22,23 +22,10 @@ if TYPE_CHECKING:
 MAX_CONTEXT = 8
 MAX_RESPONSE_BYTES = 16_384
 EVENTS = ('cognitive_started', 'cognitive_message', 'cognitive_finished', 'cognitive_aborted')
-SCHEMAS = {
-    'affine_period': 'modulus:2..250,multiplier:0..249,increment:0..249',
-    'modular_permutation': 'modulus:2..250,factor:0..249',
-    'prime_gaps': 'limit:100..5000',
-    'sort_benchmark': 'length:16..512,seed:0..999999,pattern:0..3',
-    'code_challenge': 'challenge:0..5,seed:0..999999',
-    'deep_research': 'topic:0..5,seed:0..999999',
-}
-OBSERVATIONS = {
-    'affine_period': ('tail_length', 'cycle_length', 'full_period'),
-    'modular_permutation': ('unique_outputs', 'is_permutation', 'gcd_factor_modulus'),
-    'prime_gaps': ('number_of_primes', 'max_gap', 'between'),
-    # Exploratory timing is not a validated comparative performance claim.
-    'sort_benchmark': ('correct', 'length', 'pattern'),
-    'code_challenge': ('all_passed',),
-    'algorithm_invention': ('comparators','baseline_comparators','binary_cases','improved'),
-}
+from .registry import REGISTRY, NEW_FAMILIES, get, schema_prompt
+
+SCHEMAS = {f:schema_prompt(f) for f in FAMILIES}
+OBSERVATIONS = {f:d.observations for f,d in REGISTRY.items() if d.observations}
 
 
 @dataclass(frozen=True)
@@ -102,13 +89,13 @@ def strict_json(raw: str):
         raise ValueError('invalid cognitive response') from exc
 
 
-def decode_plan(raw: str, *, allowed, max_steps: int, exists) -> tuple[Step, ...]:
+def decode_plan(raw: str, *, allowed, max_steps: int, exists, family_budget=None) -> tuple[Step, ...]:
     obj = strict_json(raw)
     if not isinstance(obj, dict) or set(obj) != {'steps'} or not isinstance(obj['steps'], list):
         raise ValueError('expected steps array')
     if not 1 <= len(obj['steps']) <= max_steps:
         raise ValueError('plan exceeds admission budget')
-    result, seen = [], set()
+    result, seen, counts = [], set(), {}
     for i, step in enumerate(obj['steps']):
         if not isinstance(step, dict) or set(step) != {'family', 'parameters', 'after'}:
             raise ValueError('unexpected plan fields')
@@ -116,6 +103,9 @@ def decode_plan(raw: str, *, allowed, max_steps: int, exists) -> tuple[Step, ...
         if not isinstance(family, str) or family not in allowed:
             raise ValueError('laboratory capability unavailable')
         validate(family, params)
+        counts[family]=counts.get(family,0)+1
+        if family_budget is not None and counts[family]>family_budget(family):
+            raise ValueError('plan exceeds family admission budget')
         if (not isinstance(after, list) or len(after) > i or
             any(type(n) is not int or not 0 <= n < i for n in after) or
             len(set(after)) != len(after) or (i > 0 and not after)):
@@ -389,7 +379,13 @@ class CognitiveRuntime:
             f, p = first['family'], first['parameters']
             variants = {'affine_period': ('increment', 1), 'modular_permutation': ('factor', 1),
                         'prime_gaps': ('limit', 100), 'sort_benchmark': ('pattern', 1)}
-            if f in variants:
+            if f in NEW_FAMILIES:
+                if self.engine.family_slots(f)>=2:
+                    for q in get(f).followups(p):
+                        if not self.store.exists(f,q):
+                            plan.append(Step(assemble(f,q),(0,)))
+                            break
+            elif f in variants:
                 k, delta = variants[f]
                 for shift in (delta, -delta, 2*delta, -2*delta):
                     q = {**p, k:p[k]+shift}
@@ -424,7 +420,7 @@ class CognitiveRuntime:
             if cfg.knowledge:
                 self.store.event(tick,'knowledge_recalled',{'round':tick,'goal_ids':[x['goal_id'] for x in context],
                     'strategy':'counterexamples_then_diversity_v1'},agent_id=founder)
-        decode = lambda raw: decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
+        decode = lambda raw: decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists,family_budget=engine.family_slots)
         plan, mode = (), 'procedural'
         if cap >= 2:
             answer = self._request(PLANNER,plan_prompt(context,allowed,capacity),tick,decode,budget,1)

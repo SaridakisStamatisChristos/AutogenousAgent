@@ -15,7 +15,13 @@ import time
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.0.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
+    from .registry import NEW_FAMILIES
     sub = p.add_subparsers(dest='command',required=True)
+    labs=sub.add_parser('labs',help='Inspect trusted laboratory registry (offline, no habitat writes)')
+    labs_sub=labs.add_subparsers(dest='lab_command',required=True)
+    labs_sub.add_parser('list')
+    describe=labs_sub.add_parser('describe')
+    describe.add_argument('family')
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
     group = run.add_mutually_exclusive_group()
     group.add_argument('--cycles',type=int,default=12,help='Finite run length (default 12)')
@@ -23,6 +29,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--managed',action='store_true',help='Supervise with graceful signals, bounded waits and advisory heartbeat')
     run.add_argument('--seed',type=int,default=20261109)
     run.add_argument('--no-coding',action='store_true',help='Disable coding experiments')
+    run.add_argument('--enable-new-labs',action='store_true',help='Opt in to all Campaign G computational labs')
+    run.add_argument('--enable-lab',action='append',choices=NEW_FAMILIES,default=[],help='Opt in to one registered Campaign G family; repeatable')
+    run.add_argument('--disable-lab',action='append',choices=NEW_FAMILIES,default=[],help='Disable new admissions for a selected Campaign G family; repeatable')
     run.add_argument('--coding-image',default='python:3.11-alpine',
                      help='Locally pre-pulled Docker image for executing candidate code')
     run.add_argument('--propose-code-without-sandbox',action='store_true',
@@ -111,8 +120,18 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    from .registry import REGISTRY, NEW_FAMILIES, get
+    if args.command=='labs':
+        try:
+            result=[d.describe() for d in REGISTRY.values()] if args.lab_command=='list' else get(args.family).describe()
+        except ValueError as exc:
+            print(str(exc),file=sys.stderr)
+            return 2
+        print(json.dumps(result,indent=2,allow_nan=False))
+        return 0
     if args.command=='run':
-        cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
+        enabled=tuple(f for f in NEW_FAMILIES if (args.enable_new_labs or f in args.enable_lab) and f not in args.disable_lab)
+        cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,enabled_labs=enabled,
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever else 500,
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,

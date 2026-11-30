@@ -15,6 +15,7 @@ from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
 from .brains import FAMILIES
+from .registry import LEGACY_FAMILIES, NEW_FAMILIES, get
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
 from .inference import HybridRouter, build_cloud_client
@@ -121,14 +122,22 @@ class Autogenesis:
         return True
 
     def _families(self, *, verification=False):
-        allowed=[f for f in FAMILIES if f not in ('code_challenge','deep_research')]
+        allowed=[f for f in LEGACY_FAMILIES if f not in ('code_challenge','deep_research')]
         if verification or self.store.count('verified')>=2 or self.cfg.research_network:
             allowed.append('deep_research')
         if self.cfg.enable_coding and (self.sandbox_ready or (not verification and self.cfg.coding_proposals_without_sandbox)):
             allowed.append('code_challenge')
         if verification:
             allowed.append(invention.FAMILY)
+            allowed.extend(NEW_FAMILIES)
+        else:
+            allowed.extend(f for f in NEW_FAMILIES if f in self.cfg.enabled_labs and self.family_slots(f)>0)
         return allowed
+
+    def family_slots(self,family):
+        if family not in NEW_FAMILIES:
+            return self.cfg.cognitive_max_steps
+        return max(0,(get(family).pending_limit-self.scheduler.active_family(family))//2)
 
     def _complete(self, task: str, prompt: str, tick: int) -> tuple[str | None,str]:
         if hasattr(self.router,'complete'):
@@ -308,6 +317,12 @@ class Autogenesis:
                 raise RuntimeError('pending task capacity reached')
             if (self.cfg.max_experiments is not None and self.store.count()>=self.cfg.max_experiments) or self.store.today_count()>=self.cfg.daily_experiment_limit:
                 raise RuntimeError('experiment admission budget exhausted')
+            family=candidate['family']
+            if family in NEW_FAMILIES:
+                if family not in self.cfg.enabled_labs:
+                    raise ValueError('laboratory disabled for new admission')
+                if self.family_slots(family)<1:
+                    raise RuntimeError('laboratory pending task capacity reached')
             goal_id=self.store.add_goal(tick,founder,candidate)
             self.store.event(tick,'intrinsic_choice',{'score':score,'basis':'novelty, information gain, estimated value, bounded cost'},agent_id=founder,goal_id=goal_id)
             self.scheduler.enqueue(goal_id,tick,max_attempts=self.cfg.task_max_attempts,dependencies=dependencies)
@@ -400,6 +415,8 @@ class Autogenesis:
         if self.store.count('verified') and 'deep_research' not in dispatch:
             dispatch.append('deep_research')
         dispatch.append(invention.FAMILY)
+        # Disabling new admissions must not strand already accepted finite work.
+        dispatch.extend(f for f in NEW_FAMILIES if f not in dispatch)
         task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
         if task:
             return self._execute_task(task,tick)
@@ -424,6 +441,12 @@ class Autogenesis:
             goals=invention.admit(self,tick,founder)
             if goals:
                 return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
+        if self.cfg.enabled_labs:
+            # Limit model choices to a bounded visit-count window. Dispatch above remains unrestricted.
+            counts=self.store.counts_by_family()
+            if allowed:
+                floor=min(counts.get(f,0) for f in allowed)
+                allowed=[f for f in allowed if counts.get(f,0)<=floor+4]
         if self.cfg.cognitive:
             goals = self.cognition.admit(tick,founder,allowed)
             if goals:
