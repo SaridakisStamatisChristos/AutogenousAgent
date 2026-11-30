@@ -1,61 +1,146 @@
-# AUTOGENESIS v0.1 — Architecture and acceptance gates
+# Architecture — AUTOGENESIS v1.0
 
-## Mission
+[Home](../README.md) · [Operations](OPERATIONS.md) · [Verification](VERIFICATION.md) · [Threat model](THREAT_MODEL.md)
 
-Can a persistent process, given *only operating boundaries*, sustain a sequence of useful self-selected computational investigations and create functional specializations based on its own accumulated workload?
+The system is a single-owner, standard-library Python process backed by SQLite. Logical specialist roles do not imply concurrent independent agents. The design isolates untrusted model proposals from trusted execution, and distinguishes finite verification from scientific truth.
 
-Avoid claims of general intelligence, sentience, or novel mathematical discoveries.
+![System architecture](assets/architecture.svg)
 
-## Functional pipeline
+## 1. Component boundaries
 
-```text
-Clock / run loop
-  |  (no requested task)
-  v
-Intrinsic opportunity frontier [procedural candidates + optional local LLM suggestion]
-  | evaluate novelty + uncertainty + value + cost
-  v
-Persistent self-selected hypothesis (SQLite, unique fingerprint)
-  v
-Typed bounded laboratory [no generated source code execution]
-  v
-Evidence record / verification queue
-  |       
-  +-- emerging skeptic verifies independently
-  +-- emerging archivist writes research digest
-  v
-Next cycle / new opportunity from evolving evidence counts
+| Layer | Module | Responsibility |
+| --- | --- | --- |
+| Interface | `autogenesis/cli.py`, `config.py` | Validated CLI and operating limits; feature opt-in. |
+| Operations | `operations.py` | Managed cycle supervisor, pause policy, signal handling, heartbeat, read-only dashboard and restore. |
+| Director | `engine.py`, `brains.py` | Intrinsic goal selection, role creation, laboratory choice and admission. |
+| Cognitive runtime | `cognition.py` | Typed planner/critic exchange, bounded shared context, connected graph validation, durable round journal. |
+| Model fleet | `fleet.py`, `inference.py`, `limits.py`, `metadata.py` | Configured provider access, persistent reservations, bounded retries, response validation and model-specific output ceilings. |
+| Scheduler | `scheduler.py` | Execute/verify tasks, dependency edges, bounded attempts, recovery and capability-aware dispatch. |
+| Laboratories | `labs.py`, `coding.py`, `research.py`, `invention.py` | Bounded computational experiments, isolated code testing, evidence dossiers and comparator-network projects. |
+| Knowledge | `knowledge.py` | Derived source-sealed observations, typed hypotheses, counterexamples, retrieval, lineage and failure memory. |
+| Evidence | `store.py`, `habitat.py` | SQLite state ownership, hash-linked ledger, seals, snapshots and integrity checks. |
+
+## 2. Research and execution lifecycle
+
+```mermaid
+flowchart TD
+  A[Self-directed opportunity selection] --> B{Cognitive mode?}
+  B -->|Off| C[Procedural goal or typed model suggestion]
+  B -->|On| D[Planner sees bounded evidence context]
+  D --> E[Critic reviews normalized plan]
+  E --> F{Trusted validation}
+  F -->|Invalid or unavailable| C
+  F -->|Accepted| G[Atomic goal and task graph admission]
+  C --> G
+  G --> H[Execute task]
+  H --> I[Independent verify task]
+  I --> J{Evidence classification}
+  J -->|Finite oracle passes| K[Verified observation]
+  J -->|Dossier structure passes| L[Evidence checked]
+  J -->|Invalid or unavailable| M[Rejected or blocked]
+  K --> N[Durable evidence and knowledge projection]
+  L --> N
+  M --> N
+  N --> A
 ```
 
-## State ownership
+The cognitive plan is limited to 1–4 connected steps. Each dependency points to an earlier step; the trusted controller owns task identities. A predecessor must verify successfully before dependent execution. The planner and critic receive the same bounded context (at most eight sealed finite observations), not arbitrary past prompts or research prose. Model review cannot mark a result verified. Invalid or unavailable review falls back to procedural research. See [Campaign C](CAMPAIGN_C.md).
 
-- The process is the single writer; `Store` is the durable state authority.
-- `agents` tracks active roles and parenthood.
-- `goals` stores experiment identity, parameters, status and observations.
-- `events` records hash-linked decisions, outcomes and lineage. A write to `goals` precedes its corresponding event, so a crash could leave a state transition without a matching log record; **not** an exactly-once transactional event-sourcing implementation.
-- Reports are derived, disposable artifacts and not the source of truth.
+### Scheduler states and recovery
 
-## Autonomy test
+```mermaid
+flowchart LR
+  A[Admitted execute task] --> B[Eligible when prerequisites pass]
+  B --> C[Running]
+  C -->|Success| D[Execute succeeded]
+  D --> E[Independent verification eligible]
+  E --> F[Verify task]
+  F --> G[Terminal evidence outcome]
+  C -->|Interrupted or recoverable failure| H[Bounded retry or backoff]
+  H --> B
+  C -->|Attempts exhausted| I[Terminal failure]
+  I --> J[Cancel dependent work]
+```
 
-1. From a blank directory, starting `run` with no task produces an explicit research hypothesis.
-2. It executes a computational investigation, writes actual observations and records its rationale.
-3. It creates a skeptic based on queue length, rather than on a hardcoded number of elapsed cycles.
-4. The skeptic checks an existing result independently; acceptance is marked and attributable.
-5. It creates an archivist based on verified result count and writes a digest.
-6. The process can be interrupted and resumed without losing completed goals.
-7. It drains pending checks and halts when its lifetime experiment cap is reached; in always-on mode, daily caps cause a sleep until the next UTC date.
-8. An altered ledger record is detected by the audit method.
+This is a conceptual state diagram, not a list of literal database status strings. The engine is the single habitat writer. Goal/task/event updates are transactional, and sealed coding source checkpoints avoid needless regeneration on restart. Incomplete unsealed artifacts are rejected rather than overwritten. Prior API reservations are not refunded on uncertain completion. No exactly-once external-call guarantee is made. [Campaign A](CAMPAIGN_A.md) · [Campaign B](CAMPAIGN_B.md)
 
-## Intrinsic utility heuristic
+## 3. Laboratories and finite boundaries
 
-`score = (0.45 / sqrt(1 + family_visits) + 0.35 * estimated_value + 0.2 * random_exploration) / (1 + cost)`
+| Family | Input bounds / scope | Verification |
+| --- | --- | --- |
+| `affine_period` | Modulus 2–250; bounded multiplier and increment | Independent finite recurrence check |
+| `modular_permutation` | Modulus 2–250; bounded factor | Finite modular enumeration / arithmetic |
+| `prime_gaps` | Limit 100–5,000 | Independent finite prime checks |
+| `sort_benchmark` | Length 16–512; four input patterns | Correctness checks; timing is exploratory |
+| `code_challenge` | Six challenge types and bounded seeds | Separate trusted hidden cases in Docker |
+| `deep_research` | Six research topics and bounded seeds | Structural citation/source/digest verification |
+| `algorithm_invention` | Typed widths 3–6, effort 1–128; actual admission/approval narrower | Baseline/search/replication; independent finite oracle |
 
-This is **an explicit hand-designed exploration heuristic** — not learned intelligence. Future versions should replace constant values with online Bayesian or bandit estimates grounded in measured outcomes, and separate information gain from reproducible real-world utility.
+The validator defines the maximum typed domain; actual invention admission enforces the narrower project policy and approval state. No generic shell/tool execution is available to model output.
 
-## No illusory generality
+```mermaid
+flowchart LR
+  A[Baseline] --> B[Bounded candidate search]
+  B --> C[Replication]
+  C --> D{Verified project?}
+  D -->|Yes| E[Render and export source]
+  E --> F[Optional isolated holdouts]
+  D -->|No| G[Retain failed evidence]
+  C --> H[Typed extension proposal]
+  H --> I{Operator approval}
+  I -->|Approved once| J[Expanded bounded project]
+```
 
-Initial mathematical domains and lab tool families are selected by the software author. AUTOGENESIS may generate goals in this finite tool space but cannot invent new experimental operators in v0.1. This limitation is an engineering milestone, not concealed.
+The first invention domain measures exact comparator count. The trust boundary is the controller, not the candidate's claims. No arbitrary new executable laboratory is installed. [Campaign E](CAMPAIGN_E.md)
 
-## Verification weakness
+## 4. Knowledge and provenance
 
-Each finite claim has a second check, but shared assumptions may still produce correlated bugs. Benchmark timings are explicitly not verified performance claims. Hash linking alone cannot prevent a privileged adversary from rewriting the entire history. Tests check intended behavior; they do not establish exhaustive correctness.
+```mermaid
+flowchart TD
+  A[Sealed goal and verification result] --> B[Derived knowledge record]
+  B --> C[Indexed concepts]
+  B --> D[Versioned hypothesis assessments]
+  B --> E[Experiment dependency lineage]
+  F[Retry and failure journal] --> G[Operational failure history]
+  C --> H[Bounded context retrieval]
+  D --> H
+  E --> H
+  G --> H
+  H --> I[Future plan or controlled follow-up]
+```
+
+Numerical observations are replayed before indexing. A fixed registry tracks six initial finite hypotheses; support is not a proof, while a valid counterexample can refute the corresponding bounded claim. Research dossiers and operational failures do not become mathematical evidence. Retrieval uses controlled concept aliases and indexed conjunctions, not neural embeddings. Historical evidence remains retained. [Campaign D](CAMPAIGN_D.md)
+
+## 5. Model and capability boundary
+
+```mermaid
+flowchart TD
+  A[Configured role and task] --> B[Check hard model and project quotas]
+  B -->|Eligible| C[Persist reservation before call]
+  C --> D[Configured model adapter]
+  D --> E[Strict response validation]
+  E -->|Valid| F[Trusted bounded candidate]
+  E -->|Invalid| G[Charged failure / fallback]
+  B -->|Unavailable| G
+  F --> H[Controller admission and independent verification]
+```
+
+Gemini use is opt-in. Role-specific validated-response reliability adjusts routing within existing hard limits, not scientific competence. The planner leaves an attempt for the critic when using model collaboration. Local provider and procedural fallbacks do not expand permissions. Provider-day limits are distinct from UTC experiment-day limits. The ledger records estimates and reservations; Google is authoritative for account access and billing. [Gemini fleet](GEMINI_FLEET.md) · [Campaign C](CAMPAIGN_C.md)
+
+## 6. Operations and state ownership
+
+| State surface | Owner / semantics |
+| --- | --- |
+| SQLite goals, tasks, dependencies, agents, reservations | Single-owner engine; durable authoritative state. |
+| Hash-linked ledger and seals | Integrity and reconciliation evidence; not protection against a privileged full-history rewrite. |
+| Knowledge projection | Source-checked derived index, transactionally maintained. |
+| Coding and research artifacts | Retained with source/digest provenance. |
+| Heartbeat | Private bounded atomic JSON; advisory only, no execution authority. |
+| Dashboard | Loopback read-only HTTP or standalone HTML; does not open SQLite. |
+| Snapshot | Stopped-owner immutable archive with verified manifest; restore into new path. |
+
+Daily limits, storage pressure and missing required capabilities pause managed operation; explicit finite limits terminate. SIGTERM/SIGINT are cooperative at cycle boundaries, while crash recovery uses the durable scheduler. The same quota ledger must remain authoritative for a cloud project. See [operations](OPERATIONS.md) and [Campaign F](CAMPAIGN_F.md).
+
+## 7. Scope and historical design
+
+The v1.0 system is a bounded autonomous experimenter and invention engine, not general intelligence, unrestricted self-improvement, a distributed worker cluster or a proof of long-term scientific utility. No hosted deployment, publication or privileged new tool can be authorized by a model response. Historical design: [v0.1 architecture](ARCHITECTURE_v010.md), [master specification](MASTER_SPEC.md). Future research: [roadmap](ROADMAP.md).

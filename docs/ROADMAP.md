@@ -1,5 +1,11 @@
 # AUTOGENESIS research roadmap
 
+[Home](../README.md) · [Current architecture](ARCHITECTURE.md) · [v1.0 verification](VERIFICATION.md)
+
+![Completed v0.5–v1.0 engineering campaigns](assets/campaigns.svg)
+
+The six bounded engineering campaigns A–F are complete at the implementation and CI level. The research objectives below are broader and remain open where marked.
+
 ## Milestone 0 — autonomous organism (implemented in v0.1)
 
 - [x] No externally specified task necessary

@@ -1,193 +1,137 @@
-# AUTOGENESIS v1.0.0 — Autonomous coding and evidence research
+<div align="center">
 
-AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
+<img src="docs/assets/banner.svg" alt="AUTOGENESIS — autonomous research and invention engine" width="100%" />
 
-- **Autonomous coding**: chooses one of six self-generated programming challenges, asks a model to author a candidate implementation, stores the source with a SHA-256 provenance record, executes its tests **only inside a hardened, network-disabled Docker container**, and independently verifies another hidden test batch. With no model, it can use a clearly identified seed implementation. With no sandbox, it cannot run untrusted code and will not label it verified.
-- **Deep research**: creates evidence catalogues from existing, independently verified computational experiments; optionally performs limited read-only OpenAlex searches for bibliographic records and indexed abstracts; requests a model-generated synthesis; validates citation identifiers, stores the dossier, and checks local source snapshots and hashes. The final status is **`evidence_checked`**, *not* scientific fact-checked.
+[![Version](https://img.shields.io/badge/version-1.0.0-2563eb)](docs/CAMPAIGN_F.md)
+[![CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
+[![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
+[![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-0f766e)](pyproject.toml)
 
-Both labs use the existing Gemini routing and per-model quotas. This is not unrestricted AGI or unrestricted software evolution: research topic families and coding challenges are deliberately bounded, and there is **no automatic modification of the trusted orchestrator** or unattended publishing/deployment.
+**A self-directed, evidence-grounded research and invention engine for a single dedicated computer.**
 
-## v1.0 continuous operation
+[Quick start](#quick-start) · [Architecture](docs/ARCHITECTURE.md) · [Operator handbook](docs/OPERATIONS.md) · [Verification](docs/VERIFICATION.md) · [Roadmap](docs/ROADMAP.md)
 
-Run the complete bounded research pipeline offline on a dedicated Linux machine:
+</div>
 
-```bash
-python -m autogenesis --home habitat run --managed --forever --interval 60 --daily-limit 100 --cognitive --knowledge --invention --no-coding
-```
+AUTOGENESIS selects its own bounded research questions, executes connected experiments, checks results independently, retains knowledge across restarts, and searches for improved algorithms. Gemini or a local Ollama model can contribute structured ideas, but the trusted Python controller owns admission, budgets, execution and verification. No task prompt or cloud API is needed for offline research.
 
-In another terminal, inspect `python -m autogenesis --home habitat health` or start the read-only local dashboard with `python -m autogenesis --home habitat dashboard --serve --port 8765` and open `http://127.0.0.1:8765/`. The heartbeat reports advisory phase, goals, tasks, quotas and resource metrics. The managed supervisor pauses at daily limits, preserves durable evidence, and stops between cycles on SIGINT/SIGTERM. Add the reviewed Gemini config for cloud inference; the free-tier/account and target Docker checks are operator-owned. `--forever` does not bypass quotas or storage limits. The sample systemd units are in `deploy/`. See [Campaign F](docs/CAMPAIGN_F.md) and [deployment](docs/DEPLOYMENT.md) for archive, restore, verification, limitations and service setup.
+## At a glance
 
-## What is included
+| 269 regression tests | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| :---: | :---: | :---: | :---: |
+| Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 5 processes | Standard-library Python + SQLite |
 
-- Python 3.11+; standard library only; no cloud service required to run the four original labs and offline research.
-- Nine editable Gemini/Gemma model profiles under `config/models.example.json`, each with individual RPM, input TPM, RPD, quality and model output ceiling.
-- Quota-aware `GeminiFleetRouter.complete()` for `coding` and `deep_research`, retaining the existing ideation router. Complex task ceilings remain 32,768 (coding) and 65,536 (research); **actual short-task requests default to 6,144 and 8,192 tokens** respectively, capped again by each model's ceiling and safety budgets.
-- Persistent SQLite goals, roles, experiments, per-model usage, optional external reference-lookup quotas, hash-linked events, test and dossier artifacts.
-- Optional Ollama reasoning; on missing/unavailable AI, deterministic code seeds and a clearly labeled research inventory allow bounded offline operation.
+These are recorded v1.0 acceptance results, not live service statistics. [Evidence, CI logs and limitations →](docs/VERIFICATION.md)
 
-## v0.6 durable execution kernel
+## How it works
 
-Every newly admitted goal has a persistent execution task and an independent verification task. Verification depends on successful execution; optional cross-goal dependencies require successful verification of older goals. The single habitat owner dispatches eligible tasks, not blocked ones. Interrupted tasks recover with bounded attempts and persisted backoff. Sealed coding source checkpoints prevent unnecessary regeneration; incomplete unsealed artifacts are retained and rejected rather than overwritten. New work is limited by the existing daily/lifetime quotas and `--max-pending-tasks` (default 64); `--task-max-attempts` defaults to 3. See [Campaign B](docs/CAMPAIGN_B.md) for precise contracts and migration/rollback.
+![Architecture: supervised research loop, optional model fleet, trusted scheduler, labs, independent verification and durable memory](docs/assets/architecture.svg)
 
-Inspect active tasks with `python -m autogenesis --home habitat queue`; use `--all --limit 50 --after 0` for bounded historical pages. Existing evidence and provider reservations are preserved. Back up the habitat before upgrading and never mix old and new writers.
-
-## v0.7 cognitive runtime
-
-Enable `--cognitive` for bounded specialist collaboration: a planner proposes a typed connected experiment graph, a critic reviews it, and the trusted controller atomically admits only validated work into the durable scheduler. The two roles share a projection of up to eight sealed, independently verified observations. A failed, unavailable or rejecting model review falls back to procedural research, never to unverified evidence. Role-specific validated-response history adjusts Gemini selection within unchanged hard quotas. No provider is required for offline cognitive mode.
-
-```bash
-python -m autogenesis --home habitat run --cognitive --no-coding --cycles 50 --interval 0 --max-experiments 30
-python -m autogenesis --home habitat cognitive-history --limit 10
-python -m autogenesis --home habitat audit
-```
-
-For continuous Gemini collaboration, add `--cognitive` to the existing reviewed `--gemini-config ... --forever` command. Plan size defaults to three (`--cognitive-max-steps 1..4`); the shared attempt budget defaults to two (`--cognitive-call-budget 2..8`, further limited by the fleet's existing attempt setting). Existing services are unchanged unless explicitly enabled. See [Campaign C](docs/CAMPAIGN_C.md) for role, recovery, quota and upgrade contracts, observed verification and the optional live-provider smoke gate.
-
-## v0.8 knowledge accumulation
-
-Every completed or blocked goal now has a transactional, provenance-checked knowledge projection. Numerical observations are replayed against the existing independent oracle before entering finite evidence memory; coding results retain their finite test scope, and structural research dossiers remain explicitly non-fact-checked. A fixed, versioned registry tracks six falsifiable affine/modular hypotheses, counterexamples and narrower revision candidates. Operational failure history survives successful retries. Experiment dependencies, context recall and explicit procedural follow-up links remain separate edge types.
-
-Use `--cognitive --knowledge` to opt in to historical recall and bounded counterexample-driven follow-ups. The planner and critic still share at most eight finite observations, and no new provider calls, quotas, tools or execution permissions are introduced. Historical context may be sent to the configured model only when cloud inference is already enabled.
-
-```bash
-python -m autogenesis --home habitat run --cognitive --knowledge --no-coding --cycles 80 --interval 0 --max-experiments 50
-python -m autogenesis --home habitat knowledge-search 'modular counterexamples' --limit 10
-python -m autogenesis --home habitat hypotheses
-python -m autogenesis --home habitat hypotheses --id modular.all_bijective --limit 10
-python -m autogenesis --home habitat knowledge-lineage 1
-python -m autogenesis --home habitat knowledge-failures
-python -m autogenesis --home habitat audit
-```
-
-Retrieval uses controlled concept aliases and indexed conjunctions, not neural embeddings or arbitrary document ingestion. Hypothesis support is finite and never labeled a general proof. See [Campaign D](docs/CAMPAIGN_D.md) for precise evidence, migration, retrieval and recall contracts.
-
-## v0.9 autonomous invention
-
-Use `--cognitive --knowledge --invention` to enable persistent three-stage algorithm research projects alongside the existing cognitive runtime. The first typed invention laboratory searches for fixed-width comparator networks, compares exact comparator counts against an adjacent-comparator baseline, independently verifies finite ternary inputs, and replicates the same search before allowing source export. An optional Gemini seed proposal uses at most one existing quota-reserved call per project. The trusted controller, not the model, owns the search and verification boundaries.
-
-```bash
-python -m autogenesis --home habitat run --cognitive --knowledge --invention --no-coding --cycles 30 --interval 0 --max-experiments 3
-python -m autogenesis --home habitat invention-projects
-python -m autogenesis --home habitat invention-extensions
-python -m autogenesis --home habitat invention-export 1 > solve.py
-```
-
-The fresh example produces project 1. Stop the service before using the inspection/export/approval commands; approve a pending typed extension using `invention-approve PROJECT_ID`. Approved extensions are consumed once; models cannot install tools or change privileges. Automatic software holdout checks run only with coding enabled and Docker ready; `invention-check-source PROJECT_ID` explicitly runs the same isolated check. See [Campaign E](docs/CAMPAIGN_E.md) for precise contracts, migration, measured evidence and limitations. The existing services remain unchanged until opted in.
+| Capability | What the engine actually does |
+| --- | --- |
+| Self-directed experimentation | Selects typed questions in affine dynamics, modular permutations, prime gaps and sorting. |
+| Cognitive collaboration | Optional planner and critic agree on bounded connected experiment graphs; a trusted controller validates and admits them. |
+| Coding laboratory | Creates candidates for six programming challenges, runs them only in a restricted Docker container and checks separate holdouts. |
+| Evidence research | Builds dossiers with citation identifiers and local source provenance; optional OpenAlex metadata lookup is explicitly enabled. |
+| Knowledge accumulation | Recalls sealed finite observations, counterexamples and experiment lineage; proposes bounded follow-ups. |
+| Autonomous invention | Establishes a baseline, searches for shorter comparator networks, replicates results and exports software; optional isolated source holdouts. |
+| Continuous operations | Durable task recovery, quota and storage pauses, graceful signals, telemetry, local dashboard and verified restoration. |
 
 ## Quick start
 
-```bash
-python -m unittest discover -s tests -v
-python -m autogenesis --home habitat lab-check
-python -m autogenesis --home habitat run --cycles 30 --interval 0
-python -m autogenesis --home habitat status
-python -m autogenesis --home habitat audit
-```
-
-`lab-check` exits with code 2 if Docker or its image is missing. Other labs continue. On a dedicated Linux mini PC, install **Docker or rootless Docker**, pre-pull `python:3.11-alpine` manually and verify the sandbox image is present:
+**Requirements:** Python 3.11 or newer, Git (for a source checkout), writable habitat directory. Linux is the deployment target. Docker and Gemini are optional; the example below uses neither.
 
 ```bash
-docker image pull python:3.11-alpine
-python -m autogenesis --home habitat lab-check
+git clone https://github.com/SaridakisStamatisChristos/AutogenousAgent.git
+cd AutogenousAgent
+python3 -m unittest discover -s tests -q
+python3 -m autogenesis --home habitat run --managed --cognitive --knowledge --invention --no-coding --cycles 50 --interval 0 --max-experiments 20
+python3 -m autogenesis --home habitat audit
 ```
 
-The coding laboratory **never falls back to executing generated Python on the host**. For explicitly collecting source proposals without a sandbox in the original single-goal mode, use `run --propose-code-without-sandbox`: such goals cannot become verified without real sandbox verification. Cognitive plans exclude coding until the sandbox is ready.
-
-## Enable the Gemini fleet
+Run the complete bounded research pipeline continuously:
 
 ```bash
-cp config/models.example.json config/models.user.json
-# Edit each model's RPM / TPM / RPD to match your actual AI Studio project.
-# Ensure your project is unbilled, verify free-tier model availability,
-# then set free_tier_confirmed=true in the USER configuration.
-export GEMINI_API_KEY='YOUR_PRIVATE_KEY'
-python -m autogenesis --home habitat model-plan --gemini-config config/models.user.json --task coding
-python -m autogenesis --home habitat model-limits --gemini-config config/models.user.json
-python -m autogenesis --home habitat run --gemini-config config/models.user.json --cycles 25 --interval 5
+python3 -m autogenesis --home habitat run \
+  --managed --forever --interval 60 --daily-limit 100 \
+  --cognitive --knowledge --invention --no-coding
 ```
 
-To run continuously on a dedicated mini PC:
+`--forever` removes the implicit lifetime limit, **not** daily, provider, queue or storage constraints. Use `Ctrl+C` for a cooperative stop between cycles. An explicit `--max-experiments` is a lifetime goal cap for the habitat, not an additional allowance for every launch.
+
+### Monitor the research habitat
+
+In another terminal, from the same checkout and with the same home:
 
 ```bash
-python -m autogenesis --home habitat run --gemini-config config/models.user.json \
-  --forever --interval 60 --daily-limit 100
+python3 -m autogenesis --home habitat health
+python3 -m autogenesis --home habitat dashboard --serve --port 8765
 ```
 
-In v0.5, `--forever` has no implicit lifetime experiment cap; an explicit `--max-experiments N` is still enforced. Daily limits, model quotas and the configurable free-space reserve (`--min-free-mib`, default 128) remain enforced. The in-memory history is bounded to the last 256 cycles in forever mode.
+Open <http://127.0.0.1:8765/> on the host. The dashboard reads advisory telemetry only and cannot execute commands. Use an authenticated SSH tunnel for remote viewing; never expose this unauthenticated dashboard to a network. Stop the engine before commands that open the evidence database, including `audit`, `queue`, `status`, and invention inspection/export. [Operations handbook →](docs/OPERATIONS.md) · [Actual dashboard screenshot](docs/assets/dashboard.jpg)
 
-No API keys belong in JSON, artifacts or Git. **Confirm the Google project is not billed** before enabling the model fleet. The program's quota counters are **not** authoritative Google meters and cannot guarantee zero charges on a billable project. Verify model IDs, access and quotas with AI Studio or the metadata CLI; documented capacities do not imply account access.
+### Optional Gemini fleet
 
-For optional literature metadata/abstract retrieval, add `--research-network --research-daily-lookups 20`. Requests go only to the fixed OpenAlex endpoint, with a local persisted quota and no OpenAlex API key. The default is **offline**. Online metadata is not equivalent to reading or independently validating complete papers.
-
-## Commands and controls
-
-```text
-run                     autonomous experimentation loop
-models                  fleet quotas, model utilization and cooldowns
-model-plan              preview actual requested output token budgets
-model-limits            read provider maximum output capacities; --sync creates backup
-status                  inspect active roles, goals, pending work and ledger
-report                  write derived digest in habitat/reports/latest.md
-audit                   verify ledger, state, scheduler, cognitive journal and knowledge index
-cognitive-history       inspect bounded role/round journal pages
-knowledge-search        retrieve indexed concept records with source seals
-hypotheses              inspect hypotheses or paginated finite assessments
-knowledge-lineage       inspect prerequisite and knowledge reuse edges
-knowledge-failures      inspect durable operational failure history
-archive                 create an offline verified habitat snapshot
-check-archive           verify a snapshot without changing it
-lab-check               report container availability; execute no generated code
-```
-
-Run flags: `--no-coding`, `--coding-image`, `--propose-code-without-sandbox`, `--research-network`, `--research-daily-lookups`, plus the v0.3.3 fleet, Ollama and experiment-budget flags. Help: `python -m autogenesis run --help`. `--home` is a **global argument** that must precede the subcommand.
-
-## v0.5 core assurance and storage lifecycle
-
-The engine acquires a process-exclusive habitat lock before recovery. Never delete the lock database while an engine is operating. Goal transitions and their ledger events commit atomically; legacy v0.4 habitats migrate in place after their old event chain is checked. Back up the habitat before upgrading. Existing historical state is sealed at migration time; historical corruption that the original ledger could not detect cannot be retroactively disproved.
-
-Stop the engine before making an archive. Choose a new destination outside the habitat:
+Copy `config/models.example.json` to `config/models.user.json`. Review actual model IDs, availability, per-model and project limits, confirm the project is unbilled and free-tier eligible, and set `free_tier_confirmed` only after that confirmation. Supply `GEMINI_API_KEY` through a private environment or service file, never Git. Preview the local routing plan:
 
 ```bash
-python -m autogenesis --home habitat archive --destination backups/habitat-v05
-python -m autogenesis check-archive --source backups/habitat-v05
+python3 -m autogenesis --home habitat model-plan --gemini-config config/models.user.json --task coding
 ```
 
-The snapshot contains the SQLite database, retained coding/research artifacts and reports, plus a hash manifest. Restore by copying the verified snapshot into a new habitat directory (omit `manifest.json` from the writable copy if desired). Do not reopen the archive itself as a live habitat. Archive operations never prune source evidence; the free-space guard stops new cycles before the configured reserve is crossed, but is not a hard filesystem quota. Use OS quotas and storage monitoring for additional protection. See [Campaign A assurance](docs/CAMPAIGN_A.md).
+Add `--gemini-config config/models.user.json` to the managed run above. The existing durable quota ledger accounts for failed and uncertain calls too; local counts are not Google billing meters. Do not share one project across independent habitats without a central quota coordinator. [Fleet configuration →](docs/GEMINI_FLEET.md) · [Live-provider acceptance gate →](docs/CAMPAIGN_C.md)
 
-## Evidence distinctions
+### Optional coding laboratory
 
-| Outcome | Meaning |
-|---|---|
-| `verified` | Independent finite numerical check or coding hidden test batch passed; no general proof claimed |
-| `evidence_checked` | Research dossier's citations, recorded local source snapshots and hash passed structural checks; *no semantic/scientific fact-check* |
-| `needs_verification` | Finished work awaiting independently checked evidence |
-| `blocked` | Execution not possible under current boundaries (e.g., sandbox/evidence missing) |
-| `rejected` | Failed tests, invalid proposal, or interrupted goal |
+Review a trusted image and rootless Docker on an isolated Linux host. The default image is `python:3.11-alpine`; it must already be present (the engine never pulls it). After configuring Docker and confirming its isolation:
 
-`evidence_checked` is intentionally separate from `verified` so bibliography consistency is never confused with scientific truth. A generated research claim may remain wrong despite valid citations; independent primary-source review is required for publication-quality conclusions.
+```bash
+python3 -m autogenesis --home habitat lab-check
+```
 
-## Security and limitations
+Only then remove `--no-coding` from the reviewed run. Generated source is never executed on the host. An unavailable sandbox blocks execution rather than disabling isolation. [Coding lab →](docs/CODING_LAB.md) · [Threat model →](docs/THREAT_MODEL.md)
 
-- Docker is a security-critical dependency: prefer a **disposable dedicated machine with rootless Docker**, a pinned trusted image, and no sensitive credentials accessible to the Docker daemon. Docker socket membership can confer host-level privileges. The orchestrator does not pass API keys or environment secrets into the candidate container.
-- Each coding candidate is parsed on the host but **never evaluated or imported there**. It is run with no network, read-only mounts, no additional Linux capabilities, a non-root identity, and CPU, memory, process, time and output limits. The static syntax filter is **not** itself a security sandbox.
-- The Docker image must already exist locally (`--pull=never`); the agent does not pull images or install packages. The local regression suite uses a mock execution adapter when Docker is unavailable. Hosted CI separately exercises trusted fixtures in real Docker containers; this is not proof of containment or validation of rootless Docker on your target machine.
-- All research network access is opt-in, sourced from an allowlisted endpoint; metadata or abstracts should be treated as untrusted material. Research output is not a replacement for expert review.
-- Reusing a single Google project across several machines with separate SQLite habitats requires an external central quota coordinator. This package enforces only limits recorded in its own habitat.
-- Autonomous experiments use a bounded list of domain families, not a self-generated unrestricted tool ecosystem. Model-created source never patches the trusted kernel or deploys itself.
+## Evidence, not just output
 
-## Directory map
+| Outcome | Interpretation |
+| --- | --- |
+| `verified` | Finite numerical oracle or independent coding tests passed; not a universal proof. |
+| `evidence_checked` | Dossier citations, local snapshots and artifact digest passed structural checks; not scientific fact-checking. |
+| `needs_verification` | Work awaits independent verification. |
+| `blocked` | Required capability or evidence unavailable. |
+| `rejected` | Verification failed, proposal invalid, or recovery could not safely resume. |
 
-| Component | Purpose |
-|---|---|
-| `autogenesis/coding.py` | Challenge specifications, trusted oracle, static gate, Docker execution, hidden tests |
-| `autogenesis/research.py` | Local and optional OpenAlex evidence, synthesis, citation validation, dossier persistence |
-| `autogenesis/engine.py` | Self-generated goal selection, lab scheduling, specialist roles, independent verification |
-| `autogenesis/fleet.py` | Gemini model selection, task-specific output targets, local quota accounting |
-| `autogenesis/inference.py` | Gemini client and legacy routing |
-| `autogenesis/store.py` | SQLite state, hash-ledger, cloud and research lookup reservations |
-| `config/models.example.json` | Nine customizable per-model profiles |
-| `docs/CODING_LAB.md` | Threat model, setup and verification criteria |
-| `docs/RESEARCH_LAB.md` | Scope, evidence labels and network behavior |
-| `docs/VERIFICATION_v040.md` | Test matrix and exercised limitations |
+The first invention domain is bounded sorting-network search. A measured comparator-count reduction is relative to the implemented baseline, not a claim of novelty or global optimality. Research cannot grant itself new execution privileges, alter the trusted orchestrator, install arbitrary tools or publish/deploy automatically.
 
-The `habitat` directory is persistent state and should not be copied into source control. No external deployment, PR creation, or unbounded cloud inference occurs without explicit configuration.
+## Engineering journey
+
+![Regression suite from 94 tests in v0.4 to 269 in v1.0](docs/assets/campaigns.svg)
+
+| Campaign | Version | Delivered | Evidence |
+| --- | --- | --- | --- |
+| A | 0.5 | Core repair, transactional evidence, strict checks | [Report](docs/CAMPAIGN_A.md) · [PR #1](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/1) |
+| B | 0.6 | Durable scheduling and recovery | [Report](docs/CAMPAIGN_B.md) · [PR #2](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/2) |
+| C | 0.7 | Cognitive planner/critic and adaptive routing | [Report](docs/CAMPAIGN_C.md) · [PR #3](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/3) |
+| D | 0.8 | Knowledge graph, hypotheses and recall | [Report](docs/CAMPAIGN_D.md) · [PR #4](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/4) |
+| E | 0.9 | Bounded algorithm invention and replication | [Report](docs/CAMPAIGN_E.md) · [PR #5](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/5) |
+| F | 1.0 | Managed operation, monitoring and recovery | [Report](docs/CAMPAIGN_F.md) · [PR #6](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/6) |
+
+## Documentation map
+
+| Guide | Purpose |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | Runtime components, trust boundaries, data flow and state machine. |
+| [Operations handbook](docs/OPERATIONS.md) | Daily use, CLI reference, service monitoring, backups and troubleshooting. |
+| [Deployment](docs/DEPLOYMENT.md) | Linux mini-PC and systemd configuration, upgrades and rollback. |
+| [Gemini fleet](docs/GEMINI_FLEET.md) | Model profiles, routing, provider budgets and accounting. |
+| [Coding](docs/CODING_LAB.md) / [Research](docs/RESEARCH_LAB.md) | Laboratory contracts and evidence limits. |
+| [Knowledge](docs/CAMPAIGN_D.md) / [Invention](docs/CAMPAIGN_E.md) | Hypotheses, recall, research projects and approval gates. |
+| [Verification](docs/VERIFICATION.md) / [Threat model](docs/THREAT_MODEL.md) | Reproducible checks, observed results and known risks. |
+| [Master specification](docs/MASTER_SPEC.md) / [Roadmap](docs/ROADMAP.md) | Historical design vision and remaining research objectives. |
+| [Engineering archive](docs/README_v100_ENGINEERING_ARCHIVE.md) | Previous detailed README retained for reference. |
+
+## Verification and release status
+
+v1.0 is a **bounded research release suitable for controlled deployment**, not production-proven infrastructure or general intelligence. Hosted CI passed 269 tests on each of Python 3.11–3.13, real Docker trusted fixtures, build and clean wheel installation. The finite offline endurance and restore trials passed; the target machine, live Gemini credentials and weeks-long uptime are separate operator acceptance gates. [Detailed acceptance record](docs/VERIFICATION.md).
+
+Source is released under the [MIT license](LICENSE). Keep `habitat/`, model keys, user configuration, snapshots and generated sensitive research outside Git.
