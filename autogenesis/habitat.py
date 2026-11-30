@@ -127,7 +127,7 @@ def archive_habitat(home: Path, destination: Path) -> Path:
         from .portfolio import CONTROL,control
         src=home/CONTROL
         if src.exists() or src.is_symlink():
-            if src.is_symlink() or not src.is_file():raise ValueError('invalid admission control file')
+            if src.is_symlink() or not src.is_file() or not control(home)['valid']:raise ValueError('invalid admission control file')
             shutil.copyfile(src,stage/CONTROL)
             if not control(stage)['valid']:raise ValueError('invalid admission control file')
         manifest = {'format':1,'files':{p.relative_to(stage).as_posix():digest_file(p) for p in snapshot_files(stage)}}

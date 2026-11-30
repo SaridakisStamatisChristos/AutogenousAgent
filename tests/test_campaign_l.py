@@ -116,6 +116,16 @@ class CampaignL(unittest.TestCase):
                 self.assertTrue(e.store.audit()[0],e.store.audit())
             finally:e.close()
 
+    def test_invention_continues_after_ordinary_cap(self):
+        prof=profile(('prime_gaps',1,1),('general_invention',100,4))
+        with TemporaryDirectory() as tmp:
+            e=engine(Path(tmp),prof,limit=5)
+            try:
+                drain(e,5)
+                self.assertEqual(e.store.counts_by_family(),{'prime_gaps':1,'general_invention':4})
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+
     def test_approved_composition_obeys_profile_cap(self):
         prof=profile(('prime_gaps',1,None),('composed_lab',1,1))
         with TemporaryDirectory() as tmp:

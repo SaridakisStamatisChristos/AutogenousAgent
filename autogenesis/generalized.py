@@ -9,7 +9,7 @@ def eligible(engine):
     if not cfg.generalized_invention or any(store.scheduler.active_family(f) for f in J_FAMILIES):return ()
     last=store.db.execute("SELECT COALESCE(MAX(id),0) FROM goals WHERE family IN ('general_invention','software_invention')").fetchone()[0]
     latest=store.db.execute('SELECT COALESCE(MAX(id),0) FROM goals').fetchone()[0]
-    if last and latest-last<2:return ()
+    if last and latest-last<2 and (cfg.portfolio is None or engine._families()):return ()
     if store.scheduler.active_count()+2>cfg.max_pending_tasks:return ()
     if cfg.max_experiments is not None and store.count()>=cfg.max_experiments:return ()
     if store.today_count()>=cfg.daily_experiment_limit:return ()
