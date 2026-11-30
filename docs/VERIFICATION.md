@@ -85,3 +85,7 @@ The inherited assurance jobs remain mandatory. Campaign G adds the expansion sui
 ## Campaign K evidence
 
 [Campaign K](CAMPAIGN_K.md) maps typed schema, independent fixture and mutation review, digest-bound authorization, isolated canary and hidden checks, quarantine, owner-lock/crash recovery, actual v1.4 migration and benchmark to acceptance gates. [PR #14](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/14) contains exact-head CI and raw evidence. The K worker executes trusted code only; no untrusted host execution or novel operator installation.
+
+## v2.0 unified acceptance
+
+The authoritative v2.0 capability matrix, measured resource results, matched-budget comparison and six historical migration paths are in [Campaign L](CAMPAIGN_L.md). Earlier sections are historical records, not v2.0 claims. See [PR #15](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/15) for exact-head and merge verification.

@@ -2,7 +2,7 @@
 
 <img src="docs/assets/banner.svg" alt="AUTOGENESIS — autonomous research and invention engine" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-1.5.0-2563eb)](docs/CAMPAIGN_K.md)
+[![Version](https://img.shields.io/badge/version-2.0.0-2563eb)](docs/CAMPAIGN_L.md)
 [![CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
@@ -18,9 +18,9 @@ AUTOGENESIS selects its own bounded research questions, executes connected exper
 
 ## At a glance
 
-| 334 inherited tests preserved; 347 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| 347 inherited tests preserved; 360 in v2.0 | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
 | :---: | :---: | :---: | :---: |
-| Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 5 processes | Standard-library Python + SQLite |
+| Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 7 processes | Standard-library Python + SQLite |
 
 These are recorded acceptance results, not live service statistics. Campaign H adds fifteen scientific families to the sixteen inherited families, with independent checks and method-specific uncertainty. [Evidence, CI logs and limitations →](docs/VERIFICATION.md)
 
@@ -193,3 +193,16 @@ Enable `--generalized-invention --cognitive --knowledge` for bounded autonomous 
 [Implementation and evidence](docs/CAMPAIGN_K.md) · [PR #14](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/14).
 
 Enable `--lab-synthesis --cognitive --knowledge` for inert declarative proposals. The system proposes bounded graph compositions, validates typed units and operator identities, and runs an independent preflight; it cannot approve or activate a laboratory. Use the stopped-owner `lab-synthesis` CLI to inspect, export, approve a digest and run budget, activate only after an independently checked canary, disable or retire, and replay historical runs. Unknown operators remain inert development specifications. `--lab-synthesis-model` is optional and uses the existing quota router; the default is procedural. No unrestricted code installation, shell execution from model text or automatic privilege expansion.
+
+## v2.0 — Unified research orchestration
+
+Campaign L connects the existing research, invention and approved-composition workflows through an operator-owned portfolio. Start offline with the versioned profile:
+
+```bash
+python -m autogenesis portfolio schema > portfolio.json
+python -m autogenesis portfolio validate --file portfolio.json
+python -m autogenesis --home habitat run --profile portfolio.json --managed --no-coding --max-experiments 100 --cycles 2000 --interval 0
+python -m autogenesis --home habitat portfolio status
+```
+
+Profiles configure family eligibility, relative weights and lifetime per-family caps without changing authority or provider quotas. Composition runs still need explicit approvals. See the [v2.0 release record](docs/CAMPAIGN_L.md) for measured results, migration, rollback and limitations.
