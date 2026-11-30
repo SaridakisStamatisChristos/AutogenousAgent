@@ -51,10 +51,23 @@ def cpu_gate(root,cpp_image=None,python_image=None,require_arch=None):
     # if an accelerator were visible in the environment.
     require(p.gpu_visibility!="observed","CPU-only CI unexpectedly has an observed NVIDIA GPU")
     pol=hb.Policy("cpu",cpp_image=cpp_image)
-    result=hardware_cli.benchmark(root,pol,3)
+    from scripts.docker_diagnostics import diagnostic
+    with diagnostic(hb):
+        result=hardware_cli.benchmark(root,pol,3)
     require(result["cuda_physical_qualification"]=="UNVERIFIED","mocked/absent GPU became verified")
     require(result["observed_cuda_crossover_items"] is None,"invented GPU crossover")
-    require(all(r["state"]=="verified" for r in result["rows"]),"real CPU benchmark failed")
+    if any(r["state"]!="verified" for r in result["rows"]):
+        failures=[]
+        for row in result["rows"]:
+            if row["state"]=="verified":continue
+            for phase,record in [("warmup",row["warmup"]),*((f"trial-{i}",r) for i,r in enumerate(row["trials"]))]:
+                if record["state"]!="verified":
+                    failures.append({"phase":phase,"backend":row["backend"],"n":row["task"]["n"],
+                        "state":record["state"],"selection":record["selection"],
+                        "capability":record["capabilities"].get(row["backend"]),
+                        "attempts":record["attempts"]})
+        write(root/"cpu-evidence.json",result)
+        raise RuntimeError("real CPU benchmark failed: "+json.dumps(failures,allow_nan=False))
     for row in result["rows"]:
         require(row["end_to_end"]["p50_ns"]>0 and row["end_to_end"]["p95_ns"]>0,"invalid timing")
         require(all(he.verify_record(x) for x in row["trials"]),"benchmark evidence mismatch")
