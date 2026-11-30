@@ -1,21 +1,67 @@
-# AUTOGENESIS v0.3 — Verification Record
+# Verification — v1.0 acceptance record
 
-**Date:** 2026-11-09. **Scope:** offline software verification only.
+[Home](../README.md) · [Architecture](ARCHITECTURE.md) · [Operations](OPERATIONS.md)
 
-- 46 `unittest` tests passing (28 original v0.2 regression tests plus 18 v0.3 tests).
-- Autonomous engine integrates the configurable Gemini fleet and can continue independently when all cloud models are unavailable.
-- Inspected nine user-supplied model profiles, strict configuration validation, default refusal without free-tier confirmation, and absence of hard-coded keys.
-- Tested automatic routing for simple and complex questions, per-model and shared project quotas (RPD/RPM/TPM), across-process persistent state (via a reopened SQLite connection), Pacific reset behavior, failed-call quota accounting and cooldown, fallback on 429, disabled models, and Gemma response parsing.
-- Tested the engine with a **mock** Gemini fleet in the complete local cycle; verified resulting SQLite hash-linked event chain.
-- Offline 12-cycle process: 12 computational experiments, 10 verified, 2 awaiting independent verification, 3 specialist roles (preprogrammed), and 52 valid hash-linked event records. **Zero external requests.**
-- CLI `models` command prints detailed local usage/caps and requires no key/network.
+**Disposition:** v1.0 implementation and finite CI assurance passed. Controlled deployment is appropriate after operator-specific checks. Production-proven operation, live Gemini interoperability and scientific novelty are not established by this record.
 
-### Unverified boundaries
+**Evidence anchor:** [Campaign F PR #6](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/6), tested head `6d45514c97cd7b8d7b10f6e7a684080bcdfac603`, merged commit [`8e0ab6d`](https://github.com/SaridakisStamatisChristos/AutogenousAgent/commit/8e0ab6def8f90e365002337e916a2588a53a0468). The v1.0 post-merge comparison found no content differences from the tested head. These results refer to the implementation release, not to an arbitrary later revision.
 
-- **No live Gemini call** or free-tier billing/account validation (credentials unavailable).
-- No direct comparison against Google AI Studio's real-time API usage counters.
-- Estimated token reservation may differ from Google's actual input TPM; provider quotas are authoritative.
-- Autonomous coding, general researcher agents, unbounded agent evolution, long-horizon model selection quality, and multi-host quota coordination are **not** implemented.
-- The implementation does not certify zero billing risk on Google projects with billing enabled.
+![Regression suite growth](assets/campaigns.svg)
 
-**Disposition:** PASS for offline control logic; UNVERIFIED for real provider interoperability and account-specific quotas.
+## 1. Hosted acceptance matrix
+
+[CI run 46403145149](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46403145149) completed successfully on 30 November 2026. All four jobs passed.
+
+| Gate | Recorded evidence |
+| --- | --- |
+| Python 3.11 | 269/269 regression tests; full CLI, audit, restore, wheel and installed-wheel checks |
+| Python 3.12 | 269/269; same checks |
+| Python 3.13 | 269/269; same checks |
+| Real Docker | 410 trusted-seed oracle cases in 12 original containers; type confusion and output flooding rejected; scheduler, cognitive, knowledge, invention and managed restart fixtures |
+| Invention source | 96 isolated source holdouts in the Docker job |
+| Multi-process endurance | 100 goals / 200 tasks per Python job; verified snapshot restore |
+| Distribution | Three wheel artifacts uploaded; installed package executed and audited |
+| Source / systemd | SHA-256 manifest, compilation, static unit verification |
+
+807 hosted regression executions are the same 269-test suite on three interpreters, not 807 distinct tests. Docker trusted fixtures are not a proof of containment of arbitrary malicious code. Static systemd verification is not a running systemd deployment.
+
+## 2. Local finite endurance
+
+The release candidate completed a five-process 1,000-goal offline run, with no live model calls. All 2,000 scheduler tasks succeeded; 967 finite observations were independently verified and 33 dossiers were structurally evidence-checked. No rejected, blocked or pending goals remained. The run produced 470 cognitive rounds, 32 invention projects and 19,787 ledger events.
+
+![Finite endurance outcome and recovery](assets/endurance.svg)
+
+The combined command timed out during archive creation. The archive, verification, restore and restored-ledger comparison were executed separately and passed; this distinction is retained in the evidence record. The original/restored ledger prefix digest matched exactly. Final process peak RSS was 104,656,896 bytes (99.81 MiB), not a bound for every host or workload. See [Campaign F](CAMPAIGN_F.md) for precise timings, environment, digest and migration counts.
+
+The separate four-process 100-goal run passed end to end; the same repeatable gate is executed in CI. Actual v0.9 migration preserved all 40 goals, 80 tasks, 60 dependencies, 803 events and three historical simulated provider reservations, then continued to 60 goals and 1,203 events with verified restoration.
+
+## 3. Reproduce
+
+From a source checkout, using Python 3.11–3.13 on Linux:
+
+```bash
+sha256sum -c CHECKSUMS.sha256
+python3 -m compileall -q autogenesis scripts tests
+python3 -m unittest discover -s tests -v
+python3 -m scripts.operation_endurance --root /tmp/autogenesis-endurance-new --goals 100 --rounds 4
+python3 -m pip wheel --no-deps . --wheel-dir dist
+```
+
+Choose a new writable endurance root for every run. The endurance script exercises offline managed operation and snapshot restoration; it does not use Gemini or execute generated source. For the real Docker gate, review and pre-pull the trusted image on the isolated target, run `python3 -m autogenesis lab-check`, then `python3 -m scripts.docker_smoke`. The test script is intended for trusted fixture execution only. No API credentials are required by the CI workflow.
+
+## 4. Claim ledger
+
+| Claim | Evidence state | Scope |
+| --- | --- | --- |
+| Bounded offline autonomous research | Verified | Regression and finite endurance workloads |
+| Persistent task and evidence recovery | Verified | Process interruptions, restart, migration, snapshot replay |
+| Strict model contracts and local reservation accounting | Verified with mocked provider | Actual request adapter exercised with mocked transport; no live Gemini |
+| Comparator-network improvements | Verified relative to baseline | Finite exact comparator cost; no global optimality or novelty claim |
+| Isolated fixture verification | Verified in hosted Docker | Trusted fixtures; target rootless Docker and full threat containment not established |
+| Linux service configuration | Static verification | Actual target systemd start/stop and physical operation unverified |
+| Weeks-long uptime and billing eligibility | Unverified | Requires dedicated host, reviewed account and observation |
+| Scientific fact-checking, AGI or SOTA | Not claimed | Structural citations and bounded computations do not establish these claims |
+
+## 5. Evidence archive
+
+The historical records are retained rather than rewritten: [v0.3](VERIFICATION_v030.md), [v0.3.3](VERIFICATION_v033.md), [v0.4](VERIFICATION_v040.md). Campaign reports retain detailed contracts, acceptance criteria and failure/repair evidence: [A](CAMPAIGN_A.md), [B](CAMPAIGN_B.md), [C](CAMPAIGN_C.md), [D](CAMPAIGN_D.md), [E](CAMPAIGN_E.md), [F](CAMPAIGN_F.md). See the [CI workflow](../.github/workflows/ci.yml) and [threat model](THREAT_MODEL.md).

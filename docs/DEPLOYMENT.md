@@ -1,6 +1,12 @@
 # Mini-PC deployment guide (Linux)
 
-This setup does not require a cloud service or paid model API. AUTOGENESIS v0.1 can perform its bounded internal research without inference. A locally installed Ollama model is optional.
+[Home](../README.md) · [Operator handbook](OPERATIONS.md) · [Verification](VERIFICATION.md)
+
+![Deployment recovery workflow](assets/recovery.svg)
+
+**Current release: v1.0.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
+
+This setup does not require a cloud service or paid model API. AUTOGENESIS can perform its bounded internal research without inference. A locally installed Ollama model is optional.
 
 ## Recommended deployment posture
 

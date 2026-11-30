@@ -1,0 +1,131 @@
+# Operator handbook
+
+[Home](../README.md) · [Architecture](ARCHITECTURE.md) · [Linux deployment](DEPLOYMENT.md) · [Verification](VERIFICATION.md)
+
+AUTOGENESIS v1.0 operates on a dedicated Linux host, with one authoritative writer for each habitat. This guide separates everyday monitoring from stopped-owner maintenance. Running a model is optional; the offline path is the safest first deployment.
+
+## 1. Operating modes
+
+| Mode | Flags (add to `run`) | Requirements |
+| --- | --- | --- |
+| Procedural research | `--no-coding` | Python 3.11+ |
+| Collaborative research | `--cognitive --no-coding` | Same; model optional |
+| Knowledge reuse | `--cognitive --knowledge --no-coding` | Same; historical finite observations |
+| Invention projects | `--cognitive --knowledge --invention --no-coding` | Same; deterministic search |
+| Managed continuous mode | `--managed --forever --interval 60 --daily-limit 100` | Add desired research flags and `--no-coding` unless Docker approved |
+| Gemini | `--gemini-config config/models.user.json` | Reviewed free-only project, key, networking and account-specific limits |
+| Ollama | `--ollama-model MODEL` | Running local model endpoint; no remote API necessary |
+| Coding enabled | Omit `--no-coding` | Reviewed rootless Docker, trusted pre-pulled image and restricted host |
+
+`--knowledge` requires `--cognitive`; `--invention` requires both. Defaults are conservative, not a promise of free cloud use. The example systemd units enable managed operation but leave these research modes opt-in. The offline unit also disables network access.
+
+## 2. First run, then continuous mode
+
+From the repository root, using a fresh `habitat` directory:
+
+```bash
+python3 -m autogenesis --home habitat run --managed --cognitive --knowledge --invention --no-coding --cycles 50 --interval 0 --max-experiments 20
+python3 -m autogenesis --home habitat audit
+python3 -m autogenesis --home habitat dashboard > dashboard.html
+```
+
+Open `dashboard.html` locally. For continuous operation (with no implicit lifetime goal cap):
+
+```bash
+python3 -m autogenesis --home habitat run --managed --forever --interval 60 --daily-limit 100 --cognitive --knowledge --invention --no-coding
+```
+
+Use `Ctrl+C` or systemd's `stop` to request cooperative shutdown between cycles. Already admitted tasks remain recoverable if interrupted. An explicit lifetime cap applies to all goals in that habitat, not per launch. Finite cycle counts count engine cycles, not guaranteed experiments. Daily limits reset at UTC midnight; Gemini fleet accounting uses Pacific day boundaries. Offline fallback may continue after provider quotas are exhausted.
+
+## 3. Monitoring
+
+These two commands read only the heartbeat and may run alongside the engine:
+
+```bash
+python3 -m autogenesis --home habitat health
+python3 -m autogenesis --home habitat dashboard --serve --port 8765
+```
+
+![Actual v1.0 offline dashboard captured from a finite smoke run](assets/dashboard.jpg)
+
+*Actual dashboard from a completed finite offline run in the documentation test environment, not a mockup or a live deployment. A completed heartbeat is not an active-service readiness result.*
+
+| Status / signal | Meaning | Operator action |
+| --- | --- | --- |
+| Fresh active heartbeat | Recent supervisor observation | Compare with actual process/service state. |
+| Daily pause | Daily experiment allowance reached | Wait for UTC reset; do not reset ledger or raise quotas automatically. |
+| Storage pause | Configured free-space reserve crossed | Add capacity or move verified archives; preserve evidence. |
+| Capability pause | Required sandbox unavailable | Review daemon/image access; never execute candidates on host. |
+| Idle | No eligible work or retry delay | Inspect after a controlled stop; allow backoff. |
+| Completed / stopped | Finite completion or cooperative stop | Expected when requested; not active. |
+| Stale / unknown / failed | Missing, outdated, invalid or failed telemetry | Check service logs and process state, then stop and audit. |
+
+`health` returns 0 for fresh active telemetry, 2 otherwise. `health --require-ready` also returns 2 during reported operational pauses. A fresh heartbeat does not authenticate a process or prove live-provider readiness. A long legitimate cycle may exceed the default 120-second staleness threshold; a killed process may briefly appear fresh. Compare with systemd. The dashboard binds only to `127.0.0.1`; it has no authentication and exposes only `/` and `/status.json`. Use a trusted dedicated host or authenticated SSH tunnel, never a public bind or reverse proxy.
+
+## 4. CLI reference
+
+All commands use `python3 -m autogenesis --home HABITAT COMMAND ...`. The global `--home` precedes the command. The help flag is authoritative: `python3 -m autogenesis run --help`.
+
+| Command | Purpose |
+| --- | --- |
+| `run` | Launch autonomous research; finite or continuous. |
+| `health [--require-ready]` | Read-only heartbeat, safe alongside engine. |
+| `dashboard [--serve --port 8765]` | Render local HTML or serve read-only telemetry. |
+| `status` / `report` / `audit` | Inspect state, write a digest, verify durable evidence. |
+| `queue --all --limit 50 --after 0` | Bounded task history and dependencies. |
+| `cognitive-history --limit 20` | Bounded planner/critic journal. |
+| `knowledge-search 'modular counterexamples' --limit 10` | Indexed finite evidence. |
+| `hypotheses [--id ID]` | Registry and bounded assessments. |
+| `knowledge-lineage GOAL_ID` / `knowledge-failures` | Provenance and durable failure history. |
+| `invention-projects` / `invention-extensions` | Inspect project and proposed extension records. |
+| `invention-approve PROJECT_ID` | Explicit one-use approval of a bounded extension. |
+| `invention-export PROJECT_ID` | Export replicated software to stdout. |
+| `invention-check-source PROJECT_ID` | Verify rendered source using isolated holdouts (Docker required). |
+| `models --gemini-config PATH` | Local reservations, limits and cooldowns. |
+| `model-plan --gemini-config PATH --task coding` | Offline preview of request ceilings. |
+| `model-limits --gemini-config PATH` | Opt-in provider metadata; `--sync` updates only after validated results and makes backup. |
+| `lab-check` | Check required sandbox capabilities without running untrusted source. |
+| `archive --destination NEW_PATH` | Create verified stopped-owner snapshot. |
+| `check-archive --source SNAPSHOT` | Validate snapshot. |
+| `restore --source SNAPSHOT` | Restore into the new path supplied as global `--home`. |
+
+Conservative rule: stop the engine before all database-opening commands other than the two heartbeat-only monitors. Inspection can initialize compatible schema or run an integrity audit. `model-plan` and `models` inspect local state; `model-limits` contacts the provider and is not an offline check.
+
+### Important controls
+
+| Control | Default / contract |
+| --- | --- |
+| `--daily-limit` | 100 experiments per UTC day. |
+| `--max-experiments` | Finite default 500; no implicit cap with `--forever`. |
+| `--max-pending-tasks` | 64; allowed 2–4096. |
+| `--task-max-attempts` | 3; allowed 1–10. |
+| `--min-free-mib` | 128 MiB reserve, not a hard filesystem quota. |
+| `--max-agents` | 6 logical roles, not worker processes. |
+| `--cognitive-max-steps` | 3, allowed 1–4. |
+| `--cognitive-call-budget` | 2, allowed 2–8, further capped by fleet. |
+| `--research-daily-lookups` | 20, only with `--research-network`. |
+| `--interval` | 0 seconds in CLI; managed forever adds a minimum delay; use a deliberate interval (e.g. 60). |
+
+## 5. Backup, recovery and upgrade
+
+![Backup and recovery workflow](assets/recovery.svg)
+
+Use unique destinations outside the active habitat. Stop the service and keep the original immutable backup and configuration separately; archives omit API keys and external model configuration.
+
+```bash
+python3 -m autogenesis --home habitat audit
+python3 -m autogenesis --home habitat archive --destination habitat-backup
+python3 -m autogenesis check-archive --source habitat-backup
+python3 -m autogenesis --home habitat-restored restore --source habitat-backup
+python3 -m autogenesis --home habitat-restored audit
+```
+
+Verify the restored copy offline before using it. Never overwrite an existing habitat or run an old restored reservation ledger against the same cloud project without reconciliation. Restore is a Linux-targeted, non-destructive operation; a snapshot is not the active database. Keep one authoritative quota ledger, do not mix writer versions, and never delete SQLite WAL or lock files while the engine is running. No automatic retention or evidence deletion is introduced. Use separate storage backups and an OS-level quota if needed.
+
+## 6. Routine checklist
+
+Before enabling continuous service: check power and cooling, target Python version, available disk, service identity and source permissions, then execute the offline smoke and audit. For cloud mode, confirm actual provider billing/model eligibility and run the [live-provider gate](CAMPAIGN_C.md); for coding mode, independently test rootless Docker on the target machine. Review daily limits and service CPU/memory constraints. Record the first week of storage growth and operational incidents rather than assuming a short trial proves long uptime.
+
+If a process fails, capture the logs, stop it, verify the existing habitat, and restart only if evidence integrity holds. If the audit fails, preserve the affected habitat and restore a verified snapshot into a separate directory; do not edit the evidence ledger to make it pass.
+
+[Deployment and service templates](DEPLOYMENT.md) · [Operational contracts](CAMPAIGN_F.md) · [Security limitations](THREAT_MODEL.md)

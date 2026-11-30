@@ -1,5 +1,7 @@
 # AUTOGENESIS — Master design specification
 
+> Historical research vision (v0.1). For implemented v1.0 components, see [current architecture](ARCHITECTURE.md), [verification](VERIFICATION.md) and [roadmap](ROADMAP.md). The original proposed goals and historical state labels below are preserved.
+
 **Status:** v0.1 prototype implemented; subsequent capabilities described below are research goals, not existing functionality.  
 **Paradigm:** Open-ended, self-directed, evidence-calibrated multi-agent computation.  
 **Core premise:** Autonomy means that no human needs to pick the next question. It does **not** mean permissionless access to the host or internet.
