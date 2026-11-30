@@ -222,3 +222,95 @@ os._exit(17)
     def test_weighted_input_rejects_bad_edges(self):
         for es in ([(0,1,-1)],[(0,1,True)],[(1,0,1)],[(0,1,10)],[(0,1,1),(0,1,2)]):
             with self.assertRaises(ValueError): g.weighted_result(2,es)
+
+    def test_registry_rejects_modified_descriptor(self):
+        from dataclasses import replace
+        lab=REGISTRY['graph_invariants']
+        for bad in (replace(lab,id='untrusted'),replace(lab,version=2),
+                    replace(lab,execute_hook=lambda p: {}),replace(lab,capabilities=('network',))):
+            with self.assertRaises(ValueError): build_registry([bad])
+
+    def test_model_plan_cannot_escape_typed_registry(self):
+        import json
+        from autogenesis.cognition import decode_plan
+        good={'version':1,'size':4,'seed':1,'shape':0}
+        for family,params in [('os.system',good),('graph_invariants',{**good,'size':17}),
+                              ('graph_invariants',{**good,'version':2}),
+                              ('graph_invariants',{**good,'seed':True}),
+                              ('graph_invariants',{**good,'source':'exec'})]:
+            raw=json.dumps({'steps':[{'family':family,'parameters':params,'after':[]}]})
+            with self.assertRaises(ValueError):
+                decode_plan(raw,allowed=NEW_FAMILIES,max_steps=2,exists=lambda *_:False)
+
+    def test_pending_family_limit_and_procedural_followup(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from autogenesis.config import Config
+        from autogenesis.engine import Autogenesis
+        from autogenesis.brains import assemble
+        with TemporaryDirectory() as tmp:
+            e=Autogenesis(Config(home=Path(tmp),enable_coding=False,enabled_labs=NEW_FAMILIES))
+            try:
+                a=e.store.agent('origin','generalist',1)
+                f='weighted_paths'
+                def candidate(i): return assemble(f,{'version':1,'size':4,'seed':i,'shape':0})
+                for i in range(3): e.schedule_candidate(i+1,a,candidate(i))
+                self.assertEqual(e.scheduler.active_family(f),6)
+                from autogenesis.cognition import CognitiveRuntime
+                plan=CognitiveRuntime(e)._fallback((f,),2,first=candidate(10))
+                self.assertEqual(len(plan),1)
+                e.schedule_candidate(5,a,candidate(11))
+                with self.assertRaises(RuntimeError): e.schedule_candidate(6,a,candidate(12))
+                self.assertNotIn(f,e._families())
+                self.assertIn('graph_invariants',e._families())
+                self.assertTrue(e.store.audit()[0])
+            finally: e.close()
+
+    def test_crash_during_expansion_admission_and_indexing(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import subprocess,sys,time
+        from unittest.mock import patch
+        from autogenesis.config import Config
+        from autogenesis.engine import Autogenesis
+        with TemporaryDirectory() as tmp:
+            for stage in ('admission','index'):
+                home=Path(tmp)/stage
+                script="""import os,sys
+from pathlib import Path
+from autogenesis.engine import Autogenesis
+from autogenesis.config import Config
+from autogenesis.brains import assemble
+e=Autogenesis(Config(home=Path(sys.argv[1]),enable_coding=False,enabled_labs=('weighted_paths',),max_experiments=1))
+a=e.store.agent('origin','generalist',1)
+candidate=assemble('weighted_paths',{'version':1,'size':6,'seed':17,'shape':6})
+if sys.argv[2]=='admission':
+    with e.store.atomic():
+        e.schedule_candidate(2,a,candidate)
+        os._exit(73)
+else:
+    e.schedule_candidate(2,a,candidate)
+    original=e.store.knowledge.refresh
+    def crash(row):
+        original(row)
+        if row['status']=='verified': os._exit(73)
+    e.store.knowledge.refresh=crash
+    for _ in range(20): e.cycle()
+"""
+                result=subprocess.run([sys.executable,'-c',script,str(home),stage],timeout=30)
+                self.assertEqual(result.returncode,73,stage)
+                e=Autogenesis(Config(home=home,enable_coding=False,max_experiments=1))
+                try:
+                    self.assertTrue(e.store.audit()[0],e.store.audit())
+                    if stage=='admission':
+                        self.assertEqual(e.store.count(),0)
+                        self.assertEqual(e.scheduler.counts(),{})
+                    else:
+                        self.assertEqual(e.store.count('verified'),0)
+                        future=time.time()+3600
+                        with patch('autogenesis.engine.time.time',return_value=future):
+                            for _ in range(10): e.cycle()
+                        self.assertEqual(e.store.count('verified'),1)
+                        self.assertEqual(e.scheduler.counts(),{'succeeded':2})
+                        self.assertTrue(e.store.audit()[0],e.store.audit())
+                finally: e.close()

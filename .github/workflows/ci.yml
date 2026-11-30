@@ -1,4 +1,4 @@
-name: Campaign F v1.0 assurance
+name: Campaign G v1.1 assurance
 on:
   push:
     branches: [main]
@@ -77,18 +77,19 @@ jobs:
         run: |
           python -m autogenesis labs list
           python -m autogenesis labs describe graph_invariants
+          python -m autogenesis labs replay graph_invariants --parameters '{"version":1,"size":5,"seed":19,"shape":6}'
           python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-expansion" --goals 100 --rounds 4 --expansion
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.0.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.1.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v1.0-wheel-py${{ matrix.python }}
-          path: ${{ runner.temp }}/wheels/autogenesis_research-1.0.0-*.whl
+          name: autogenesis-v1.1-wheel-py${{ matrix.python }}
+          path: ${{ runner.temp }}/wheels/autogenesis_research-1.1.0-*.whl
           if-no-files-found: error
   docker:
     name: Real Docker integration

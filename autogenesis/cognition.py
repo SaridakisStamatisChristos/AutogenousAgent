@@ -386,7 +386,11 @@ class CognitiveRuntime:
             variants = {'affine_period': ('increment', 1), 'modular_permutation': ('factor', 1),
                         'prime_gaps': ('limit', 100), 'sort_benchmark': ('pattern', 1)}
             if f in NEW_FAMILIES:
-                for q in REGISTRY[f].followups(p):
+                lab=REGISTRY[f]
+                if (self.engine.scheduler.active_family(f)+4>lab.pending_limit or
+                    self.engine._expansion_pending_cost()+4*lab.cost>EXPANSION_PENDING_COST_LIMIT):
+                    return tuple(plan)
+                for q in lab.followups(p):
                     if not self.store.exists(f,q):
                         plan.append(Step(assemble(f,q),(0,)))
                         break

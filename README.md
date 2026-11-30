@@ -2,7 +2,7 @@
 
 <img src="docs/assets/banner.svg" alt="AUTOGENESIS — autonomous research and invention engine" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-1.0.0-2563eb)](docs/CAMPAIGN_F.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-2563eb)](docs/CAMPAIGN_G.md)
 [![CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
@@ -18,11 +18,11 @@ AUTOGENESIS selects its own bounded research questions, executes connected exper
 
 ## At a glance
 
-| 269 regression tests | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| 269 inherited tests preserved | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
 | :---: | :---: | :---: | :---: |
 | Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 5 processes | Standard-library Python + SQLite |
 
-These are recorded v1.0 acceptance results, not live service statistics. [Evidence, CI logs and limitations →](docs/VERIFICATION.md)
+These are recorded acceptance results, not live service statistics. Campaign G adds nine opt-in laboratory families and their independent checks. [Evidence, CI logs and limitations →](docs/VERIFICATION.md)
 
 ## How it works
 
@@ -40,7 +40,7 @@ These are recorded v1.0 acceptance results, not live service statistics. [Eviden
 
 ## Current exploration scope
 
-AUTOGENESIS v1.0 explores bounded, verification-friendly research domains.
+AUTOGENESIS v1.1 explores bounded, verification-friendly research domains. The three expansion domains are opt-in.
 
 | Domain | What it explores |
 |---|---|
@@ -49,6 +49,9 @@ AUTOGENESIS v1.0 explores bounded, verification-friendly research domains.
 | Dynamical systems | Affine recurrences, cycle structure, periodicity |
 | Algorithms | Sorting behavior, exact correctness, reproducibility |
 | Algorithm invention | Comparator-network search and optimization |
+| Graph theory | Connectivity, bipartiteness, coloring (exact through 8 vertices), graph invariants, weighted and unweighted shortest-path witnesses |
+| Data structures | Heap/priority queue, disjoint sets, trie prefix queries, interval queries, independently checked traces and queue representation comparison |
+| Optimization | Bounded knapsack, constrained assignment, subset search, greedy/beam/branch-and-bound variants and exact reference gaps |
 | Software engineering | Code generation, sandboxed execution, independent checking |
 | Research synthesis | Evidence-based dossiers and source-grounded summaries |
 | Knowledge accumulation | Hypothesis support, contradiction, recall, follow-up work |
@@ -74,6 +77,16 @@ python3 -m autogenesis --home habitat run \
 ```
 
 `--forever` removes the implicit lifetime limit, **not** daily, provider, queue or storage constraints. Use `Ctrl+C` for a cooperative stop between cycles. An explicit `--max-experiments` is a lifetime goal cap for the habitat, not an additional allowance for every launch.
+
+### Enable the new computational laboratories
+
+```bash
+python3 -m autogenesis labs list
+python3 -m autogenesis labs describe graph_invariants
+python3 -m autogenesis --home habitat run --no-coding --cognitive --knowledge --all-expansion-labs --max-experiments 100 --cycles 500
+```
+
+Use repeatable `--lab FAMILY` for a smaller portfolio. Omit these flags to retain the legacy default. Already admitted tasks remain recoverable after opt-out. [Campaign G contracts and evidence](docs/CAMPAIGN_G.md).
 
 ### Monitor the research habitat
 
@@ -130,6 +143,7 @@ The first invention domain is bounded sorting-network search. A measured compara
 | D | 0.8 | Knowledge graph, hypotheses and recall | [Report](docs/CAMPAIGN_D.md) · [PR #4](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/4) |
 | E | 0.9 | Bounded algorithm invention and replication | [Report](docs/CAMPAIGN_E.md) · [PR #5](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/5) |
 | F | 1.0 | Managed operation, monitoring and recovery | [Report](docs/CAMPAIGN_F.md) · [PR #6](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/6) |
+| G | 1.1 | Extensible typed registry and three bounded computational domains | [Report](docs/CAMPAIGN_G.md) · [PR #9](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/9) |
 
 ## Documentation map
 
@@ -147,6 +161,6 @@ The first invention domain is bounded sorting-network search. A measured compara
 
 ## Verification and release status
 
-v1.0 is a **bounded research release suitable for controlled deployment**, not production-proven infrastructure or general intelligence. Hosted CI passed 269 tests on each of Python 3.11–3.13, real Docker trusted fixtures, build and clean wheel installation. The finite offline endurance and restore trials passed; the target machine, live Gemini credentials and weeks-long uptime are separate operator acceptance gates. [Detailed acceptance record](docs/VERIFICATION.md).
+v1.1 is a **bounded computational research expansion**, not production-proven infrastructure or general intelligence. Campaign G adds a separately verified mixed-domain migration/endurance gate; see its [acceptance record](docs/CAMPAIGN_G.md). The inherited v1.0 baseline remains: Hosted CI passed 269 tests on each of Python 3.11–3.13, real Docker trusted fixtures, build and clean wheel installation. The finite offline endurance and restore trials passed; the target machine, live Gemini credentials and weeks-long uptime are separate operator acceptance gates. [Detailed acceptance record](docs/VERIFICATION.md).
 
 Source is released under the [MIT license](LICENSE). Keep `habitat/`, model keys, user configuration, snapshots and generated sensitive research outside Git.

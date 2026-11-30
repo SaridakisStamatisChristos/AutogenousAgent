@@ -14,7 +14,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.0.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.1.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -128,11 +128,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 from .cognition import strict_json
                 p=strict_json(args.parameters); lab=REGISTRY[args.family]; lab.validate(p)
-                from . import graph_lab, structure_lab, optimization_lab
-                if lab.id=='graph_invariants': inputs=graph_lab.edges(p['size'],p['seed'],p['shape'])
-                elif lab.id=='weighted_paths': inputs=graph_lab.weighted_edges(p['size'],p['seed'],p['shape'])
-                elif lab.domain=='data_structures': inputs=structure_lab.trace(p['seed'],p['length'],p['pattern'])
-                else: inputs=optimization_lab.instance(lab.id,p)
+                inputs=lab.inputs(p)
                 obs=lab.execute(p); ok=lab.verify(p,obs)
                 data={'family':lab.id,'parameters':p,'inputs':inputs,'observations':obs,'independently_checked':ok}
                 print(json.dumps(data,sort_keys=True,indent=2)); return 0 if ok else 1
