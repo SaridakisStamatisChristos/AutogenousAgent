@@ -70,6 +70,9 @@ class Store:
             self._initialize_integrity()
             from .scheduler import Scheduler
             self.scheduler = Scheduler(self)
+            if self.scheduler is not None:
+                from .knowledge import Knowledge
+                self.knowledge = Knowledge(self)
         except BaseException:
             self.db.close()
             raise
@@ -231,6 +234,11 @@ class Store:
                 if not ok:
                     return False,reason
                 message += '; '+reason
+            if hasattr(self,'knowledge'):
+                ok,reason=self.knowledge.audit()
+                if not ok:
+                    return False,reason
+                message += '; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
@@ -298,11 +306,15 @@ class Store:
             if row is None:
                 raise ValueError('unknown goal')
             self._checked_row('goals',row)
+            if hasattr(self,'knowledge'):
+                self.knowledge.check_goal(row)
             if status not in ('proposed','running','needs_verification','verified','evidence_checked','rejected','blocked'):
                 raise ValueError('unknown goal status')
             self.db.execute('UPDATE goals SET status=?,result_json=COALESCE(?,result_json),verification_json=COALESCE(?,verification_json) WHERE id=?',
                             (status,canon(result) if result is not None else None,canon(verification) if verification is not None else None,goal_id))
             self._seal('goals',goal_id,self.latest_tick())
+            if hasattr(self,'knowledge'):
+                self.knowledge.refresh(self.db.execute('SELECT * FROM goals WHERE id=?',(goal_id,)).fetchone())
 
     def today_count(self) -> int:
         day = datetime.now(timezone.utc).date().isoformat()

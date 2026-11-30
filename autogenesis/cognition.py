@@ -374,9 +374,10 @@ class CognitiveRuntime:
                                    budget=budget, reserve_calls=reserve_calls)
         return _legacy_complete(router, role, prompt, tick, validator, budget, reserve_calls)
 
-    def _fallback(self, allowed, capacity):
+    def _fallback(self, allowed, capacity, first=None):
         try:
-            first, _ = self.engine.generator.choose(self.store, families=allowed)
+            if first is None:
+                first, _ = self.engine.generator.choose(self.store, families=allowed)
         except CandidateExhausted:
             return ()
         first = assemble(first['family'], first['parameters'])
@@ -410,13 +411,17 @@ class CognitiveRuntime:
             capacity = min(capacity, cfg.max_experiments-self.store.count())
         if capacity < 1 or not allowed:
             return ()
-        context = shared_context(self.store)
+        context = self.store.knowledge.context(allowed,tick) if cfg.knowledge else shared_context(self.store)
         cap = cfg.cognitive_call_budget
         if isinstance(engine.router, GeminiFleetRouter):
             cap = min(cap, engine.router.settings.max_attempts_per_cycle)
         budget = CallBudget(cap)
-        self.store.event(tick, 'cognitive_started', {'round':tick, 'context':context,
-                         'allowed':list(allowed), 'capacity':capacity, 'call_budget':cap}, agent_id=founder)
+        with self.store.atomic():
+            self.store.event(tick, 'cognitive_started', {'round':tick, 'context':context,
+                             'allowed':list(allowed), 'capacity':capacity, 'call_budget':cap}, agent_id=founder)
+            if cfg.knowledge:
+                self.store.event(tick,'knowledge_recalled',{'round':tick,'goal_ids':[x['goal_id'] for x in context],
+                    'strategy':'counterexamples_then_diversity_v1'},agent_id=founder)
         decode = lambda raw: decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
         plan, mode = (), 'procedural'
         if cap >= 2:
@@ -435,8 +440,11 @@ class CognitiveRuntime:
                     mode = 'model_reviewed'
                 else:
                     plan = ()
+        followup = None
         if not plan:
-            plan = self._fallback(allowed,capacity)
+            if cfg.knowledge and tick % 4 == 0:
+                followup = self.store.knowledge.followup(context,allowed)
+            plan = self._fallback(allowed,capacity,first=followup[1] if followup else None) if followup else self._fallback(allowed,capacity)
         # Revalidate the exact graph against current admission constraints. The
         # transaction includes every goal/task edge and the terminal round event.
         with self.store.atomic():
@@ -454,4 +462,6 @@ class CognitiveRuntime:
                 verify_ids.append(engine.scheduler.task_for(gid,'verify')['id'])
             self.store.event(tick,'cognitive_finished',{'round':tick,'mode':mode,'calls_used':cap-budget.remaining,
                 'steps':[s.as_dict() for s in plan],'goal_ids':goal_ids},agent_id=founder)
+            if followup and goal_ids:
+                self.store.event(tick,'knowledge_followup',{'source_goal':followup[0],'target_goal':goal_ids[0]},agent_id=founder,goal_id=goal_ids[0])
         return tuple(goal_ids)

@@ -1,4 +1,4 @@
-# AUTOGENESIS v0.7.0 — Autonomous coding and evidence research
+# AUTOGENESIS v0.8.0 — Autonomous coding and evidence research
 
 AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
 
@@ -32,6 +32,24 @@ python -m autogenesis --home habitat audit
 ```
 
 For continuous Gemini collaboration, add `--cognitive` to the existing reviewed `--gemini-config ... --forever` command. Plan size defaults to three (`--cognitive-max-steps 1..4`); the shared attempt budget defaults to two (`--cognitive-call-budget 2..8`, further limited by the fleet's existing attempt setting). Existing services are unchanged unless explicitly enabled. See [Campaign C](docs/CAMPAIGN_C.md) for role, recovery, quota and upgrade contracts, observed verification and the optional live-provider smoke gate.
+
+## v0.8 knowledge accumulation
+
+Every completed or blocked goal now has a transactional, provenance-checked knowledge projection. Numerical observations are replayed against the existing independent oracle before entering finite evidence memory; coding results retain their finite test scope, and structural research dossiers remain explicitly non-fact-checked. A fixed, versioned registry tracks six falsifiable affine/modular hypotheses, counterexamples and narrower revision candidates. Operational failure history survives successful retries. Experiment dependencies, context recall and explicit procedural follow-up links remain separate edge types.
+
+Use `--cognitive --knowledge` to opt in to historical recall and bounded counterexample-driven follow-ups. The planner and critic still share at most eight finite observations, and no new provider calls, quotas, tools or execution permissions are introduced. Historical context may be sent to the configured model only when cloud inference is already enabled.
+
+```bash
+python -m autogenesis --home habitat run --cognitive --knowledge --no-coding --cycles 80 --interval 0 --max-experiments 50
+python -m autogenesis --home habitat knowledge-search 'modular counterexamples' --limit 10
+python -m autogenesis --home habitat hypotheses
+python -m autogenesis --home habitat hypotheses --id modular.all_bijective --limit 10
+python -m autogenesis --home habitat knowledge-lineage 1
+python -m autogenesis --home habitat knowledge-failures
+python -m autogenesis --home habitat audit
+```
+
+Retrieval uses controlled concept aliases and indexed conjunctions, not neural embeddings or arbitrary document ingestion. Hypothesis support is finite and never labeled a general proof. See [Campaign D](docs/CAMPAIGN_D.md) for precise evidence, migration, retrieval and recall contracts.
 
 ## Quick start
 
@@ -87,8 +105,12 @@ model-plan              preview actual requested output token budgets
 model-limits            read provider maximum output capacities; --sync creates backup
 status                  inspect active roles, goals, pending work and ledger
 report                  write derived digest in habitat/reports/latest.md
-audit                   verify event chain, head, state seals, scheduler, cognitive journal and counters
+audit                   verify ledger, state, scheduler, cognitive journal and knowledge index
 cognitive-history       inspect bounded role/round journal pages
+knowledge-search        retrieve indexed concept records with source seals
+hypotheses              inspect hypotheses or paginated finite assessments
+knowledge-lineage       inspect prerequisite and knowledge reuse edges
+knowledge-failures      inspect durable operational failure history
 archive                 create an offline verified habitat snapshot
 check-archive           verify a snapshot without changing it
 lab-check               report container availability; execute no generated code
