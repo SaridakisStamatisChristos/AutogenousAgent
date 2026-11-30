@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 from .config import Config
+from . import __version__
 from .registry import REGISTRY, G_FAMILIES, SCIENCE_FAMILIES, EXPANSION_FAMILIES
 from .engine import Autogenesis
 from .store import Store
@@ -14,13 +15,14 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v2.0.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description=f'AUTOGENESIS v{__version__} — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
     group = run.add_mutually_exclusive_group()
     group.add_argument('--cycles',type=int,default=12,help='Finite run length (default 12)')
     group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
+    run.add_argument('--open-ended',action='store_true',help='Opt in to the persistent Campaign M research frontier')
     run.add_argument('--managed',action='store_true',help='Supervise with graceful signals, bounded waits and advisory heartbeat')
     run.add_argument('--seed',type=int,default=20261109)
     run.add_argument('--profile',type=Path,help='Operator-owned v1 portfolio JSON; restrict new admissions')
@@ -123,7 +125,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     labs.add_argument('family',nargs='?',choices=tuple(REGISTRY))
     labs.add_argument('--parameters',help='Bounded JSON parameters for deterministic offline replay')
     director=sub.add_parser('director',help='Inspect or explicitly extend the typed research director')
-    director.add_argument('action',choices=('hypotheses','assessments','projects','opportunities','sources','packets','retrieve','graph','packet-graph','plan','propose','assess','ingest','packet'))
+    director.add_argument('action',choices=('hypotheses','assessments','projects','opportunities','sources','packets','retrieve','graph','packet-graph','plan','propose','assess','ingest','packet','frontier'))
     director.add_argument('--json',help='Strict JSON input for typed proposals and source metadata')
     director.add_argument('--file',type=Path,help='Operator-provided local corpus file')
     director.add_argument('--goal',type=int)
@@ -149,12 +151,42 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     inv.add_argument('--seed',type=int)
     inv.add_argument('--after',type=int,default=0)
     inv.add_argument('--limit',type=int,default=20)
+    hardware=sub.add_parser('hardware',help='Bounded offline machine capability inventory')
+    hardware.add_argument('action',choices=('inspect',))
+    hardware.add_argument('--json',action='store_true')
+    frontier=sub.add_parser('frontier',help='Inspect or pause/resume the persistent research frontier')
+    frontier.add_argument('action',choices=('status','evidence','pause','resume'))
+    frontier.add_argument('--after',type=int,default=0)
+    frontier.add_argument('--limit',type=int,default=50)
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
     return p.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    if args.command=='hardware':
+        from .hardware import inspect
+        print(json.dumps(inspect(args.home),indent=2,allow_nan=False))
+        return 0
+    if args.command=='frontier':
+        from .frontier import inspect_frontier,inspect_evidence
+        from .portfolio import set_pause
+        try:
+            if args.action in ('pause','resume'):
+                result=set_pause(args.home,args.action=='pause')
+            elif not (args.home/'state.sqlite3').is_file():
+                result={'version':1,'initialized':False,'rows':[]}
+            else:
+                with closing(Store(args.home/'state.sqlite3')) as store:
+                    ok,reason=store.audit()
+                    if not ok:raise RuntimeError(reason)
+                    inspect=inspect_evidence if args.action=='evidence' else inspect_frontier
+                    result=inspect(store,after=args.after,limit=args.limit)
+            print(json.dumps(result,indent=2,allow_nan=False))
+            return 0
+        except (ValueError,OSError,RuntimeError) as exc:
+            print('Frontier operation failed: '+str(exc),file=sys.stderr)
+            return 2
     if args.command=='portfolio':
         from .portfolio import dispatch_cli
         return dispatch_cli(args)
@@ -194,7 +226,8 @@ def main(argv: list[str] | None = None) -> int:
             except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError) as exc:
                 print('Invalid portfolio: '+str(exc),file=sys.stderr);return 2
         cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
-                     max_experiments=args.max_experiments if args.max_experiments is not None or args.forever else 500,
+                     max_experiments=args.max_experiments if args.max_experiments is not None or args.forever or args.open_ended else 500,
+                     open_ended=args.open_ended,
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,

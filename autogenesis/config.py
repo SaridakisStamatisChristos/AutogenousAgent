@@ -44,8 +44,11 @@ class Config:
     cognitive_call_budget: int = 2
     enabled_labs: tuple[str,...] = ()
     portfolio: object | None = None
+    open_ended: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.open_ended) is not bool:
+            raise ValueError('open_ended must be boolean')
         from .registry import EXPANSION_FAMILIES
         if self.portfolio is not None:
             from .portfolio import Portfolio

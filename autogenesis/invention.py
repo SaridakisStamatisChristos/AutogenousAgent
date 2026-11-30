@@ -221,8 +221,8 @@ def _admission_allowed(engine):
     s=engine.store;cfg=engine.cfg
     from .portfolio import allowance
     return (cfg.invention and allowance(engine,FAMILY,3) and not s.db.execute("SELECT 1 FROM goals WHERE family=? AND status IN ('proposed','running','needs_verification') LIMIT 1",(FAMILY,)).fetchone() and
-            engine.scheduler.active_count()+6<=cfg.max_pending_tasks and cfg.daily_experiment_limit-s.today_count()>=3 and
-            (cfg.max_experiments is None or cfg.max_experiments-s.count()>=3))
+            engine.scheduler.active_count()+6<=cfg.max_pending_tasks and cfg.daily_experiment_limit-s.budget_today_count()>=3 and
+            (cfg.max_experiments is None or cfg.max_experiments-s.budget_count()>=3))
 
 
 def _next_extension(store):

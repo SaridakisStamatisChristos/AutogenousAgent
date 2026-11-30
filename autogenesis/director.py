@@ -390,8 +390,8 @@ def project_status(store,p):
 
 def remaining(engine):
     cfg=engine.cfg;store=engine.store
-    return min(cfg.daily_experiment_limit-store.today_count(),
-               cfg.max_experiments-store.count() if cfg.max_experiments is not None else 2**31)
+    return min(cfg.daily_experiment_limit-store.budget_today_count(),
+               cfg.max_experiments-store.budget_count() if cfg.max_experiments is not None else 2**31)
 
 
 def admit(engine,tick,founder,allowed):

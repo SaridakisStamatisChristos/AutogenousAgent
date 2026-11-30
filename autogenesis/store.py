@@ -261,6 +261,10 @@ class Store:
                 ok,reason=audit_synthesis(self)
                 if not ok:return False,reason
                 if not reason.startswith('0 '):message+='; '+reason
+            from .frontier import audit as audit_frontier
+            ok,reason=audit_frontier(self)
+            if not ok:return False,reason
+            if reason!='frontier unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
@@ -302,6 +306,18 @@ class Store:
         kind,label = ('total','all') if status is None else ('status',status)
         row = self.db.execute('SELECT n FROM goal_counters WHERE kind=? AND label=?',(kind,label)).fetchone()
         return int(row[0]) if row else 0
+
+    def budget_count(self) -> int:
+        from .frontier import counts
+        return self.count()+counts(self)
+
+    def budget_today_count(self) -> int:
+        from .frontier import counts
+        return self.today_count()+counts(self,today=True)
+
+    def budget_family_counts(self) -> dict[str,int]:
+        from .frontier import family_counts
+        return family_counts(self)
 
     def counts_by_family(self) -> dict[str, int]:
         return {r['label']:int(r['n']) for r in self.db.execute("SELECT label,n FROM goal_counters WHERE kind='family' AND n>0")}

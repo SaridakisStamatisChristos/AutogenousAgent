@@ -427,9 +427,9 @@ class CognitiveRuntime:
         # Proposal-only coding is not a dispatch capability for a queued plan.
         allowed = tuple(f for f in ALL_FAMILIES if f in allowed and (f != 'code_challenge' or engine.sandbox_ready))
         capacity = min(cfg.cognitive_max_steps, (cfg.max_pending_tasks-engine.scheduler.active_count())//2,
-                       cfg.daily_experiment_limit-self.store.today_count())
+                       cfg.daily_experiment_limit-self.store.budget_today_count())
         if cfg.max_experiments is not None:
-            capacity = min(capacity, cfg.max_experiments-self.store.count())
+            capacity = min(capacity, cfg.max_experiments-self.store.budget_count())
         if capacity < 1 or not allowed:
             return ()
         first_allowed=engine._first_families(allowed)

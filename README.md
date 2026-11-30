@@ -233,3 +233,7 @@ python -m autogenesis --home habitat portfolio status
 ```
 
 Profiles configure family eligibility, relative weights and lifetime per-family caps without changing authority or provider quotas. Composition runs still need explicit approvals. See the [v2.0 release record](docs/CAMPAIGN_L.md) for measured results, migration, rollback and limitations.
+
+## Experimental open-ended research (Campaign M)
+
+The experimental v2.1 branch adds an opt-in persistent frontier without replacing the verified v2.0 scheduler. See [Campaign M](docs/CAMPAIGN_M.md) for the narrow initial search contracts, operational commands and acceptance conditions. This branch is not a main release.
