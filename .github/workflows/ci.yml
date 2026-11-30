@@ -401,7 +401,7 @@ jobs:
             ${{ runner.temp }}/ag-m-migration/migration.json
           if-no-files-found: warn
 
-  synthesis:
+  program-synthesis:
     name: Campaign N typed synthesis, actual M migration and real Python/C++ Docker
     runs-on: ubuntu-latest
     timeout-minutes: 30
