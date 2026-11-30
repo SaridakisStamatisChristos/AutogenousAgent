@@ -14,7 +14,7 @@ The verifier independently enumerates the bounded optimum and checks feasibility
 Trace operation counts are semantic operation counts, not measured speedup.
 
 ## Requirement ledger
-- G1: registry and typed bounds implemented; engine/CLI integration pending.
+- G1: registry and typed bounds implemented; engine/CLI opt-in, cognitive selection, independent verification and knowledge projection wired; hosted evidence pending.
 - G2: computational kernels and independent oracles implemented; tests pending CI.
 - G3: four trace kernels and simple reference semantics implemented; persistent
   invention lifecycle, detailed representation metrics and counterexample export open.
@@ -24,3 +24,17 @@ Trace operation counts are semantic operation counts, not measured speedup.
 
 No scientific novelty, general proof, comparative performance, or production
 readiness claim is made. Do not merge this intermediate batch as Campaign G complete.
+
+## Operator interface (candidate; hosted CI pending)
+
+```sh
+python -m autogenesis labs list
+python -m autogenesis labs describe graph_invariants
+python -m autogenesis --home ./g-habitat run --no-coding --cognitive --knowledge --all-expansion-labs --cycles 200
+```
+
+Use repeatable `--lab FAMILY` for narrower opt-in. Omitting these flags retains
+legacy admission behavior; already-admitted deterministic tasks can finish even
+when their family is no longer enabled. New records include version=1 in their
+parameter fingerprints. Legacy parameters and historical fingerprints are not
+rewritten. Equal-count selection is used only for expanded portfolios.

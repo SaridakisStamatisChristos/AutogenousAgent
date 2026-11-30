@@ -37,8 +37,13 @@ class Config:
     cognitive: bool = False
     cognitive_max_steps: int = 3
     cognitive_call_budget: int = 2
+    enabled_labs: tuple[str,...] = ()
 
     def __post_init__(self) -> None:
+        from .registry import NEW_FAMILIES
+        if (type(self.enabled_labs) is not tuple or any(type(f) is not str or f not in NEW_FAMILIES for f in self.enabled_labs)
+                or len(set(self.enabled_labs))!=len(self.enabled_labs)):
+            raise ValueError('enabled_labs must be distinct registered expansion family IDs')
         if self.max_experiments is not None and (type(self.max_experiments) is not int or self.max_experiments < 1):
             raise ValueError('lifetime limit must be positive or None')
         if type(self.max_pending_tasks) is not int or not 2 <= self.max_pending_tasks <= 4096:

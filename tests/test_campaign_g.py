@@ -93,3 +93,36 @@ class CampaignG(unittest.TestCase):
                 self.assertTrue(lab.verify(p,obs),(f,p))
                 self.assertFalse(lab.verify(p,{}))
                 self.assertFalse(lab.verify(p,{**obs,'unexpected':1}))
+
+    def test_engine_opt_in_and_replay(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from autogenesis.config import Config
+        from autogenesis.engine import Autogenesis
+        from autogenesis.brains import assemble
+        with TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            engine=Autogenesis(Config(home=home,enable_coding=False,max_experiments=60,daily_experiment_limit=60,
+                                      cognitive=True,knowledge=True,enabled_labs=NEW_FAMILIES))
+            try:
+                for _ in range(220):
+                    engine.cycle()
+                    if engine.store.count()==60 and not engine.scheduler.active_count():
+                        break
+                self.assertEqual(engine.store.count(),60)
+                self.assertEqual(engine.scheduler.active_count(),0)
+                self.assertTrue(set(NEW_FAMILIES)<=set(engine.store.counts_by_family()))
+                self.assertTrue(engine.store.audit()[0])
+                self.assertEqual(engine.store.count('rejected'),0)
+            finally:
+                engine.close()
+            engine=Autogenesis(Config(home=home,enable_coding=False,cognitive=True,knowledge=True))
+            try:
+                self.assertTrue(engine.store.audit()[0])
+                self.assertFalse(set(NEW_FAMILIES)&set(engine._families()))
+                lab=REGISTRY['weighted_paths']
+                candidate=assemble(lab.id,lab.sample(random.Random(888)))
+                with self.assertRaises(ValueError):
+                    engine.schedule_candidate(engine.store.latest_tick()+1,engine.store.agents()[0]['id'],candidate)
+            finally:
+                engine.close()

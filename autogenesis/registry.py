@@ -81,6 +81,10 @@ class Lab:
         return False
 
 
+APPROVED_V1 = frozenset(('graph_invariants','weighted_paths','priority_queue','disjoint_set','trie_prefix','interval_query','knapsack','assignment','subset_search'))
+APPROVED_V0 = frozenset(('affine_period','modular_permutation','prime_gaps','sort_benchmark','code_challenge','deep_research','algorithm_invention'))
+
+
 def build_registry(descriptors):
     out={}
     for lab in descriptors:
@@ -88,6 +92,8 @@ def build_registry(descriptors):
             raise ValueError('duplicate or invalid lab identifier')
         if type(lab.version) is not int or lab.version not in (0,1):
             raise ValueError('unknown schema version')
+        if lab.id not in (APPROVED_V1 if lab.version else APPROVED_V0) or any(c not in ('docker',) for c in lab.capabilities):
+            raise ValueError('unapproved laboratory capability')
         keys=set()
         for key,lo,hi in lab.bounds:
             if key in keys or type(lo) is not int or type(hi) is not int or lo>hi:

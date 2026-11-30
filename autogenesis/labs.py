@@ -5,6 +5,7 @@ from math import gcd, isfinite
 from statistics import median
 from time import perf_counter_ns
 import random
+from .registry import REGISTRY
 
 
 class InvalidExperiment(ValueError):
@@ -23,22 +24,12 @@ class Outcome:
 
 
 def validate(family: str, p: dict) -> None:
-    if not isinstance(p, dict) or any(isinstance(v, bool) or not isinstance(v, int) for v in p.values()):
-        raise InvalidExperiment('parameters must be integer values')
-    bounds = {
-        'affine_period': {'modulus': (2,250), 'multiplier': (0,249), 'increment': (0,249)},
-        'modular_permutation': {'modulus': (2,250), 'factor': (0,249)},
-        'prime_gaps': {'limit': (100,5000)},
-        'sort_benchmark': {'length': (16,512), 'seed': (0,999999), 'pattern': (0,3)},
-        'code_challenge': {'challenge': (0,5), 'seed': (0,999999)},
-        'deep_research': {'topic': (0,5), 'seed': (0,999999)},
-        'algorithm_invention': {'width': (3,6), 'seed': (0,999999), 'effort': (1,128), 'stage': (0,2)},
-    }
-    if family not in bounds or set(p) != set(bounds[family]):
-        raise InvalidExperiment('unknown family or unexpected parameters')
-    for key, (lo,hi) in bounds[family].items():
-        if not lo <= p[key] <= hi:
-            raise InvalidExperiment(f'{key} outside bounded range [{lo}, {hi}]')
+    try:
+        if not isinstance(family,str) or family not in REGISTRY:
+            raise ValueError('unknown laboratory family')
+        REGISTRY[family].validate(p)
+    except ValueError as exc:
+        raise InvalidExperiment(str(exc)) from exc
 
 
 def insertion_sort(values: list[int]) -> list[int]:
@@ -130,6 +121,8 @@ def affine_floyd(m: int, a: int, c: int) -> tuple[int,int]:
 
 def run(family: str, p: dict) -> Outcome:
     validate(family,p)
+    if REGISTRY[family].version:
+        return Outcome(REGISTRY[family].execute(p), None, 'Versioned bounded finite experiment; not a scientific novelty claim')
     if family == 'algorithm_invention':
         from .invention import discover
         return Outcome(discover(p), None, 'Bounded comparator-network discovery; exact operation count')
@@ -173,6 +166,8 @@ def run(family: str, p: dict) -> Outcome:
 
 def independently_verify(family: str, p: dict, observation: dict) -> tuple[bool,str]:
     validate(family,p)
+    if REGISTRY[family].version:
+        return REGISTRY[family].verify(p,observation), 'Independent bounded reference or certificate check (schema v1)'
     if family == 'algorithm_invention':
         from .invention import verify
         return verify(p,observation)
