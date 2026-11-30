@@ -69,8 +69,12 @@ work estimates are conservative reviewed allocation units, not measured
 CPU instructions or wall-clock guarantees; P/N retain their own evaluator
 and proof limits. Per-partition cap is 2 billion abstract work units.
 Environment fingerprint binds exact registry and operator/checker source
-hashes, Python implementation/version, platform and capability set. No GPU,
-network or external tools are granted.
+hashes (including lifecycle and worker transport), Python implementation/version,
+platform and capability set. The actual child observes its environment before
+and after execution; the coordinator checks the pinned scope before dispatch,
+at result collection, at commit and at activation. Drift quarantines the
+run even if the mathematical observations agree. No GPU, network or external
+tools are granted.
 
 ## Lifecycle and operator commands
 

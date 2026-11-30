@@ -14,7 +14,7 @@ MAX_EVENTS=d.MAX_PROPOSALS*(d.MAX_RUNS*2+10)
 TERMINAL=("rejected","missing","revoked","quarantined","disabled","retired","exhausted")
 RETIRABLE=("submitted","reviewed","rejected","missing","revoked","quarantined","disabled")
 OPEN=("submitted","reviewed","approved","canary_pending","active")
-FAILURES=("worker-nonzero","worker-timeout","worker-unavailable","worker-output-invalid")
+FAILURES=("worker-nonzero","worker-timeout","worker-unavailable","worker-output-invalid","environment-changed")
 ACTIONS=("proposal","review","approve","revoke","dispatch","result","interrupt","activate","disable","retire")
 
 def equal(a,b):
@@ -83,10 +83,12 @@ def dispatch_data(item):
             "cost":2*item["plan"]["budget"]["per_partition"],"family":d.FAMILIES[item["plan"]["domain"]]}
 
 def _validate_result(item,dispatch,data):
-    if type(data) is not dict or set(data)!={"digest","dispatch_seq","run","partitions","state","checked_cases","counterexamples","cost"}:
+    if type(data) is not dict or set(data)!={"digest","dispatch_seq","run","partitions","state","checked_cases","counterexamples","cost","environment_at_result","environment_at_commit"}:
         raise ValueError("invalid result fields")
     equal(data["digest"],item["digest"]);equal(data["dispatch_seq"],dispatch["seq"])
     equal(data["run"],dispatch["run"]);equal(data["cost"],dispatch["cost"])
+    env=dispatch["environment_sha256"]
+    environment_changed=(d.sha(data["environment_at_result"])!=env or d.sha(data["environment_at_commit"])!=env)
     parts=data["partitions"]
     if type(parts) is not list or len(parts)!=2:raise ValueError("missing partition")
     checked=0;bad=[];unknown=False;prior=set()
@@ -103,21 +105,25 @@ def _validate_result(item,dispatch,data):
             if key in prior:raise ValueError("fixture overlap")
             prior.add(key)
             worker=row["worker"]
-            if (type(worker) is not dict or set(worker)!={"state","reason","observation","wall_ns"}
+            if (type(worker) is not dict or set(worker)!={"state","reason","observation","wall_ns","environment_sha256"}
                 or type(worker["wall_ns"]) is not int or not 1<=worker["wall_ns"]<2**63
                 or len(d.canonical(worker["observation"]))>d.MAX_WORKER_OUTPUT):raise ValueError("worker schema")
             if worker["state"]=="observed":
                 equal(worker["reason"],"")
+                equal(worker["environment_sha256"],env)
                 valid=v.check(item["plan"],case,worker["observation"])
                 equal(row["verified"],valid)
                 checked+=1
                 if not valid:bad.append({"partition":name,"index":i,"input_sha256":key})
             elif worker["state"]=="unknown":
                 if worker["reason"] not in FAILURES or worker["observation"] is not None:raise ValueError("invalid failure")
+                if worker["reason"]=="environment-changed":
+                    if d.sha(worker["environment_sha256"])==env:raise ValueError("unsubstantiated environment change")
+                elif worker["environment_sha256"] is not None:raise ValueError("unqualified worker environment")
                 equal(row["verified"],False);unknown=True
             else:raise ValueError("invalid worker state")
     equal(data["checked_cases"],checked);equal(data["counterexamples"],bad)
-    equal(data["state"],"refuted" if bad else "unknown" if unknown else "verified")
+    equal(data["state"],"refuted" if bad else "unknown" if unknown or environment_changed else "verified")
     if len(d.canonical(data))>d.MAX_RECORD:raise ValueError("result bound")
 
 def history(store,*,check_results=False):
@@ -278,16 +284,18 @@ def run_result(item,dispatch):
     for name in ("discovery","hidden"):
         rows=[]
         for i,case in enumerate(d.fixtures(item["plan"],dispatch["run"],name)):
-            worker=w.execute(item["plan"],case);valid=False
+            worker=w.execute(item["plan"],case,expected_environment=dispatch["environment_sha256"]);valid=False
             if worker["state"]=="observed":
                 valid=v.check(item["plan"],case,worker["observation"]);checked+=1
                 if not valid:bad.append({"partition":name,"index":i,"input_sha256":d.digest(case)})
             else:unknown=True
             rows.append({"input":case,"input_sha256":d.digest(case),"worker":worker,"verified":valid})
         parts.append({"partition":name,"rows":rows})
+    observed=d.digest(w.environment())
     return {"digest":item["digest"],"dispatch_seq":dispatch["seq"],"run":dispatch["run"],
             "partitions":parts,"checked_cases":checked,"counterexamples":bad,"cost":dispatch["cost"],
-            "state":"refuted" if bad else "unknown" if unknown else "verified"}
+            "environment_at_result":observed,"environment_at_commit":observed,
+            "state":"refuted" if bad else "unknown" if unknown or observed!=dispatch["environment_sha256"] else "verified"}
 
 def complete(store,item,dispatch,result):
     with store.atomic():
@@ -295,6 +303,13 @@ def complete(store,item,dispatch,result):
         if pending!=(it["digest"],dispatch["seq"]):raise ValueError("stale completion")
         run=it["runs"][-1]
         equal({k:run[k] for k in dispatch},dispatch)
+        _validate_result(it,run,result)
+        # Recheck at the coordinator's commit boundary too. A changed
+        # environment is a quarantined research incident, never a pass.
+        current=d.digest(w.environment())
+        result={**result,"environment_at_commit":current}
+        if current!=run["environment_sha256"] and result["state"]=="verified":
+            result["state"]="unknown"
         _validate_result(it,run,result)
         event(store,"result",result);return result["state"]
 

@@ -159,13 +159,35 @@ class Lifecycle(unittest.TestCase):
             self.assertTrue(e.store.audit()[0],e.store.audit())
         finally:e.close()
 
+    def test_environment_change_during_dispatch_and_commit(self):
+        for boundary in ("worker","commit"):
+            e=self.engine(boundary)
+            try:
+                key=approved(e.store);it,dispatch=q.claim(e)
+                different=copy.deepcopy(w.environment());different["python"]="changed-after-dispatch"
+                if boundary=="worker":
+                    with patch.object(w,"environment",return_value=different):
+                        result=q.run_result(it,dispatch)
+                    self.assertTrue(all(x["worker"]["reason"]=="environment-changed"
+                                        for part in result["partitions"] for x in part["rows"]))
+                    self.assertEqual(q.complete(e.store,it,dispatch,result),"unknown")
+                else:
+                    result=q.run_result(it,dispatch)
+                    self.assertEqual(result["state"],"verified")
+                    with patch.object(w,"environment",return_value=different):
+                        self.assertEqual(q.complete(e.store,it,dispatch,result),"unknown")
+                self.assertEqual(q.lookup(e.store,key)["phase"],"quarantined")
+                with self.assertRaises(ValueError):q.operator_action(e.store,key,"activate")
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+
     def test_failed_canary_quarantines_and_cancels_dependents(self):
         e=self.engine()
         try:
             key=approved(e.store)
-            def corrupted(p,c):
+            def corrupted(p,c,*,expected_environment):
                 o=ops.execute(p,c);o["output"]={"value":-1,"mask":0};o["trace"][-1]["sha256"]=d.digest(o["output"])
-                return {"state":"observed","reason":"","observation":o,"wall_ns":1}
+                return {"state":"observed","reason":"","observation":o,"wall_ns":1,"environment_sha256":expected_environment}
             with patch.object(w,"execute",side_effect=corrupted):
                 self.assertEqual(q.step(e),"laboratory run: refuted")
             item=q.lookup(e.store,key);self.assertEqual(item["phase"],"quarantined")
@@ -179,7 +201,7 @@ class Lifecycle(unittest.TestCase):
         e=self.engine()
         try:
             key=approved(e.store,"simulation_statistics")
-            with patch.object(w,"execute",return_value={"state":"unknown","reason":"worker-timeout","observation":None,"wall_ns":1}):
+            with patch.object(w,"execute",return_value={"state":"unknown","reason":"worker-timeout","observation":None,"wall_ns":1,"environment_sha256":None}):
                 self.assertEqual(q.step(e),"laboratory run: unknown")
             self.assertEqual(q.lookup(e.store,key)["phase"],"quarantined")
             self.assertIsNone(q.claim(e));self.assertTrue(e.store.audit()[0])
