@@ -488,7 +488,9 @@ class Autogenesis:
             self._birth(tick,'archivist',founder,'enough checked observations for a synthesis')
         verifier=self.store.role_id('skeptic')
         verdict=None
-        if backlog and (boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks or self.scheduler.active_family('composed_lab')):
+        # A portfolio can exhaust every admission route without advancing the ledger tick.
+        # Verify admitted work independently of new admission progress in profile mode.
+        if backlog and (self.cfg.portfolio is not None or boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks or self.scheduler.active_family('composed_lab')):
             verdict=self._verify_one(tick,verifier or founder)
         if self.cfg.invention and self.cfg.enable_coding and self.sandbox_ready:
             project=invention.pending_source(self.store)
