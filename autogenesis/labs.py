@@ -32,6 +32,7 @@ def validate(family: str, p: dict) -> None:
         'sort_benchmark': {'length': (16,512), 'seed': (0,999999), 'pattern': (0,3)},
         'code_challenge': {'challenge': (0,5), 'seed': (0,999999)},
         'deep_research': {'topic': (0,5), 'seed': (0,999999)},
+        'algorithm_invention': {'width': (3,6), 'seed': (0,999999), 'effort': (1,128), 'stage': (0,2)},
     }
     if family not in bounds or set(p) != set(bounds[family]):
         raise InvalidExperiment('unknown family or unexpected parameters')
@@ -129,6 +130,9 @@ def affine_floyd(m: int, a: int, c: int) -> tuple[int,int]:
 
 def run(family: str, p: dict) -> Outcome:
     validate(family,p)
+    if family == 'algorithm_invention':
+        from .invention import discover
+        return Outcome(discover(p), None, 'Bounded comparator-network discovery; exact operation count')
     if family == 'affine_period':
         m,a,c = p['modulus'],p['multiplier'],p['increment']
         tail, length = affine_orbit(m,a,c)
@@ -169,6 +173,9 @@ def run(family: str, p: dict) -> Outcome:
 
 def independently_verify(family: str, p: dict, observation: dict) -> tuple[bool,str]:
     validate(family,p)
+    if family == 'algorithm_invention':
+        from .invention import verify
+        return verify(p,observation)
     if not isinstance(observation,dict):
         return False,'observation must be an object'
     expected_types = {

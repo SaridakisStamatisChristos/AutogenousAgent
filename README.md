@@ -1,4 +1,4 @@
-# AUTOGENESIS v0.8.0 — Autonomous coding and evidence research
+# AUTOGENESIS v0.9.0 — Autonomous coding and evidence research
 
 AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
 
@@ -50,6 +50,19 @@ python -m autogenesis --home habitat audit
 ```
 
 Retrieval uses controlled concept aliases and indexed conjunctions, not neural embeddings or arbitrary document ingestion. Hypothesis support is finite and never labeled a general proof. See [Campaign D](docs/CAMPAIGN_D.md) for precise evidence, migration, retrieval and recall contracts.
+
+## v0.9 autonomous invention
+
+Use `--cognitive --knowledge --invention` to enable persistent three-stage algorithm research projects alongside the existing cognitive runtime. The first typed invention laboratory searches for fixed-width comparator networks, compares exact comparator counts against an adjacent-comparator baseline, independently verifies finite ternary inputs, and replicates the same search before allowing source export. An optional Gemini seed proposal uses at most one existing quota-reserved call per project. The trusted controller, not the model, owns the search and verification boundaries.
+
+```bash
+python -m autogenesis --home habitat run --cognitive --knowledge --invention --no-coding --cycles 30 --interval 0 --max-experiments 3
+python -m autogenesis --home habitat invention-projects
+python -m autogenesis --home habitat invention-extensions
+python -m autogenesis --home habitat invention-export 1 > solve.py
+```
+
+The fresh example produces project 1. Stop the service before using the inspection/export/approval commands; approve a pending typed extension using `invention-approve PROJECT_ID`. Approved extensions are consumed once; models cannot install tools or change privileges. Automatic software holdout checks run only with coding enabled and Docker ready; `invention-check-source PROJECT_ID` explicitly runs the same isolated check. See [Campaign E](docs/CAMPAIGN_E.md) for precise contracts, migration, measured evidence and limitations. The existing services remain unchanged until opted in.
 
 ## Quick start
 

@@ -37,6 +37,7 @@ OBSERVATIONS = {
     # Exploratory timing is not a validated comparative performance claim.
     'sort_benchmark': ('correct', 'length', 'pattern'),
     'code_challenge': ('all_passed',),
+    'algorithm_invention': ('comparators','baseline_comparators','binary_cases','improved'),
 }
 
 
@@ -411,7 +412,8 @@ class CognitiveRuntime:
             capacity = min(capacity, cfg.max_experiments-self.store.count())
         if capacity < 1 or not allowed:
             return ()
-        context = self.store.knowledge.context(allowed,tick) if cfg.knowledge else shared_context(self.store)
+        recall_families=('algorithm_invention',)+allowed if cfg.invention else allowed
+        context = self.store.knowledge.context(recall_families,tick) if cfg.knowledge else shared_context(self.store)
         cap = cfg.cognitive_call_budget
         if isinstance(engine.router, GeminiFleetRouter):
             cap = min(cap, engine.router.settings.max_attempts_per_cycle)

@@ -1,0 +1,59 @@
+# Campaign E — v0.9 autonomous invention
+
+## Scope and requirements
+
+E extends v0.8 without replacing the scheduler, verifier, provider quota ledger, or knowledge index. The trusted kernel remains fixed. This is bounded algorithm discovery and software experimentation, not unrestricted program synthesis, new mathematical theorems, proof of optimality, or self-modification.
+
+| Requirement | Implementation | Acceptance evidence |
+|---|---|---|
+| E01 Autonomous algorithm discovery | `autogenesis/invention.py`: typed fixed-width comparator networks; stochastic insertion/deletion search; retain no worse exact comparator count | Exhaustive independent scalar-vs-bitset test over 121 small networks; 20 seeded discovery/replication cases; independent ternary oracle |
+| E02 Sustained research projects | Atomic baseline, search, replication graph; two durable scheduler tasks per goal; prerequisites require verified predecessors | Restart, real subprocess exit during admission, injected transaction failure, failed-branch cancellation, exact dependency and search replay audit |
+| E03 Model-guided candidate and experiment design | At most one typed network proposal per project; strict JSON, width and comparator limits, binary training gate; validated seed and provider provenance; deterministic offline fallback | Real Gemini adapter with mocked HTTP transport; invalid seed, quota and replay tests. No live credentials used |
+| E04 Controlled laboratory extension | Only a typed width/effort recipe; immutable proposal tied to a replicated project; explicit operator approval and single consumption | Refusal before approval, forged approval rejection, duplicate prevention, approved width-six run |
+| E05 Software artifact verification | Trusted renderer exports the replicated network; 96 seeded extreme/mixed integer holdout executions via the existing hardened Docker boundary; persistent bounded attempt/outcome evidence | Mocked transport gates, counterexample/CodeRejected refusal, unavailable retry cap, interruption, automatic dispatch; real Docker CI gate |
+| E06 Knowledge and continuity | Exact comparator observations in existing knowledge projection; project/dependency/approval/source evidence in anchored event ledger; v0.8 habitat reuse, opt-in CLI, verified snapshots | 216 inherited tests, 32 new tests, 1,000-goal run, row-preserving migration, CLI and package gates |
+
+## Algorithm and experimental design
+
+The contract is sorting exactly 3–6 integer wires via a fixed sequence of increasing-index compare/exchange pairs. The baseline uses `n(n-1)/2` adjacent comparators. Ordinary autonomous projects select width 3–5, a seed in 0..999999, and 32 search iterations. In each iteration a bounded number of comparators is inserted and removable comparators are pruned. Discovery fitness uses all `2**n` binary inputs represented as bitsets. Only valid, no-worse networks survive; ties use deterministic lexical ordering. The declared objective is exact comparator count, not runtime, depth, novelty or optimality. Search is bounded (up to 128 iterations, at most 15 retained comparators); cache holds the four permitted widths.
+
+The independent oracle executes the candidate with a scalar compare/exchange interpreter over all `3**n` ternary inputs and compares against Python's sorted reference. It checks every observation field, including strict integer/Boolean types, comparator structure, baseline count, and exact cost. The baseline is verified before search dispatch; the search is independently verified before deterministic replication. Replication uses the same seed and model proposal to test reproducibility, not an independently discovered algorithm. The audit additionally replays the declared search and rejects a different otherwise-valid result. Evidence is finite; no proof of generalization or algorithmic originality is inferred. Search PRNG is Python's standard `random.Random`; deterministic replay is tested on supported versions, not a promise of arbitrary future PRNG compatibility.
+
+A project is a three-goal graph, admitted atomically or not at all. It consumes existing lifetime/daily goal and queue budgets (six task slots), never expands the legacy lab schemas for model-selected cognitive plans, and coexists with ordinary cognitive experiments. Only one invention project is active at a time. Already-admitted work can drain if invention is disabled; new projects and automatic software checks require explicit invention mode.
+
+## Model boundary
+
+The optional `invention_seed` role asks for exactly `{"network":[[0,1],...]}`. It sends width and comparator cap, not arbitrary tools, private files or executable source. One attempted model call per project (shared local/fleet quota accounting; no extra retries) uses the existing complex-ideation output category, with a 1,024-token target further restricted by configured ceilings. The accepted network must pass strict schema, duplicate-key, bounded-size/depth, index, length and binary fitness checks. Invalid or unavailable responses produce procedural fallback; raw model text is not retained as authority. The model seed is only an initial candidate, and both later stages independently verify the eventual network. A crash before graph admission can consume a cloud reservation; no refund or silent duplicate admission is implied. Fleet reliability history has a separate role label; existing reservations and quotas are preserved.
+
+## Extension and isolated software boundary
+
+After all three goals verify and search/replication agree, a project may propose a bounded recipe that increments width (up to six) and doubles effort (up to 128). It is inert until the operator explicitly approves its project ID while the engine is stopped. One approval is consumed by at most one new project, with lineage in the journal. No further recipe is produced at the maximum scope. This is extension of a reviewed typed laboratory domain, **not installation of arbitrary model-generated laboratories**. No model can approve a recipe, expand the schema, gain new privileges, execute shell commands or modify the orchestrator.
+
+The deterministic renderer converts a verified network into a Python `solve(data)` function; the in-domain contract is exact width, and a wrong width returns `None`. Export is refused for an incomplete/contradicted project or a source with terminal isolated failure. Export of an unchecked artifact is explicitly distinct from successful software verification; `source_checked` is visible in the project listing. When invention and coding are enabled and Docker is ready, the engine automatically checks the oldest eligible project using the same hardened local Docker sandbox as the original coding lab. It never uses host eval/exec for candidates. A holdout comprises 96 executions with seeded mixed values, repetitions, sorted/reverse input and extreme signed values, using a distinct alphabet from search. The reference is `sorted`, and JSON serialization distinguishes booleans from integers. The evidence records source, case and expected-output digests. A reservation is written before sandbox I/O; interrupted or unavailable attempts stay charged and at most three attempts are allowed. A wrong output or code rejection is terminal. No source success is recorded without observed matching outputs. The original Docker readiness and isolation caveats still apply. The actual generated software is never automatically published or deployed.
+
+## CLI and operations
+
+```bash
+python -m autogenesis --home habitat run --cognitive --knowledge --invention --no-coding --cycles 30 --interval 0 --max-experiments 3
+python -m autogenesis --home habitat invention-projects --limit 8
+python -m autogenesis --home habitat invention-extensions --limit 8
+# Use the actual replicated project ID (1 in the fresh example):
+python -m autogenesis --home habitat invention-approve 1
+python -m autogenesis --home habitat run --cognitive --knowledge --invention --no-coding --cycles 60 --interval 0 --max-experiments 15
+python -m autogenesis --home habitat invention-export 1 > solve.py
+python -m autogenesis --home habitat audit
+```
+
+For explicit isolated testing while the engine is stopped, pre-pull the reviewed local sandbox image and run `python -m autogenesis --home habitat invention-check-source 1`. The command uses the default reviewed Docker image; automatic checks use the engine's configured image. In a no-coding run, software holdout execution is not performed automatically. For continuous operation deliberately add `--invention` to the existing `--cognitive --knowledge --gemini-config ... --forever` service command; keep original quota/resource caps. Model access and pricing remain operator responsibilities. The new inspection pages are bounded to 200 rows and run a full audit. They use the existing exclusive habitat lock, so stop the service before inspecting, approving or exporting via these commands.
+
+Stop v0.8 and make a verified pre-upgrade snapshot. No destructive schema migration: the new event types and family are additive, the original scheduler schema v2, hypothesis registry and provider reservation columns remain unchanged. No mixed-version writer guarantee. Rollback restores the immutable pre-upgrade snapshot in a separate habitat; preserve newer evidence separately. The journal and local state seals detect ordinary corruption but cannot authenticate evidence against a privileged attacker who rewrites all state and anchors. Resource caps bound individual work; persistent evidence and audit cost grow over time.
+
+## Observed local evidence
+
+Python 3.13.5 Linux: 248 regression tests passed (216 inherited, 32 new). Independent exhaustive small-network test: 121 networks. Seeded search test: 20 width/seed combinations and repeat verification. Actual subprocess interruption during atomic graph admission left no partial goals. Real Gemini request construction was tested with mocked HTTP transport, not a live API call. Software path was exercised with mocked sandbox transport locally; real Docker is a separate required CI gate. The fixture invokes the automatic source checker after restart. An earlier development smoke test exposed that the trusted source renderer's invalid-width `raise` statement was disallowed by the existing sandbox filter; changed the out-of-domain behavior to `None`, keeping the filter unchanged.
+
+Fresh 1,000-goal offline run: 962 verified finite results, 38 structurally checked dossiers, 2,000 successful tasks, 1,500 dependency edges, 461 cognitive rounds, 39 replicated projects, 23 improved comparator counts, 39 pending extension proposals, zero source checks in no-coding mode. All 19,778 ledger events reconciled; SQLite integrity passed. Wall time 15.95s, peak RSS 102,416 KiB; separate audit 2.07s. These are finite observations on this host, not long-term or speed superiority claims. No live model calls or approvals were made in the endurance run.
+
+Actual v0.8 upgrade preserved 120 goals, four agents, 240 scheduler tasks, 153 dependencies, 2,285 events, three provider reservations, 120 knowledge records, 2,604 term links, six hypothesis definitions and 148 assessments exactly. Continued to 140 goals, 2,678 events and two invention projects; full audit and archive verification passed. Separate CLI fixture approved and consumed one extension, compiled the exported source without executing it, and passed snapshot verification.
+
+Remaining evidence boundaries: hosted CI must pass all prior Python and Docker gates plus the new invention integration; no live Gemini account validation, target-rootless Docker verification, long-term deployment, scientific truth, unrestricted laboratory creation, or algorithm superiority claim. No new runtime dependencies, network destinations, credentials or automatic publication privileges introduced.

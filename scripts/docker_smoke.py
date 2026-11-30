@@ -29,6 +29,7 @@ def main():
     scheduler_restart_smoke()
     cognitive_restart_smoke()
     knowledge_restart_smoke()
+    invention_restart_smoke()
 
 
 def scheduler_restart_smoke():
@@ -140,6 +141,35 @@ def knowledge_restart_smoke():
         dest=archive_habitat(home,Path(temp)/'archive')
         assert verify_snapshot(dest)[0]
     print('PASS: real Docker finite code evidence, knowledge retrieval, restart and snapshot audit')
+
+
+
+def invention_restart_smoke():
+    """Replicate a typed algorithm, then test rendered software in real Docker."""
+    import tempfile
+    from pathlib import Path
+    from autogenesis.config import Config
+    from autogenesis.engine import Autogenesis
+    from autogenesis import invention
+    from autogenesis.habitat import archive_habitat,verify_snapshot
+    with tempfile.TemporaryDirectory() as temp:
+        home=Path(temp)/'habitat'
+        cfg=Config(home=home,enable_coding=True,max_experiments=3,interval_seconds=0,cognitive=True,knowledge=True,invention=True)
+        engine=Autogenesis(cfg)
+        try:
+            engine.cycle();engine.cycle()
+        finally:engine.close()
+        engine=Autogenesis(cfg)
+        try:
+            engine.run(20)
+            assert invention.projects(engine.store)[0]['status']=='replicated'
+            assert invention.projects(engine.store)[0]['source_checked']
+            assert engine.store.audit()[0]
+            assert invention.pending_source(engine.store) is None
+        finally:engine.close()
+        dest=archive_habitat(home,Path(temp)/'archive')
+        assert verify_snapshot(dest)[0]
+    print('PASS: invention project replication, 96 isolated source holdouts, restart and snapshot audit')
 
 
 if __name__=='__main__':

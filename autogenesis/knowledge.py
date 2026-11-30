@@ -27,6 +27,7 @@ FAMILY_CONCEPTS = {
     'sort_benchmark': ('sort', 'algorithm', 'correctness', 'insertion', 'merge'),
     'code_challenge': ('code', 'software', 'algorithm', 'correctness', 'test'),
     'deep_research': ('research', 'dossier', 'citation', 'provenance'),
+    'algorithm_invention': ('algorithm','invention','sorting','network','comparator','software','replication'),
 }
 ALIASES = {'bijective':'bijection', 'permutations':'permutation', 'primes':'prime',
            'gaps':'gap', 'sorting':'sort', 'cycles':'cycle', 'periodic':'period',
@@ -101,7 +102,7 @@ def projection(row):
         from .labs import independently_verify
         projected = _context_row(row)
         evidence=json.loads(row['verification_json'] or 'null')
-        if (family in ('affine_period','modular_permutation','prime_gaps','sort_benchmark') and
+        if (family in ('affine_period','modular_permutation','prime_gaps','sort_benchmark','algorithm_invention') and
                 isinstance(evidence,dict) and evidence.get('valid') is True and projected is None):
             payload['evidence_kind']='conflicting_finite_evidence'
         # Replay numeric oracles on admission, including older imported evidence.

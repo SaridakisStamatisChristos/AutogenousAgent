@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
 from pathlib import Path
 from .config import Config
+from . import invention
 from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
@@ -125,6 +126,8 @@ class Autogenesis:
             allowed.append('deep_research')
         if self.cfg.enable_coding and (self.sandbox_ready or (not verification and self.cfg.coding_proposals_without_sandbox)):
             allowed.append('code_challenge')
+        if verification:
+            allowed.append(invention.FAMILY)
         return allowed
 
     def _complete(self, task: str, prompt: str, tick: int) -> tuple[str | None,str]:
@@ -145,6 +148,9 @@ class Autogenesis:
 
     def _run_extended_lab(self, goal_id:int, candidate:dict, tick:int, task:Task|None=None) -> dict:
         family=candidate['family']; p=candidate['parameters']
+        if family==invention.FAMILY:
+            return {'observations':invention.execute_project_stage(self.store,goal_id,p),'hypothesis_supported':None,
+                    'details':'Typed comparator-network research; exact cost and independent finite verification'}
         if family=='code_challenge':
             row=self.scheduler.task_for(goal_id,'execute') if task else None
             checkpoint=json.loads(row['checkpoint_json']) if row is not None and row['checkpoint_json'] else None
@@ -254,6 +260,8 @@ class Autogenesis:
             self.store.event(tick,event_type,evidence,agent_id=actor,goal_id=item['id'])
             if task:
                 self.scheduler.finish(task,tick,success=ok,reason=status)
+            if ok and item['family']==invention.FAMILY:
+                invention.propose_extension(self.store,item['id'],tick)
         return status
 
     def _report(self, tick: int, actor: int) -> None:
@@ -374,12 +382,24 @@ class Autogenesis:
         verdict=None
         if backlog and (boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks):
             verdict=self._verify_one(tick,verifier or founder)
+        if self.cfg.invention and self.cfg.enable_coding and self.sandbox_ready:
+            project=invention.pending_source(self.store)
+            if project is not None:
+                try:
+                    invention.check_source(self.store,project,self.sandbox)
+                except SandboxUnavailable:
+                    self.sandbox_ready=False;self._sandbox_checked=time.monotonic()
+                    return CycleResult(self.store.latest_tick(),None,'invention source check deferred: sandbox unavailable')
+                except ValueError:
+                    return CycleResult(self.store.latest_tick(),None,'invention source check rejected')
+                return CycleResult(self.store.latest_tick(),None,'invention source independently checked in sandbox')
         allowed=self._families()
         # A proposal-only capability may admit a new code candidate, but cannot
         # retry a previously saved candidate until the actual sandbox recovers.
         dispatch=[f for f in allowed if f!='code_challenge' or self.sandbox_ready]
         if self.store.count('verified') and 'deep_research' not in dispatch:
             dispatch.append('deep_research')
+        dispatch.append(invention.FAMILY)
         task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
         if task:
             return self._execute_task(task,tick)
@@ -400,6 +420,10 @@ class Autogenesis:
         # Otherwise a failed dependency could consume the entire pending queue.
         if not self.sandbox_ready and self.scheduler.active_family('code_challenge'):
             allowed=[f for f in allowed if f!='code_challenge']
+        if self.cfg.invention and (self.store.count()==0 or tick%3==0):
+            goals=invention.admit(self,tick,founder)
+            if goals:
+                return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
         if self.cfg.cognitive:
             goals = self.cognition.admit(tick,founder,allowed)
             if goals:
