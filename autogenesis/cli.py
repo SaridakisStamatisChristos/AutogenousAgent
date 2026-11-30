@@ -25,6 +25,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--program-synthesis',action='store_true',help='Opt in to typed program synthesis within the open-ended frontier')
     run.add_argument('--synthesis-policy',choices=('enumerative_v1','adaptive_v1'),default='adaptive_v1')
     run.add_argument('--open-ended',action='store_true',help='Opt in to the persistent Campaign M research frontier')
+    run.add_argument('--mathematical-discovery',action='store_true',help='Opt in to Campaign P exact conjecture research')
+    run.add_argument('--proof-policy',choices=('fixed_v1','adaptive_v1'),default='adaptive_v1')
     run.add_argument('--hardware-adaptive',action='store_true',help='Opt in to Campaign O reviewed hardware workloads')
     from .hardware_cli import add_policy_args
     add_policy_args(run)
@@ -166,6 +168,15 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     synthn.add_argument('--cpp-image')
     synthn.add_argument('--address')
     synthn.add_argument('--seed',type=int)
+    mathp=sub.add_parser('math',help='Investigate, inspect and verify exact mathematical certificates')
+    mathp.add_argument('action',choices=('investigate','records','show','certificate','check'))
+    mathp.add_argument('--rank',type=int)
+    mathp.add_argument('--node',type=int)
+    mathp.add_argument('--after',type=int,default=0)
+    mathp.add_argument('--limit',type=int,default=20)
+    mathp.add_argument('--state',choices=('refuted','finite_surviving','finite_verified','proved','unknown'))
+    mathp.add_argument('--source',type=Path)
+    mathp.add_argument('--proof-policy',choices=('fixed_v1','adaptive_v1'),default='adaptive_v1')
     hardware=sub.add_parser('hardware',help='Bounded offline machine capability inventory')
     hardware.add_argument('action',choices=('inspect','profile','bench','records'))
     hardware.add_argument('--json',action='store_true')
@@ -185,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
     if args.command=='synthesis':
         from .synthesis_cli import dispatch
+        return dispatch(args)
+    if args.command=='math':
+        from .math_cli import dispatch
         return dispatch(args)
     if args.command=='hardware':
         from .hardware_cli import dispatch
@@ -250,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever or args.open_ended else 500,
                      open_ended=args.open_ended,program_synthesis=args.program_synthesis,
                      synthesis_policy=args.synthesis_policy,
+                     mathematical_discovery=args.mathematical_discovery,proof_policy=args.proof_policy,
                      hardware_adaptive=args.hardware_adaptive,backend_policy=args.backend_policy,
                      allow_cuda=args.allow_cuda,cuda_device=args.cuda_device,cuda_image=args.cuda_image,
                      cpp_image=args.cpp_image,cpu_fallback=args.cpu_fallback,hardware_workers=args.hardware_workers,
