@@ -47,6 +47,14 @@ class Config:
     open_ended: bool = False
     program_synthesis: bool = False
     synthesis_policy: str = "adaptive_v1"
+    hardware_adaptive: bool = False
+    backend_policy: str = "auto"
+    allow_cuda: bool = False
+    cuda_device: str | None = None
+    cuda_image: str | None = None
+    cpp_image: str | None = None
+    cpu_fallback: bool = False
+    hardware_workers: int = 4
 
     def __post_init__(self) -> None:
         if type(self.open_ended) is not bool:
@@ -55,6 +63,13 @@ class Config:
         if (type(self.program_synthesis) is not bool or (self.program_synthesis and not self.open_ended)
             or self.synthesis_policy not in POLICIES):
             raise ValueError('program synthesis requires --open-ended and a reviewed policy')
+        from .hardware_backend import Policy
+        if type(self.hardware_adaptive) is not bool or (self.hardware_adaptive and not self.open_ended):
+            raise ValueError('hardware adaptive frontier requires --open-ended')
+        if not self.hardware_adaptive and (self.backend_policy!='auto' or self.allow_cuda or self.cuda_device is not None or self.cuda_image is not None or self.cpp_image is not None or self.cpu_fallback or self.hardware_workers!=4):
+            raise ValueError('backend policy requires --hardware-adaptive')
+        Policy(self.backend_policy,self.allow_cuda,self.cuda_device,self.cuda_image,self.cpp_image,
+               self.cpu_fallback,self.hardware_workers,self.min_free_bytes)
         from .registry import EXPANSION_FAMILIES
         if self.portfolio is not None:
             from .portfolio import Portfolio
