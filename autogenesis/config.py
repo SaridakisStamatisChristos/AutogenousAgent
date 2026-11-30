@@ -32,6 +32,7 @@ class Config:
     min_free_bytes: int = 128 * 1024 * 1024
     max_pending_tasks: int = 64
     task_max_attempts: int = 3
+    knowledge: bool = False
     cognitive: bool = False
     cognitive_max_steps: int = 3
     cognitive_call_budget: int = 2
@@ -43,6 +44,8 @@ class Config:
             raise ValueError('pending task limit must be 2..4096')
         if type(self.task_max_attempts) is not int or not 1 <= self.task_max_attempts <= 10:
             raise ValueError('task attempts must be 1..10')
+        if type(self.knowledge) is not bool or (self.knowledge and not self.cognitive):
+            raise ValueError('knowledge reuse requires cognitive mode')
         if type(self.cognitive) is not bool:
             raise ValueError('cognitive flag must be boolean')
         if type(self.cognitive_max_steps) is not int or not 1 <= self.cognitive_max_steps <= 4:

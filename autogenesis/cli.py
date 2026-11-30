@@ -13,7 +13,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.7.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.8.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -35,6 +35,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--min-free-mib',type=int,default=128,help='Stop safely below this free storage reserve')
     run.add_argument('--max-pending-tasks',type=int,default=64,help='Maximum active scheduler tasks (2..4096)')
     run.add_argument('--task-max-attempts',type=int,default=3,help='Persisted attempts per task (1..10)')
+    run.add_argument('--knowledge',action='store_true',help='Opt in to historical evidence reuse (requires --cognitive)')
     run.add_argument('--cognitive',action='store_true',help='Enable bounded planner/critic collaboration and connected experiments')
     run.add_argument('--cognitive-max-steps',type=int,default=3,help='Maximum goals per cognitive round (1..4)')
     run.add_argument('--cognitive-call-budget',type=int,default=2,help='Maximum model attempts per cognitive round (2..8, also capped by fleet settings)')
@@ -72,6 +73,16 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     cognitive=sub.add_parser('cognitive-history',help='Inspect bounded cognitive journal pages')
     cognitive.add_argument('--after',type=int,default=0)
     cognitive.add_argument('--limit',type=int,default=50)
+    search=sub.add_parser('knowledge-search',help='Retrieve finite evidence by controlled concepts')
+    search.add_argument('query',nargs='?',default='')
+    hypotheses=sub.add_parser('hypotheses',help='Inspect fixed hypothesis registry and finite evidence')
+    hypotheses.add_argument('--id',default=None,help='Page through assessments for a hypothesis ID')
+    lineage=sub.add_parser('knowledge-lineage',help='Inspect direct experiment dependency edges')
+    lineage.add_argument('goal_id',type=int)
+    failures=sub.add_parser('knowledge-failures',help='Inspect historical operational failures')
+    for command in (search,hypotheses,lineage,failures):
+        command.add_argument('--after',type=int,default=0)
+        command.add_argument('--limit',type=int,default=50)
     sub.add_parser('report',help='Write concise research digest')
     archive = sub.add_parser('archive',help='Create a verified offline habitat snapshot (stop engine first)')
     archive.add_argument('--destination',type=Path,required=True)
@@ -89,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
-                     cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
+                     knowledge=args.knowledge,cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
                      enable_coding=not args.no_coding, coding_image=args.coding_image,
                      coding_proposals_without_sandbox=args.propose_code_without_sandbox,
                      research_network=args.research_network,
@@ -164,6 +175,28 @@ def main(argv: list[str] | None = None) -> int:
                       f"cooldown={'yes' if m['cooldown_until']>time.time() else 'no'}")
             return 0
         finally: store.close()
+    if args.command in ('knowledge-search','hypotheses','knowledge-lineage','knowledge-failures'):
+        with closing(Store(args.home/'state.sqlite3')) as store:
+            try:
+                k=store.knowledge
+                # Explicit operator inspection fails closed on omissions/tampered indexes.
+                ok,reason=store.audit()
+                if not ok:raise RuntimeError(reason)
+                if args.command=='knowledge-lineage':
+                    result=k.lineage(args.goal_id,after=args.after,limit=args.limit)
+                elif args.command=='hypotheses' and args.id is None:
+                    result={'hypotheses':k.hypotheses()}
+                else:
+                    if args.command=='knowledge-search':rows=k.search(args.query,after=args.after,limit=args.limit)
+                    elif args.command=='hypotheses':rows=k.assessments(args.id,after=args.after,limit=args.limit)
+                    else:rows=k.failures(after=args.after,limit=args.limit)
+                    key='seq' if args.command=='knowledge-failures' else 'goal_id'
+                    result={'records':rows,'next_after':rows[-1][key] if rows else args.after}
+                print(json.dumps(result,indent=2))
+            except (ValueError,RuntimeError) as exc:
+                print(f'Knowledge inspection failed: {exc}',file=sys.stderr)
+                return 2
+        return 0
     if args.command=='cognitive-history':
         from .cognition import history_page
         with closing(Store(args.home/'state.sqlite3')) as store:

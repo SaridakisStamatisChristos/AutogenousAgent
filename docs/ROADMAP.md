@@ -26,13 +26,15 @@
 ## Milestone 1 — better curiosity and science
 
 - [ ] Outcome-trained novelty/utility/information-gain model, with falsifiable evaluations
-- [ ] Contradiction detection and hypothesis revision rather than isolated independent sampling
+- [x] Finite contradiction detection, versioned hypothesis/refinement registry, historical counterexample recall and bounded follow-up experiments (v0.8)
+- [ ] Model-proposed new typed hypothesis templates and general hypothesis induction beyond existing finite domains
 - [ ] Agent retirement/merger driven by productivity, not only agent birth
 - [x] Single-owner persistent task graph, capability-aware FIFO, bounded retry, crash-atomic task/goal/event writes (v0.6; distributed leases not required for this deployment)
 - [x] Opt-in bounded planner/critic role contracts, verified context, connected experiment plans and atomic journal/graph admission (v0.7)
 - [x] Task-specific response-reliability adaptation within unchanged Gemini quotas (v0.7; not measured model utility or intelligence)
 - [ ] Statistical performance benchmarking and multiple-comparison safeguards
-- [ ] Real knowledge corpus with source citation, freshness, and deduplication
+- [x] Persistent finite-evidence knowledge graph, indexed concept retrieval, failure history, lineage and source-seal reconciliation (v0.8)
+- [ ] General external knowledge corpus with primary-source citation, freshness, and deduplication
 
 ## Milestone 2 — general research tools
 

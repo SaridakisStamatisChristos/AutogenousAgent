@@ -28,6 +28,7 @@ def main():
     print(f'PASS: {total} trusted seed oracle cases in 12 real containers; type confusion and output flooding rejected')
     scheduler_restart_smoke()
     cognitive_restart_smoke()
+    knowledge_restart_smoke()
 
 
 def scheduler_restart_smoke():
@@ -105,6 +106,40 @@ def cognitive_restart_smoke():
         finally:
             engine.close()
     print('PASS: cognitive role graph, real Docker execution, restart, dependent verification and journal audit')
+
+
+def knowledge_restart_smoke():
+    """Real finite code evidence enters the knowledge index, survives restart and recall."""
+    import tempfile
+    from pathlib import Path
+    from autogenesis.brains import assemble
+    from autogenesis.config import Config
+    from autogenesis.engine import Autogenesis
+    from autogenesis.habitat import archive_habitat,verify_snapshot
+    with tempfile.TemporaryDirectory() as temp:
+        home=Path(temp)/'habitat'
+        cfg=Config(home=home,max_experiments=1,interval_seconds=0,cognitive=True,knowledge=True)
+        engine=Autogenesis(cfg)
+        try:
+            assert engine.sandbox_ready
+            founder=engine.store.agent('origin','generalist',1)
+            gid=engine.schedule_candidate(1,founder,assemble('code_challenge',{'challenge':0,'seed':261132}))
+            assert 'complete' in engine.cycle().activity
+            assert engine.store.knowledge.search()==[]
+        finally:
+            engine.close()
+        engine=Autogenesis(cfg)
+        try:
+            engine.run(5)
+            records=engine.store.knowledge.search('code correctness')
+            assert len(records)==1 and records[0]['goal_id']==gid and records[0]['evidence_kind']=='finite_test'
+            assert engine.store.knowledge.context(('code_challenge',),engine.store.latest_tick()+1)[0]['goal_id']==gid
+            assert engine.store.audit()[0]
+        finally:
+            engine.close()
+        dest=archive_habitat(home,Path(temp)/'archive')
+        assert verify_snapshot(dest)[0]
+    print('PASS: real Docker finite code evidence, knowledge retrieval, restart and snapshot audit')
 
 
 if __name__=='__main__':

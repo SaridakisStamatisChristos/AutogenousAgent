@@ -1,4 +1,4 @@
-name: Campaign C assurance
+name: Campaign D assurance
 on:
   push:
     branches: [main]
@@ -44,6 +44,17 @@ jobs:
           python -m autogenesis --home "$RUNNER_TEMP/ag-cognitive" audit
           python -m autogenesis --home "$RUNNER_TEMP/ag-cognitive" archive --destination "$RUNNER_TEMP/ag-cognitive-archive"
           python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-cognitive-archive"
+      - name: Knowledge accumulation, recall, lineage, restart and snapshot
+        run: |
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" run --cognitive --knowledge --cycles 80 --interval 0 --no-coding --max-experiments 50
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" run --cognitive --knowledge --cycles 10 --interval 0 --no-coding --max-experiments 55
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" knowledge-search 'counterexamples' --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" hypotheses
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" knowledge-lineage 1 --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" knowledge-failures --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" audit
+          python -m autogenesis --home "$RUNNER_TEMP/ag-knowledge" archive --destination "$RUNNER_TEMP/ag-knowledge-archive"
+          python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-knowledge-archive"
       - name: Build distribution
         run: python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
   docker:
