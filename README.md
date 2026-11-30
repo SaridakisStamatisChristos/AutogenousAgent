@@ -237,3 +237,7 @@ Profiles configure family eligibility, relative weights and lifetime per-family 
 ## Experimental open-ended research (Campaign M)
 
 The experimental v2.1 branch adds an opt-in persistent frontier without replacing the verified v2.0 scheduler. See [Campaign M](docs/CAMPAIGN_M.md) for the narrow initial search contracts, operational commands and acceptance conditions. This branch is not a main release.
+
+## Experimental typed program synthesis (Campaign N)
+
+The v2.2 experimental branch adds a versioned pure program IR, size-first grammar search, typed mutation/crossover, discovery-only learned priorities, disjoint independent validation and content-addressed Python/C++ source artifacts qualified only through explicit isolated execution. See [Campaign N](docs/CAMPAIGN_N.md) for scope, operator commands, acceptance and limits. M and v2.0 remain the verified predecessor contracts; no main release is implied.

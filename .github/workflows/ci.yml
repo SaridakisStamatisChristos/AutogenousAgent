@@ -1,4 +1,4 @@
-name: AUTOGENESIS v2.1 experimental assurance
+name: AUTOGENESIS v2.2 experimental assurance
 on:
   push:
     branches: [main, experimental/v3-open-ended-research]
@@ -87,7 +87,7 @@ jobs:
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.1.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.2.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
@@ -100,9 +100,9 @@ jobs:
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis labs replay harmonic_oscillator --parameters '{"version":1,"position":1,"velocity":0,"coefficient":2,"steps":8}'
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v2.1-wheel-py${{ matrix.python }}
+          name: autogenesis-v2.2-wheel-py${{ matrix.python }}
           path: |
-            ${{ runner.temp }}/wheels/autogenesis_research-2.1.0-*.whl
+            ${{ runner.temp }}/wheels/autogenesis_research-2.2.0-*.whl
             ${{ runner.temp }}/ag-l-installed/installed.json
           if-no-files-found: error
   docker:
@@ -125,7 +125,7 @@ jobs:
       - name: Installed v2 isolated software invention and unified workflow
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.1.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.2.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python "$GITHUB_WORKSPACE/scripts/campaign_l_installed.py" --installed "$RUNNER_TEMP/ag-installed" --root "$RUNNER_TEMP/ag-l-docker" --software
       - uses: actions/upload-artifact@v4
@@ -382,7 +382,7 @@ jobs:
       - name: Managed frontier CLI and installed wheel
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/m-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/m-installed" "$RUNNER_TEMP"/m-wheels/autogenesis_research-2.1.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/m-installed" "$RUNNER_TEMP"/m-wheels/autogenesis_research-2.2.0-*.whl
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/m-installed"
           python -m autogenesis --home "$RUNNER_TEMP/ag-m-cli" run --open-ended --managed --no-coding --cycles 30 --interval 0
@@ -399,4 +399,56 @@ jobs:
             ${{ runner.temp }}/frontier-m.json
             ${{ runner.temp }}/ag-m-endurance/endurance.json
             ${{ runner.temp }}/ag-m-migration/migration.json
+          if-no-files-found: warn
+
+  synthesis:
+    name: Campaign N typed synthesis, actual M migration and real Python/C++ Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Independent grammar, domain, authority and persistence falsifiers
+        run: python -m unittest discover -s tests -p test_campaign_n.py -v
+      - name: Matched candidate budget, independent final tests and fixed J comparison
+        run: python -m scripts.campaign_n_acceptance --mode comparison --root "$RUNNER_TEMP/n-comparison"
+      - name: Actual SIGTERM and SIGKILL recovery
+        run: python -m scripts.campaign_n_acceptance --mode crash --root "$RUNNER_TEMP/n-crash"
+      - name: Actual M checkout migration and separate-path rollback
+        run: python -m scripts.campaign_n_acceptance --mode migration --root "$RUNNER_TEMP/n-migration"
+      - name: Provision reviewed local CPU images and pin their immutable IDs
+        run: |
+          docker pull python:3.11-alpine
+          docker pull gcc:14-bookworm
+          echo "N_PY_IMAGE=$(docker image inspect --format '{{.Id}}' python:3.11-alpine)" >> "$GITHUB_ENV"
+          echo "N_CPP_IMAGE=$(docker image inspect --format '{{.Id}}' gcc:14-bookworm)" >> "$GITHUB_ENV"
+      - name: Actual isolated Python and C++ compilation, replication and artifacts
+        run: python -m scripts.campaign_n_acceptance --mode docker --root "$RUNNER_TEMP/n-docker" --python-image "$N_PY_IMAGE" --cpp-image "$N_CPP_IMAGE"
+      - name: Installed wheel, managed N CLI and snapshot
+        run: |
+          python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/n-wheels"
+          python -m pip install --no-deps --target "$RUNNER_TEMP/n-installed" "$RUNNER_TEMP"/n-wheels/autogenesis_research-2.2.0-*.whl
+          cd "$RUNNER_TEMP"
+          export PYTHONPATH="$RUNNER_TEMP/n-installed"
+          python -m autogenesis --home "$RUNNER_TEMP/n-cli" run --open-ended --program-synthesis --managed --no-coding --cycles 8 --interval 0
+          python -m autogenesis --home "$RUNNER_TEMP/n-cli" synthesis records --limit 20 > "$RUNNER_TEMP/n-cli-records.json"
+          python -m autogenesis --home "$RUNNER_TEMP/n-cli" synthesis archive --limit 20
+          python -m autogenesis --home "$RUNNER_TEMP/n-cli" audit
+          python -m autogenesis --home "$RUNNER_TEMP/n-cli" archive --destination "$RUNNER_TEMP/n-cli-snapshot"
+          python -m autogenesis check-archive --source "$RUNNER_TEMP/n-cli-snapshot"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-n-evidence
+          path: |
+            ${{ runner.temp }}/n-comparison/*.json
+            ${{ runner.temp }}/n-crash/crash.json
+            ${{ runner.temp }}/n-migration/migration.json
+            ${{ runner.temp }}/n-docker/docker-evidence.json
+            ${{ runner.temp }}/n-docker/habitat/artifacts/synthesis
+            ${{ runner.temp }}/n-cli-records.json
           if-no-files-found: warn

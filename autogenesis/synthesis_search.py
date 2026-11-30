@@ -136,7 +136,7 @@ def build(domain,g):
                             E("if",E("edge",g0,u,w),
                               pred(n,E("add",E("get",acc,u),I(1)),E("get",acc,w),inf,
                                    lambda n,c:E("if",c,E("set",acc,w,E("add",E("get",acc,u),I(1))),acc)),
-                              acc)))))
+                              acc))))
             return let(n,loop(n,outer,size,init,relax),lambda n,d:
                 let(n,E("get",d,t),lambda n,dst:E("if",E("ge",dst,inf),I(-1),dst)))
         root=let(3,E("order",a),graph_body)
