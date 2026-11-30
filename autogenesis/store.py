@@ -105,7 +105,9 @@ class Store:
             self.db.execute('CREATE INDEX IF NOT EXISTS ix_events_goal_seal ON events(goal_id,type,seq)')
             self.db.execute('CREATE INDEX IF NOT EXISTS ix_events_agent_seal ON events(agent_id,type,seq)')
             self.db.execute('CREATE INDEX IF NOT EXISTS ix_events_tick ON events(tick)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS ix_events_type_seq ON events(type,seq)')
             self.db.execute('CREATE INDEX IF NOT EXISTS ix_goals_created ON goals(created_at)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS ix_goals_created_tick ON goals(created_tick,id)')
             self.db.execute("CREATE INDEX IF NOT EXISTS ix_pending_noncoding ON goals(id) WHERE status='needs_verification' AND family!='code_challenge'")
             if self.db.execute('SELECT 1 FROM integrity_head WHERE id=1').fetchone():
                 return
@@ -221,6 +223,11 @@ class Store:
                 return False,'goal counter mismatch'
             if hasattr(self,'scheduler'):
                 ok,reason=self.scheduler.audit()
+                if not ok:
+                    return False,reason
+                message += '; '+reason
+                from .cognition import audit_journal
+                ok,reason=audit_journal(self)
                 if not ok:
                     return False,reason
                 message += '; '+reason
@@ -382,32 +389,33 @@ class Store:
     # v0.3 Gemini fleet ledger, isolated from legacy v0.2 single-model caps.
     # Configure one shared SQLite habitat for all processes using the SAME Google project.
     def fleet_initialize(self) -> None:
-        self.db.executescript('''
-            CREATE TABLE IF NOT EXISTS fleet_requests (
+        # Additive, transactional migration; existing reservations are never refunded.
+        with self.atomic():
+            self.db.execute('''CREATE TABLE IF NOT EXISTS fleet_requests (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 project TEXT NOT NULL, model TEXT NOT NULL,
                 created_epoch REAL NOT NULL, pacific_day TEXT NOT NULL,
                 reserved_tokens INTEGER NOT NULL,
                 state TEXT NOT NULL DEFAULT 'reserved',
                 error_class TEXT NOT NULL DEFAULT '', http_status INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE INDEX IF NOT EXISTS fleet_day ON fleet_requests(project,pacific_day,model);
-            CREATE INDEX IF NOT EXISTS fleet_time ON fleet_requests(project,created_epoch,model);
-            CREATE TABLE IF NOT EXISTS fleet_cooldowns (
+            )''')
+            self.db.execute('CREATE INDEX IF NOT EXISTS fleet_day ON fleet_requests(project,pacific_day,model)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS fleet_time ON fleet_requests(project,created_epoch,model)')
+            self.db.execute('''CREATE TABLE IF NOT EXISTS fleet_cooldowns (
                 project TEXT NOT NULL, model TEXT NOT NULL,
                 until_epoch REAL NOT NULL, reason TEXT NOT NULL,
                 PRIMARY KEY (project,model)
-            );
-        ''')
-        columns={r['name'] for r in self.db.execute('PRAGMA table_info(fleet_requests)')}
-        if 'input_reserved_tokens' not in columns:
-            self.db.execute('ALTER TABLE fleet_requests ADD COLUMN input_reserved_tokens INTEGER')
-        if 'output_reserved_tokens' not in columns:
-            self.db.execute('ALTER TABLE fleet_requests ADD COLUMN output_reserved_tokens INTEGER')
-        # Historical fleet records only had a combined reservation; charge it
-        # entirely as input instead of silently clearing the legacy usage.
-        self.db.execute("UPDATE fleet_requests SET input_reserved_tokens=reserved_tokens, output_reserved_tokens=0 WHERE input_reserved_tokens IS NULL")
-        self.db.commit()
+            )''')
+            columns={r['name'] for r in self.db.execute('PRAGMA table_info(fleet_requests)')}
+            if 'input_reserved_tokens' not in columns:
+                self.db.execute('ALTER TABLE fleet_requests ADD COLUMN input_reserved_tokens INTEGER')
+            if 'output_reserved_tokens' not in columns:
+                self.db.execute('ALTER TABLE fleet_requests ADD COLUMN output_reserved_tokens INTEGER')
+            if 'task_label' not in columns:
+                self.db.execute("ALTER TABLE fleet_requests ADD COLUMN task_label TEXT NOT NULL DEFAULT 'legacy'")
+            self.db.execute('CREATE INDEX IF NOT EXISTS fleet_task_history ON fleet_requests(project,model,task_label,id DESC)')
+            # Historical combined reservations remain conservatively charged as input.
+            self.db.execute("UPDATE fleet_requests SET input_reserved_tokens=reserved_tokens, output_reserved_tokens=0 WHERE input_reserved_tokens IS NULL")
 
     def fleet_usage(self, project: str, model: str | None, now: float, day: str) -> dict:
         clause = 'AND model=?' if model is not None else ''
@@ -429,7 +437,7 @@ class Store:
 
     def fleet_reserve(self, settings, model, *, now:float,
                       reserved_tokens:int|None=None,input_tokens:int|None=None,
-                      output_tokens:int|None=None) -> tuple[int | None,str]:
+                      output_tokens:int|None=None,task_label:str='legacy') -> tuple[int | None,str]:
         from .fleet import effective
         from .inference import pacific_day
         if input_tokens is None and output_tokens is None:
@@ -440,6 +448,8 @@ class Store:
         if (type(input_tokens) is not int or type(output_tokens) is not int or
             input_tokens < 1 or output_tokens < 0 or now <= 0):
             raise ValueError('invalid quota reservation')
+        if task_label not in ('legacy','cognitive_plan','cognitive_review'):
+            raise ValueError('invalid fleet task label')
         total=input_tokens+output_tokens
         self.db.execute('BEGIN IMMEDIATE')
         try:
@@ -465,14 +475,27 @@ class Store:
                 self.db.rollback()
                 return None,'cooldown'
             cursor=self.db.execute("""INSERT INTO fleet_requests(project,model,created_epoch,
-                      pacific_day,reserved_tokens,input_reserved_tokens,output_reserved_tokens)
-                      VALUES (?,?,?,?,?,?,?)""",
-                      (settings.project,model.id,now,day,total,input_tokens,output_tokens))
+                      pacific_day,reserved_tokens,input_reserved_tokens,output_reserved_tokens,task_label)
+                      VALUES (?,?,?,?,?,?,?,?)""",
+                      (settings.project,model.id,now,day,total,input_tokens,output_tokens,task_label))
             self.db.commit()
             return int(cursor.lastrowid),''
         except BaseException:
             self.db.rollback()
             raise
+
+    def fleet_task_reliability(self, project: str, model: str, task_label: str) -> float:
+        """Bounded per-role response reliability, not a model intelligence score.
+
+        Unknown reservations are deliberately neither successes nor refunded.
+        A symmetric four-sample prior prevents cold-start extremes.
+        """
+        rows = self.db.execute("""SELECT state FROM fleet_requests
+            WHERE project=? AND model=? AND task_label=?
+            ORDER BY id DESC LIMIT 32""", (project,model,task_label)).fetchall()
+        successes = sum(r[0]=='success' for r in rows)
+        failures = sum(r[0]=='failed' for r in rows)
+        return (successes+2)/(successes+failures+4)
 
     def fleet_finish(self,request_id:int,state:str,error_class:str='',http_status:int=0) -> None:
         if state not in ('success','failed'): raise ValueError('invalid fleet request state')

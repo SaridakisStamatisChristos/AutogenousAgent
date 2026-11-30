@@ -27,6 +27,7 @@ def main():
         raise AssertionError('output flood accepted')
     print(f'PASS: {total} trusted seed oracle cases in 12 real containers; type confusion and output flooding rejected')
     scheduler_restart_smoke()
+    cognitive_restart_smoke()
 
 
 def scheduler_restart_smoke():
@@ -57,6 +58,53 @@ def scheduler_restart_smoke():
         finally:
             engine.close()
     print('PASS: real Docker scheduler execution, restart, independent verification and ledger audit')
+
+
+def cognitive_restart_smoke():
+    """Trusted mock role responses -> durable graph -> real sandbox -> restart."""
+    import json
+    import tempfile
+    from pathlib import Path
+    from autogenesis.config import Config
+    from autogenesis.engine import Autogenesis
+    from autogenesis.inference import HybridRouter
+
+    class TrustedLocalFixture:
+        def complete(self,prompt,task,cap=8192):
+            if task=='cognitive_plan':
+                return json.dumps({'steps':[
+                    {'family':'code_challenge','parameters':{'challenge':0,'seed':261131},'after':[]},
+                    {'family':'prime_gaps','parameters':{'limit':200},'after':[0]}]})
+            if task=='cognitive_review':
+                return '{"accept":true,"reason":"ok"}'
+            if task=='coding':
+                return json.dumps({'source':SEED_SOURCES[0],'rationale':'trusted fixture'})
+            raise AssertionError('unexpected model task')
+
+    with tempfile.TemporaryDirectory() as temp:
+        cfg=Config(home=Path(temp),max_experiments=2,interval_seconds=0,cognitive=True)
+        engine=Autogenesis(cfg)
+        try:
+            assert engine.sandbox_ready
+            engine.router=HybridRouter(engine.store,local=TrustedLocalFixture(),local_max_calls=3)
+            assert 'cognitive plan admitted: 2' in engine.cycle().activity
+            assert engine.store.count('proposed')==2
+            assert 'complete' in engine.cycle().activity
+            assert engine.scheduler.task_for(1,'verify')['state']=='queued'
+            assert engine.scheduler.task_for(2,'execute')['attempts']==0
+            assert engine.router.local_calls==3
+            assert engine.store.audit()[0]
+        finally:
+            engine.close()
+        engine=Autogenesis(cfg)
+        try:
+            engine.run(8)
+            assert engine.store.count('verified')==2
+            assert engine.scheduler.counts()=={'succeeded':4}
+            assert engine.store.audit()[0]
+        finally:
+            engine.close()
+    print('PASS: cognitive role graph, real Docker execution, restart, dependent verification and journal audit')
 
 
 if __name__=='__main__':
