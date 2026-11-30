@@ -68,7 +68,7 @@ class CandidateGenerator:
         counts = store.counts_by_family()
         allowed = tuple(families) if families is not None else LEGACY_FAMILIES
         proposals = [self.sample(f) for f in allowed for _ in range(4)]
-        if extra and extra['family'] in allowed:
+        if extra and extra['family'] in allowed and not (extra['family']=='data_structure_trace' and extra['parameters']['phase']>0):
             proposals.append(extra)
         scored = []
         for candidate in proposals:

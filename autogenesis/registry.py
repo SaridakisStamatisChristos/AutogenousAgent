@@ -20,7 +20,7 @@ class Lab:
     verify: Callable|None=None
     capability: str='offline'
     default: bool=True
-    pending_limit: int=64
+    pending_limit: int|None=None
     cost_units: int=1
     followup_key: str|None=None
 
@@ -28,7 +28,8 @@ class Lab:
         if not isinstance(p,dict) or set(p)!={k for k,_,_ in self.bounds}:
             raise ValueError('unknown family or unexpected parameters')
         for k,lo,hi in self.bounds:
-            if (isinstance(p[k],bool) or not isinstance(p[k],int)) if self.default else type(p[k]) is not int:
+            valid=(isinstance(p[k],int) and not isinstance(p[k],bool)) if self.default else type(p[k]) is int
+            if not valid:
                 raise ValueError('parameters must be integer values')
             if not lo<=p[k]<=hi:
                 raise ValueError(f'{k} outside bounded range [{lo}, {hi}]')
@@ -61,13 +62,23 @@ class Lab:
                 p['seed']=rng.randrange(1<<(p['n']*(p['n']-1)//2))
             if self.id=='graph_shortest_paths':
                 p['source']=rng.randrange(p['n'])
+        if self.id=='data_structure_trace':
+            p['phase']=0  # holdout and replication require predecessor verification
+        return p
+
+    def identity(self,p):
+        self.validate(p)
+        if self.id=='graph_topology':
+            return {'version':1,'n':p['n'],'edges':graph_lab.graph(p['n'],p['pattern'],p['seed'])}
+        if self.id=='graph_shortest_paths':
+            return {'version':1,'n':p['n'],'source':p['source'],'edges':graph_lab.weighted_graph(p)}
         return p
 
     def followups(self,p):
         if self.followup_key is None:
             return
         key=self.followup_key
-        for delta in (1,-1,2,-2):
+        for delta in ((1,) if self.id=='data_structure_trace' else (1,-1,2,-2)):
             q={**p,key:p[key]+delta}
             try:
                 self.validate(q)
@@ -87,7 +98,8 @@ class Lab:
                               'required':[k for k,_,_ in self.bounds],'properties':self.schema()},
                 'cross_field_constraints':(['pattern=0 with n<=6 requires seed<2^(n*(n-1)/2)'] if
                     self.id in ('graph_topology','graph_shortest_paths') else [])+
-                    (['source<n'] if self.id=='graph_shortest_paths' else [])}
+                    (['source<n'] if self.id=='graph_shortest_paths' else [])+
+                    (['phase 1 or 2 requires previous phase verification dependency'] if self.id=='data_structure_trace' else [])}
 
 
 def B(**bounds):
@@ -119,20 +131,20 @@ _LEGACY=(
 )
 _NEW=(
     Lab('graph_topology','graph_theory',B(version=(1,1),n=(0,12),pattern=(0,6),seed=(0,999999)),1,
-        'finite_observation',('graph','connectivity','bipartite','coloring','counterexample'),
-        ('n','component_count','edge_count','connected','bipartite','chromatic'),
+        'finite_observation',('graph','connectivity','bipartite','coloring'),
+        ('n','component_count','edge_count','connected','bipartite','chromatic','edge_threshold_refuted'),
         graph_lab.topology,graph_lab.verify_topology,default=False,pending_limit=8,cost_units=4,followup_key='pattern'),
     Lab('graph_shortest_paths','graph_theory',B(version=(1,1),n=(1,16),pattern=(0,6),seed=(0,999999),source=(0,15)),1,
         'finite_observation',('graph','distance','path','weighted','shortest'),
         ('reachable',),graph_lab.shortest,graph_lab.verify_shortest,default=False,pending_limit=8,cost_units=3,followup_key='source'),
-    Lab('data_structure_trace','data_structures',B(version=(1,1),kind=(0,3),length=(1,64),seed=(0,999999)),1,
+    Lab('data_structure_trace','data_structures',B(version=(1,1),kind=(0,3),length=(1,64),seed=(0,999999),phase=(0,2)),1,
         'finite_observation',('data','structure','heap','union_find','trie','interval','trace'),
-        ('all_passed','trace_count','operations'),structure_lab.experiment,structure_lab.verify,
-        default=False,pending_limit=8,cost_units=3,followup_key='length'),
+        ('all_passed','phase','operations'),structure_lab.experiment,structure_lab.verify,
+        default=False,pending_limit=8,cost_units=3,followup_key='phase'),
     Lab('combinatorial_optimization','optimization',B(version=(1,1),kind=(0,2),n=(0,7),pattern=(0,3),
         seed=(0,999999),split=(0,1),effort=(1,128)),1,'finite_observation',
         ('optimization','knapsack','assignment','independent_set','search','objective'),
-        ('minimize','budget','optimum_proven'),optimization_lab.experiment,optimization_lab.verify,
+        ('minimize','budget','optimum_proven','reference_optimum','reference_infeasible'),optimization_lab.experiment,optimization_lab.verify,
         default=False,pending_limit=8,cost_units=5,followup_key='effort'),
 )
 
@@ -145,7 +157,10 @@ def build_registry(descriptors):
         if (not d.default and (d.version!=1 or not callable(d.execute) or not callable(d.verify) or
                               d.capability!='offline' or d.evidence!='finite_observation')):
             raise ValueError('unapproved laboratory capability or missing verifier')
-        if len({k for k,_,_ in d.bounds})!=len(d.bounds) or any(lo>hi for _,lo,hi in d.bounds):
+        if (type(d.id) is not str or not d.id or any(not c.isascii() or not (c.isalnum() or c=='_') for c in d.id) or
+            len({k for k,_,_ in d.bounds})!=len(d.bounds) or
+            any(type(lo) is not int or type(hi) is not int or lo>hi for _,lo,hi in d.bounds) or
+            (not d.default and (type(d.pending_limit) is not int or d.pending_limit<2 or type(d.cost_units) is not int or d.cost_units<1))):
             raise ValueError('malformed laboratory bounds')
         result[d.id]=d
     return MappingProxyType(result)

@@ -163,35 +163,28 @@ def reference(kind,ops):
 
 
 def experiment(p):
-    trials=[]
-    for split in range(3):
-        ops=trace(p['length'],p['seed'],p['kind'],split)
-        expected,base=reference(p['kind'],ops)
-        actual,candidate=variant(p['kind'],ops)
-        trials.append({'split':split,'trace':ops,'baseline':expected,'candidate':actual,
-                       'baseline_cost':base,'candidate_cost':candidate})
-    return {'version':1,'trials':trials,'all_passed':all(_same(t['baseline'],t['candidate']) for t in trials),
-            'trace_count':len(trials),'operations':3*p['length']}
+    split=p['phase']
+    ops=trace(p['length'],p['seed'],p['kind'],split)
+    expected,base=reference(p['kind'],ops)
+    actual,candidate=variant(p['kind'],ops)
+    return {'version':1,'phase':split,'trace':ops,'baseline':expected,'candidate':actual,
+            'baseline_cost':base,'candidate_cost':candidate,
+            'all_passed':_same(expected,actual),'operations':p['length']}
 
 
 def verify(p,obs):
-    if type(obs) is not dict or set(obs)!={'version','trials','all_passed','trace_count','operations'}:
+    if type(obs) is not dict or set(obs)!={'version','phase','trace','baseline','candidate',
+                                         'baseline_cost','candidate_cost','all_passed','operations'}:
         return False,'structure observation fields mismatch'
-    if not (_same(obs['version'],1) and obs['all_passed'] is True and
-            _same(obs['trace_count'],3) and _same(obs['operations'],3*p['length'])):
-        return False,'structure metadata mismatch'
-    trials=obs['trials']
-    if type(trials) is not list or len(trials)!=3:
-        return False,'missing discovery/holdout/replication trace'
-    for split,t in enumerate(trials):
-        ops=trace(p['length'],p['seed'],p['kind'],split)
-        expected,base=reference(p['kind'],ops)
-        if (type(t) is not dict or set(t)!={'split','trace','baseline','candidate','baseline_cost','candidate_cost'} or
-            not all(_same(t[k],v) for k,v in {'split':split,'trace':ops,'baseline':expected,
-                                             'candidate':expected,'baseline_cost':base}.items())):
-            return False,'independent reference trace mismatch'
-        # Candidate instrumentation is reproducible, not independent performance evidence.
-        _,cost=variant(p['kind'],ops)
-        if not _same(t['candidate_cost'],cost):
-            return False,'candidate instrumentation replay mismatch'
+    split=p['phase']
+    ops=trace(p['length'],p['seed'],p['kind'],split)
+    expected,base=reference(p['kind'],ops)
+    if not all(_same(obs[k],v) for k,v in {'version':1,'phase':split,'trace':ops,
+        'baseline':expected,'candidate':expected,'baseline_cost':base,
+        'all_passed':True,'operations':p['length']}.items()):
+        return False,'independent reference trace mismatch'
+    # Candidate instrumentation is reproducible, not independent performance evidence.
+    _,cost=variant(p['kind'],ops)
+    if not _same(obs['candidate_cost'],cost):
+        return False,'candidate instrumentation replay mismatch'
     return True,'Independent list/partition/set reference; candidate instrumentation replayed (not timing evidence)'

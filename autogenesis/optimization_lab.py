@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from itertools import permutations
 import random
+from functools import lru_cache
 from .graph_lab import _same
 
 
@@ -130,21 +131,64 @@ def certificate_value(kind,n,data,cert):
     return sum(cert)
 
 
+def exact_reference(kind,n,data):
+    """Independent from enumeration verifier: capacity DP, subset DP, or recurrence."""
+    if kind==0:
+        dp=[0]*(data['capacity']+1)
+        for w,v in zip(data['weights'],data['values']):
+            for c in range(data['capacity'],w-1,-1):
+                dp[c]=max(dp[c],dp[c-w]+v)
+        return dp[-1]
+    if kind==1:
+        @lru_cache(None)
+        def solve(i,mask):
+            if i==n:
+                return 0
+            values=[]
+            for j in range(n):
+                if mask & (1<<j) or data['costs'][i][j]<0:
+                    continue
+                suffix=solve(i+1,mask|(1<<j))
+                if suffix is not None:
+                    values.append(data['costs'][i][j]+suffix)
+            return min(values) if values else None
+        return solve(0,0)
+    neighbors=[0]*n
+    for a,b in data['edges']:
+        neighbors[a]|=1<<b
+        neighbors[b]|=1<<a
+    @lru_cache(None)
+    def independent(mask):
+        if not mask:
+            return 0
+        low=mask & -mask
+        v=low.bit_length()-1
+        rest=mask^low
+        return max(independent(rest),1+independent(rest & ~neighbors[v]))
+    return independent((1<<n)-1)
+
+
 def experiment(p):
     kind,n=p['kind'],p['n']
     data=instance(p)
     results={mode:search(kind,n,data,p['effort'],mode) for mode in ('greedy','beam','branch_bound')}
+    optimum=exact_reference(kind,n,data)
+    gaps={mode:None if optimum is None or r['objective'] is None else
+          abs(optimum-r['objective']) for mode,r in results.items()}
     return {'version':1,'instance':data,'minimize':kind==1,'variants':results,
-            'budget':p['effort'],'optimum_proven':results['branch_bound']['status']=='optimal'}
+            'budget':p['effort'],'optimum_proven':results['branch_bound']['status']=='optimal',
+            'reference_optimum':optimum,'reference_infeasible':optimum is None,'gaps':gaps}
 
 
 def verify(p,obs):
     kind,n=p['kind'],p['n']
     data=instance(p)
     optimum=oracle(kind,n,data)
-    if type(obs) is not dict or set(obs)!={'version','instance','minimize','variants','budget','optimum_proven'}:
+    if type(obs) is not dict or set(obs)!={'version','instance','minimize','variants','budget','optimum_proven',
+                                              'reference_optimum','reference_infeasible','gaps'}:
         return False,'optimization fields mismatch'
-    if not all(_same(obs[k],v) for k,v in {'version':1,'instance':data,'minimize':kind==1,'budget':p['effort']}.items()):
+    if not all(_same(obs[k],v) for k,v in {'version':1,'instance':data,'minimize':kind==1,'budget':p['effort'],
+        'reference_optimum':optimum,'reference_infeasible':optimum is None}.items()):
         return False,'optimization instance mismatch'
     variants=obs['variants']
     if type(variants) is not dict or set(variants)!={'greedy','beam','branch_bound'}:
@@ -172,6 +216,10 @@ def verify(p,obs):
         # Replay deterministic work and termination, separate from the independent objective oracle.
         if not _same(r,search(kind,n,data,p['effort'],mode)):
             return False,'search instrumentation or deterministic replay mismatch'
+    gaps={mode:None if optimum is None or r['objective'] is None else abs(optimum-r['objective'])
+          for mode,r in variants.items()}
+    if not _same(obs['gaps'],gaps):
+        return False,'objective gap mismatch'
     if not _same(obs['optimum_proven'],variants['branch_bound']['status']=='optimal'):
         return False,'optimum flag mismatch'
     return True,'Independent exhaustive assignment/subset enumeration and objective certificates; bounded search replay'

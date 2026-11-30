@@ -14,6 +14,9 @@ def canon(obj: Any) -> str:
 
 
 def fingerprint(family: str, parameters: dict) -> str:
+    from .registry import NEW_FAMILIES, get
+    if family in NEW_FAMILIES:
+        parameters=get(family).identity(parameters)
     return hashlib.sha256(canon({'family': family, 'parameters': parameters}).encode()).hexdigest()
 
 

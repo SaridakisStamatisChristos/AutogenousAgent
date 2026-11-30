@@ -127,7 +127,7 @@ def projection(row):
         terms.add('contradiction')
     if tests:
         terms.add('hypothesis')
-    if any(v == 'counterexample' for _,v in tests):
+    if any(v == 'counterexample' for _,v in tests) or (family=='graph_topology' and payload['observations'].get('edge_threshold_refuted') is True):
         terms.add('counterexample')
     if payload['evidence_kind'] == 'operational_failure':
         terms.add('failure')

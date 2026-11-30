@@ -110,6 +110,10 @@ def decode_plan(raw: str, *, allowed, max_steps: int, exists, family_budget=None
             any(type(n) is not int or not 0 <= n < i for n in after) or
             len(set(after)) != len(after) or (i > 0 and not after)):
             raise ValueError('dependencies must point backward to earlier steps')
+        if family=='data_structure_trace' and params['phase']>0:
+            previous={**params,'phase':params['phase']-1}
+            if not any(result[j].candidate['family']==family and result[j].candidate['parameters']==previous for j in after):
+                raise ValueError('structure phase requires prior phase in plan')
         key = fingerprint(family, params)
         if key in seen or exists(family, params):
             raise ValueError('duplicate experiment')
@@ -380,9 +384,16 @@ class CognitiveRuntime:
             variants = {'affine_period': ('increment', 1), 'modular_permutation': ('factor', 1),
                         'prime_gaps': ('limit', 100), 'sort_benchmark': ('pattern', 1)}
             if f in NEW_FAMILIES:
-                if self.engine.family_slots(f)>=2:
+                slots=min(capacity,self.engine.family_slots(f))
+                if f=='data_structure_trace' and p['phase']==0:
+                    for phase in range(1,min(3,slots)):
+                        q={**p,'phase':phase}
+                        if self.store.exists(f,q):
+                            break
+                        plan.append(Step(assemble(f,q),(phase-1,)))
+                elif slots>=2:
                     for q in get(f).followups(p):
-                        if not self.store.exists(f,q):
+                        if not self.store.exists(f,q) and fingerprint(f,q)!=fingerprint(f,p):
                             plan.append(Step(assemble(f,q),(0,)))
                             break
             elif f in variants:
@@ -422,7 +433,11 @@ class CognitiveRuntime:
                     'strategy':'counterexamples_then_diversity_v1'},agent_id=founder)
         decode = lambda raw: decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists,family_budget=engine.family_slots)
         plan, mode = (), 'procedural'
-        if cap >= 2:
+        # Every fourth expanded round reserves a deterministic least-visited
+        # procedural selection. A model cannot indefinitely monopolize a lab.
+        fair_round=bool(cfg.enabled_labs) and self.store.db.execute(
+            "SELECT COUNT(*) FROM events WHERE type='cognitive_started'").fetchone()[0]%4==0
+        if cap >= 2 and not fair_round:
             answer = self._request(PLANNER,plan_prompt(context,allowed,capacity),tick,decode,budget,1)
             if answer.text is not None:
                 plan = decode(answer.text)
@@ -440,7 +455,7 @@ class CognitiveRuntime:
                     plan = ()
         followup = None
         if not plan:
-            if cfg.knowledge and tick % 4 == 0:
+            if cfg.knowledge and tick % 4 == 0 and not fair_round:
                 followup = self.store.knowledge.followup(context,allowed)
             plan = self._fallback(allowed,capacity,first=followup[1] if followup else None) if followup else self._fallback(allowed,capacity)
         # Revalidate the exact graph against current admission constraints. The

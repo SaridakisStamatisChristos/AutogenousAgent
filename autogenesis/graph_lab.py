@@ -128,7 +128,8 @@ def topology(p):
             'components':parts,'component_count':len(parts),'edge_count':len(edges),
             'connected':len(parts)==1,'bipartite':two is not None,'two_coloring':two,
             'chromatic':chromatic,'coloring':coloring,
-            'edge_threshold_counterexample':counterexample}
+            'edge_threshold_counterexample':counterexample,
+            'edge_threshold_refuted':counterexample is not None}
 
 
 def _certificate(colors,n,k,edges):
@@ -158,7 +159,8 @@ def verify_topology(p,obs):
     chrom = oracle_chromatic(n,edges)
     expected = {'version':1,'n':n,'edges':[list(e) for e in edges],
                 'components':parts,'component_count':len(parts),'edge_count':len(edges),
-                'connected':len(parts)==1,'bipartite':bip,'chromatic':chrom}
+                'connected':len(parts)==1,'bipartite':bip,'chromatic':chrom,
+                'edge_threshold_refuted':n>1 and len(parts)>1 and len(edges)>=n-1}
     if set(obs)!=set(expected)|{'two_coloring','coloring','edge_threshold_counterexample'}:
         return False,'graph observation fields mismatch'
     if not all(_same(obs[k],v) for k,v in expected.items()):
