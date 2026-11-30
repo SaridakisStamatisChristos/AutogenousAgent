@@ -74,6 +74,7 @@ class BackendCapability:
     device: str | None = None
     memory_free: int | None = None
     runtime: str | None = None
+    smoke_evidence: dict | None = None
 
 
 def _bounded(cmd,timeout=4):
