@@ -4,7 +4,7 @@
 
 ![Deployment recovery workflow](assets/recovery.svg)
 
-**Current release: v1.0.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
+**Current release: v1.2.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
 
 This setup does not require a cloud service or paid model API. AUTOGENESIS can perform its bounded internal research without inference. A locally installed Ollama model is optional.
 
@@ -103,3 +103,7 @@ sudo -u autogenesis /usr/bin/python3 -m autogenesis --home /var/lib/autogenesis 
 Run those commands from `/opt/autogenesis` or after installing the wheel in the service interpreter. Dashboard binds only to loopback; do not expose it to an untrusted network. The browser URL on the host is `http://127.0.0.1:8765/`. `health --require-ready` distinguishes active pauses from apparent research capacity. For remote inspection use a separately authenticated SSH tunnel; do not grant the dashboard control or Docker access.
 
 Use the stopped-owner `archive` command and a verified `restore --source` into a **new** habitat before any upgrade/rollback. Never use an older restored quota ledger with a live cloud project without reconciling outstanding reservations and keeping exactly one authoritative writer; use offline mode for recovery verification. Keep separate backups and capacity headroom, and monitor disk usage. No automatic cleanup or retention policy destroys evidence. Before enabling the service on a mini PC, perform actual target-host smoke checks, including rootless Docker if needed and confirmed free-tier Gemini credentials. Static systemd checks and hosted CI do not establish weeks of real uptime.
+
+## v1.2 upgrade
+
+Stop the v1.1 owner, archive and verify the existing habitat, restore into a new directory and audit it using v1.2. Preserve the original backup and quota reconciliation; never mix writer versions. The existing service templates remain unchanged. Add `--all-science-labs` deliberately to a reviewed command if desired; the original G opt-in flag remains unchanged. See [Campaign H](CAMPAIGN_H.md) for verified scope and evidence.

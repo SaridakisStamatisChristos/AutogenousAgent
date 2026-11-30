@@ -69,3 +69,7 @@ The historical records are retained rather than rewritten: [v0.3](VERIFICATION_v
 ## Campaign G expansion evidence
 
 The inherited assurance jobs remain mandatory. Campaign G adds the expansion suite, 100-goal mixed-domain matrix gate, real v1.0 worktree migration, 1,000-goal/five-process endurance, artifact-preserving restoration and bounded repeated benchmarks. See [Campaign G](CAMPAIGN_G.md) and [PR #9](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/9) for exact-head checks. These are bounded offline results, not live deployment acceptance.
+
+## Campaign H scientific evidence
+
+[Campaign H](CAMPAIGN_H.md) records method-specific acceptance, adversarial repairs, 307 tests and real v1.1 migration plus 1,000-goal multidisciplinary endurance. The pre-release green run is [46423021115](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46423021115); exact release and merge checks are attached to [PR #11](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/11). Empirical validation is not claimed.

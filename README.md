@@ -2,7 +2,7 @@
 
 <img src="docs/assets/banner.svg" alt="AUTOGENESIS — autonomous research and invention engine" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-1.1.0-2563eb)](docs/CAMPAIGN_G.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-2563eb)](docs/CAMPAIGN_H.md)
 [![CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
@@ -18,11 +18,11 @@ AUTOGENESIS selects its own bounded research questions, executes connected exper
 
 ## At a glance
 
-| 269 inherited tests preserved | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| 289 inherited tests preserved; 307 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
 | :---: | :---: | :---: | :---: |
 | Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 5 processes | Standard-library Python + SQLite |
 
-These are recorded acceptance results, not live service statistics. Campaign G adds nine opt-in laboratory families and their independent checks. [Evidence, CI logs and limitations →](docs/VERIFICATION.md)
+These are recorded acceptance results, not live service statistics. Campaign H adds fifteen scientific families to the sixteen inherited families, with independent checks and method-specific uncertainty. [Evidence, CI logs and limitations →](docs/VERIFICATION.md)
 
 ## How it works
 
@@ -40,7 +40,7 @@ These are recorded acceptance results, not live service statistics. Campaign G a
 
 ## Current exploration scope
 
-AUTOGENESIS v1.1 explores bounded, verification-friendly research domains. The three expansion domains are opt-in.
+AUTOGENESIS v1.2 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
 
 | Domain | What it explores |
 |---|---|
@@ -54,6 +54,11 @@ AUTOGENESIS v1.1 explores bounded, verification-friendly research domains. The t
 | Optimization | Bounded knapsack, constrained assignment, subset search, greedy/beam/branch-and-bound variants and exact reference gaps |
 | Software engineering | Code generation, sandboxed execution, independent checking |
 | Research synthesis | Evidence-based dossiers and source-grounded summaries |
+| Numerical physics | Harmonic oscillators and conservative fall; integrator convergence, error and drift |
+| Probability and statistics | Random walks, occupancy, sampling estimators; exact distributions and fixed-split uncertainty |
+| Ecology | Synthetic predator–prey, population growth and cellular automata |
+| Economics | Synthetic allocation, uniform-price market clearing and network diffusion |
+| Linguistics and information | Finite automata, grammar acceptance, edit distance, corpus information |
 | Knowledge accumulation | Hypothesis support, contradiction, recall, follow-up work |
 
 ## Quick start
@@ -123,7 +128,7 @@ Only then remove `--no-coding` from the reviewed run. Generated source is never 
 
 | Outcome | Interpretation |
 | --- | --- |
-| `verified` | Finite numerical oracle or independent coding tests passed; not a universal proof. |
+| `verified` | Method-specific computational check or independent coding tests passed; not a universal proof or empirical validation. |
 | `evidence_checked` | Dossier citations, local snapshots and artifact digest passed structural checks; not scientific fact-checking. |
 | `needs_verification` | Work awaits independent verification. |
 | `blocked` | Required capability or evidence unavailable. |
@@ -164,3 +169,9 @@ The first invention domain is bounded sorting-network search. A measured compara
 v1.1 is a **bounded computational research expansion**, not production-proven infrastructure or general intelligence. Campaign G adds a separately verified mixed-domain migration/endurance gate; see its [acceptance record](docs/CAMPAIGN_G.md). The inherited v1.0 baseline remains: Hosted CI passed 269 tests on each of Python 3.11–3.13, real Docker trusted fixtures, build and clean wheel installation. The finite offline endurance and restore trials passed; the target machine, live Gemini credentials and weeks-long uptime are separate operator acceptance gates. [Detailed acceptance record](docs/VERIFICATION.md).
 
 Source is released under the [MIT license](LICENSE). Keep `habitat/`, model keys, user configuration, snapshots and generated sensitive research outside Git.
+
+## Campaign H — multidisciplinary science (v1.2)
+
+[Implementation and evidence](docs/CAMPAIGN_H.md) · [PR #11](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/11).
+
+Enable both optional portfolios with `--all-expansion-labs --all-science-labs`, or select individual families with repeated `--lab FAMILY`. The G flag retains its original nine-family meaning. Neither portfolio is enabled by default. Inspect `python -m autogenesis labs list` and `python -m autogenesis labs describe harmonic_oscillator` before selection. Scientific records distinguish exact finite computations, numerical approximations, stochastic estimates, simulations and structural source checks; none asserts empirical validation of physical or social systems.

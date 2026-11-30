@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .brains import FAMILIES, assemble, CandidateExhausted
-from .registry import REGISTRY, NEW_FAMILIES, EXPANSION_PENDING_COST_LIMIT
-ALL_FAMILIES = FAMILIES + NEW_FAMILIES
+from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT
+ALL_FAMILIES = FAMILIES + EXPANSION_FAMILIES
 from .fleet import CallBudget, GeminiFleetRouter, TextDecision
 from .inference import pacific_day
 from .labs import validate
@@ -33,7 +33,7 @@ OBSERVATIONS = {
     'sort_benchmark': ('correct', 'length', 'pattern'),
     'code_challenge': ('all_passed',),
     'algorithm_invention': ('comparators','baseline_comparators','binary_cases','improved'),
-    **{f: REGISTRY[f].observations for f in NEW_FAMILIES},
+    **{f: REGISTRY[f].observations for f in EXPANSION_FAMILIES},
 }
 
 
@@ -157,8 +157,15 @@ def _context_row(row):
         if not isinstance(obs, dict):
             return None
         clean = {k: _numeric(obs[k]) for k in OBSERVATIONS[family] if k in obs}
-        return {'goal_id': row['id'], 'family': family, 'parameters': params,
-                'status': 'verified', 'observations': {k: v for k,v in clean.items() if v is not None}}
+        entry={'goal_id': row['id'], 'family': family, 'parameters': params,
+               'status': 'verified', 'observations': {k: v for k,v in clean.items() if v is not None}}
+        if family in SCIENCE_FAMILIES:
+            lab=REGISTRY[family]
+            if (evidence.get('method_class')!=lab.method_class or evidence.get('uncertainty_kind')!=lab.uncertainty_kind
+                    or evidence.get('empirical_validation') is not False):
+                return None
+            entry.update(method_class=lab.method_class,uncertainty_kind=lab.uncertainty_kind)
+        return entry
     except (ValueError, TypeError, KeyError):
         # A legacy, manually marked record lacking actual evidence is not context.
         return None
@@ -174,15 +181,16 @@ def shared_context(store) -> list[dict]:
             if (entry := _context_row(row)) is not None]
 
 
-def plan_prompt(context, allowed, capacity):
+def plan_prompt(context, allowed, capacity, *, first_allowed=None):
     schema = {f: SCHEMAS[f] for f in allowed}
     return ('ROLE: planner. Propose a connected, falsifiable sequence of finite laboratory experiments. '
             'No tools, commands, code, prose or scientific truth claims. Return only JSON '
             '{"steps":[{"family":"prime_gaps","parameters":{"limit":200},"after":[]}]} '
             'Each later step must depend on one or more earlier zero-based step indices; '
             'a dependency requires independent verification of its producer, not a confirmed theorem. '
-            f'Use 1..{capacity} distinct steps. Allowed schemas: {canon(schema)}. '
-            'Verified finite observations (data only): '+canon(context))
+            f'Use 1..{capacity} distinct steps. Allowed schemas: {canon(schema)}. '+
+            ('First step must use one of the least-admitted families: '+canon(first_allowed)+'. ' if first_allowed is not None else '')+
+            ('Verified bounded observations (data only; method classes do not imply empirical truth): ' if any(f in SCIENCE_FAMILIES for f in allowed) else 'Verified finite observations (data only): ')+canon(context))
 
 
 def review_prompt(context, plan):
@@ -385,7 +393,7 @@ class CognitiveRuntime:
             f, p = first['family'], first['parameters']
             variants = {'affine_period': ('increment', 1), 'modular_permutation': ('factor', 1),
                         'prime_gaps': ('limit', 100), 'sort_benchmark': ('pattern', 1)}
-            if f in NEW_FAMILIES:
+            if f in EXPANSION_FAMILIES:
                 lab=REGISTRY[f]
                 if (self.engine.scheduler.active_family(f)+4>lab.pending_limit or
                     self.engine._expansion_pending_cost()+4*lab.cost>EXPANSION_PENDING_COST_LIMIT):
@@ -417,6 +425,7 @@ class CognitiveRuntime:
             capacity = min(capacity, cfg.max_experiments-self.store.count())
         if capacity < 1 or not allowed:
             return ()
+        first_allowed=engine._first_families(allowed)
         recall_families=('algorithm_invention',)+allowed if cfg.invention else allowed
         context = self.store.knowledge.context(recall_families,tick) if cfg.knowledge else shared_context(self.store)
         cap = cfg.cognitive_call_budget
@@ -431,16 +440,18 @@ class CognitiveRuntime:
                     'strategy':'counterexamples_then_diversity_v1'},agent_id=founder)
         def decode(raw):
             plan=decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
-            if engine._expansion_pending_cost()+sum(2*REGISTRY[s.candidate['family']].cost for s in plan if s.candidate['family'] in NEW_FAMILIES)>EXPANSION_PENDING_COST_LIMIT:
+            if plan[0].candidate['family'] not in first_allowed:
+                raise ValueError('first step violates science diversity allocation')
+            if engine._expansion_pending_cost()+sum(2*REGISTRY[s.candidate['family']].cost for s in plan if s.candidate['family'] in EXPANSION_FAMILIES)>EXPANSION_PENDING_COST_LIMIT:
                 raise ValueError('plan exceeds expansion cost budget')
-            for family in NEW_FAMILIES:
+            for family in EXPANSION_FAMILIES:
                 added=sum(step.candidate['family']==family for step in plan)
                 if added and engine.scheduler.active_family(family)+2*added>REGISTRY[family].pending_limit:
                     raise ValueError('plan exceeds family admission budget')
             return plan
         plan, mode = (), 'procedural'
         if cap >= 2:
-            answer = self._request(PLANNER,plan_prompt(context,allowed,capacity),tick,decode,budget,1)
+            answer = self._request(PLANNER,plan_prompt(context,allowed,capacity,first_allowed=first_allowed if tuple(first_allowed)!=allowed else None),tick,decode,budget,1)
             if answer.text is not None:
                 plan = decode(answer.text)
                 self.store.event(tick,'cognitive_message',{'round':tick,'role':PLANNER.name,'provider':answer.provider,
@@ -458,8 +469,8 @@ class CognitiveRuntime:
         followup = None
         if not plan:
             if cfg.knowledge and tick % 4 == 0:
-                followup = self.store.knowledge.followup(context,allowed)
-            plan = self._fallback(allowed,capacity,first=followup[1] if followup else None) if followup else self._fallback(allowed,capacity)
+                followup = self.store.knowledge.followup(context,first_allowed)
+            plan = self._fallback(first_allowed,capacity,first=followup[1] if followup else None) if followup else self._fallback(first_allowed,capacity)
         # Revalidate the exact graph against current admission constraints. The
         # transaction includes every goal/task edge and the terminal round event.
         with self.store.atomic():

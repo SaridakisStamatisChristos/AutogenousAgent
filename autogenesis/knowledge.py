@@ -20,7 +20,8 @@ from .labs import validate
 TERMINAL = ('verified', 'evidence_checked', 'rejected', 'blocked')
 MAX_PAGE = 200
 MAX_CONTEXT = 8
-from .registry import REGISTRY, NEW_FAMILIES
+from .registry import REGISTRY as LAB_REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES
+from .science_common import RECALL_KINDS
 
 FAMILY_CONCEPTS = {
     'affine_period': ('affine', 'dynamics', 'recurrence', 'orbit', 'cycle', 'period', 'modular'),
@@ -30,7 +31,7 @@ FAMILY_CONCEPTS = {
     'code_challenge': ('code', 'software', 'algorithm', 'correctness', 'test'),
     'deep_research': ('research', 'dossier', 'citation', 'provenance'),
     'algorithm_invention': ('algorithm','invention','sorting','network','comparator','software','replication'),
-    **{f: REGISTRY[f].concepts for f in NEW_FAMILIES},
+    **{f: LAB_REGISTRY[f].concepts for f in EXPANSION_FAMILIES},
 }
 ALIASES = {'bijective':'bijection', 'permutations':'permutation', 'primes':'prime',
            'gaps':'gap', 'sorting':'sort', 'cycles':'cycle', 'periodic':'period',
@@ -105,7 +106,7 @@ def projection(row):
         from .labs import independently_verify
         projected = _context_row(row)
         evidence=json.loads(row['verification_json'] or 'null')
-        if (family in ('affine_period','modular_permutation','prime_gaps','sort_benchmark','algorithm_invention') + NEW_FAMILIES and
+        if (family in ('affine_period','modular_permutation','prime_gaps','sort_benchmark','algorithm_invention') + EXPANSION_FAMILIES and
                 isinstance(evidence,dict) and evidence.get('valid') is True and projected is None):
             payload['evidence_kind']='conflicting_finite_evidence'
         # Replay numeric oracles on admission, including older imported evidence.
@@ -121,6 +122,10 @@ def projection(row):
             if valid:
                 payload['evidence_kind'] = 'finite_test' if family == 'code_challenge' else 'finite_observation'
                 payload['observations'] = projected['observations']
+                if family in SCIENCE_FAMILIES:
+                    lab=LAB_REGISTRY[family]
+                    payload.update(evidence_kind=lab.evidence,method_class=lab.method_class,
+                                   uncertainty_kind=lab.uncertainty_kind)
                 tests = assess(family,p,payload['observations'])
     elif status == 'evidence_checked' and family == 'deep_research':
         evidence = json.loads(row['verification_json'] or 'null')
@@ -131,6 +136,8 @@ def projection(row):
     terms = set(FAMILY_CONCEPTS[family]) | {family,status,payload['evidence_kind']}
     terms.update(k for k in p)
     terms.update(payload['observations'])
+    if family in SCIENCE_FAMILIES and 'method_class' in payload:
+        terms.update((payload['method_class'],payload['uncertainty_kind']))
     terms.update(part for tag in tuple(terms) for part in tag.split('_'))
     if payload['evidence_kind']=='conflicting_finite_evidence':
         terms.add('contradiction')
@@ -360,21 +367,33 @@ class Knowledge:
             if gid in seen or len(selected)>=MAX_CONTEXT:
                 return
             p=self._checked(gid)
-            if p is None or p['status']!='verified' or p['family'] not in allowed or p['evidence_kind'] not in ('finite_observation','finite_test'):
+            if p is None or p['status']!='verified' or p['family'] not in allowed or p['evidence_kind'] not in RECALL_KINDS:
                 return
             row=self.store.db.execute('SELECT * FROM goals WHERE id=? AND created_tick<?',(gid,tick)).fetchone()
             if row is not None and (entry:=_context_row(row)) is not None:
                 selected.append(entry);seen.add(gid)
         with self.store.atomic(write=False):
             self._check_registry()
+            # When science is enabled, reserve one recent checked record per
+            # distinct scientific domain before filling the remaining context.
+            # This changes no historical record or hypothesis registry.
+            science=tuple(f for f in allowed if f in SCIENCE_FAMILIES)
+            if science:
+                for domain in sorted({LAB_REGISTRY[f].domain for f in science}):
+                    families=tuple(f for f in science if LAB_REGISTRY[f].domain==domain)
+                    marks=','.join('?' for _ in families)
+                    row=self.db.execute(f"SELECT goal_id FROM knowledge_records WHERE family IN ({marks}) AND status='verified' ORDER BY goal_id DESC LIMIT 1",families).fetchone()
+                    if row:add(row[0])
             for h in REGISTRY:
-                if len(selected)>=4:
+                if (len(selected)>=4 and not science) or len(selected)>=MAX_CONTEXT:
+                    break
+                if science and len(selected)>=6:
                     break
                 if h.family in allowed:
                     row=self.db.execute("SELECT goal_id FROM knowledge_assessments WHERE hypothesis_id=? AND verdict='counterexample' ORDER BY goal_id LIMIT 1",(h.id,)).fetchone()
                     if row:add(row[0])
             for family in allowed:
-                row=self.db.execute("SELECT goal_id FROM knowledge_records WHERE family=? AND status='verified' AND json_extract(payload_json,'$.evidence_kind') IN ('finite_observation','finite_test') ORDER BY goal_id DESC LIMIT 1",(family,)).fetchone()
+                row=self.db.execute("SELECT goal_id FROM knowledge_records WHERE family=? AND status='verified' AND json_extract(payload_json,'$.evidence_kind') IN ('finite_observation','finite_test','numerical_approximation','stochastic_estimate','simulation') ORDER BY goal_id DESC LIMIT 1",(family,)).fetchone()
                 if row:add(row[0])
             for entry in shared_context(self.store):
                 add(entry['goal_id'])
@@ -432,7 +451,7 @@ class Knowledge:
                     source=self.db.execute('SELECT * FROM goals WHERE id=?',(gid,)).fetchone()
                     seal=self.db.execute("SELECT data_json FROM events WHERE type='state_snapshot' AND goal_id=? AND seq<? ORDER BY seq DESC LIMIT 1",(gid,row['seq'])).fetchone()
                     if (source is None or seal is None or json.loads(seal[0]) != {'table':'goals','sha256':_digest(source)} or
-                        json.loads(self.db.execute('SELECT payload_json FROM knowledge_records WHERE goal_id=?',(gid,)).fetchone()[0])['evidence_kind'] not in ('finite_observation','finite_test')):
+                        json.loads(self.db.execute('SELECT payload_json FROM knowledge_records WHERE goal_id=?',(gid,)).fetchone()[0])['evidence_kind'] not in RECALL_KINDS):
                         raise RuntimeError('knowledge was not sealed finite evidence at recall time')
             if self.db.execute("SELECT 1 FROM events WHERE type='knowledge_recalled' GROUP BY tick HAVING COUNT(*)>1 LIMIT 1").fetchone():
                 raise RuntimeError('duplicate knowledge recall')

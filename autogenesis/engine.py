@@ -15,7 +15,7 @@ from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
 from .brains import FAMILIES
-from .registry import REGISTRY, NEW_FAMILIES, EXPANSION_PENDING_COST_LIMIT
+from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
 from .inference import HybridRouter, build_cloud_client
@@ -122,7 +122,15 @@ class Autogenesis:
         return True
 
     def _expansion_pending_cost(self):
-        return sum(self.scheduler.active_family(f)*REGISTRY[f].cost for f in NEW_FAMILIES)
+        return sum(self.scheduler.active_family(f)*REGISTRY[f].cost for f in EXPANSION_FAMILIES)
+
+    def _first_families(self,allowed):
+        allowed=tuple(allowed)
+        if not allowed or not any(f in SCIENCE_FAMILIES for f in self.cfg.enabled_labs):
+            return allowed
+        counts=self.store.counts_by_family()
+        minimum=min(counts.get(f,0) for f in allowed)
+        return tuple(f for f in allowed if counts.get(f,0)==minimum)
 
     def _families(self, *, verification=False):
         allowed=[f for f in FAMILIES if f not in ('code_challenge','deep_research')]
@@ -132,7 +140,7 @@ class Autogenesis:
             allowed.append('code_challenge')
         if verification:
             allowed.append(invention.FAMILY)
-            allowed.extend(NEW_FAMILIES)  # admitted work must remain verifiable after opt-out
+            allowed.extend(EXPANSION_FAMILIES)  # admitted work must remain verifiable after opt-out
         else:
             allowed.extend(f for f in self.cfg.enabled_labs if self.scheduler.active_family(f)+2<=REGISTRY[f].pending_limit
                            and self._expansion_pending_cost()+2*REGISTRY[f].cost<=EXPANSION_PENDING_COST_LIMIT)
@@ -262,6 +270,9 @@ class Autogenesis:
         evidence = {'valid':ok,'method':reason,'verifier_agent_id':actor,
                     'separate_implementation':item['family'] not in ('sort_benchmark','deep_research'),
                     'scientific_fact_checked':False if item['family']=='deep_research' else None}
+        if item['family'] in SCIENCE_FAMILIES:
+            lab=REGISTRY[item['family']]
+            evidence.update(method_class=lab.method_class,uncertainty_kind=lab.uncertainty_kind,empirical_validation=False)
         with self.store.atomic():
             self.store.update_goal(item['id'],status,verification=evidence)
             event_type = ('dossier_evidence_checked' if status=='evidence_checked' else 'experiment_verified' if ok else 'experiment_rejected')
@@ -283,7 +294,12 @@ class Autogenesis:
                  '']
         for goal in verified:
             observation = json.loads(goal['result_json'])['observations']
-            lines.extend([f'- **{goal["title"]}** — `{json.dumps(observation, sort_keys=True)}`'])
+            if goal['family'] in SCIENCE_FAMILIES:
+                lab=REGISTRY[goal['family']]
+                summary={k:observation[k] for k in lab.observations if k in observation}
+                lines.append(f'- **{goal["title"]}** [{lab.method_class}; {lab.uncertainty_kind}; not empirical validation] — `{json.dumps(summary,sort_keys=True)}`')
+            else:
+                lines.extend([f'- **{goal["title"]}** — `{json.dumps(observation, sort_keys=True)}`'])
         dest = self.cfg.reports_dir/'latest.md'
         tmp = dest.with_suffix('.tmp')
         tmp.write_text('\n'.join(lines)+'\n',encoding='utf-8')
@@ -313,7 +329,7 @@ class Autogenesis:
         candidate=assemble(candidate['family'],candidate['parameters'],candidate.get('hypothesis',''))
         with self.store.atomic():
             family=candidate['family']
-            if family in NEW_FAMILIES:
+            if family in EXPANSION_FAMILIES:
                 if family not in self.cfg.enabled_labs:
                     raise ValueError('expansion laboratory is disabled')
                 if self.scheduler.active_family(family)+2>REGISTRY[family].pending_limit:
@@ -417,7 +433,7 @@ class Autogenesis:
             dispatch.append('deep_research')
         dispatch.append(invention.FAMILY)
         # Opt-out stops new admissions; already admitted deterministic work drains.
-        dispatch.extend(f for f in NEW_FAMILIES if f not in dispatch)
+        dispatch.extend(f for f in EXPANSION_FAMILIES if f not in dispatch)
         task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
         if task:
             return self._execute_task(task,tick)
@@ -449,7 +465,7 @@ class Autogenesis:
             return CycleResult(tick,None,'idle: no eligible cognitive plan')
         extra=self._model_suggestion(tick,founder)
         try:
-            candidate,score=self.generator.choose(self.store,extra,families=allowed)
+            candidate,score=self.generator.choose(self.store,extra,families=self._first_families(allowed))
         except CandidateExhausted:
             self.store.event(tick,'candidate_search_deferred',{'families':allowed},agent_id=founder)
             return CycleResult(tick,None,'idle: no novel candidate in bounded search')

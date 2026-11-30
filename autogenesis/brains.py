@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 from .labs import validate, InvalidExperiment
-from .registry import REGISTRY, NEW_FAMILIES, LEGACY_FAMILIES
+from .registry import REGISTRY, EXPANSION_FAMILIES, LEGACY_FAMILIES
 
 FAMILIES = LEGACY_FAMILIES
 DOMAIN = {f:lab.domain for f,lab in REGISTRY.items()}
@@ -15,8 +15,9 @@ DOMAIN = {f:lab.domain for f,lab in REGISTRY.items()}
 
 def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
     validate(family, params)
-    if family in NEW_FAMILIES:
-        title = f'Explore {family.replace(chr(95),chr(32))} (seed {params["seed"]})'
+    if family in EXPANSION_FAMILIES:
+        suffix=f' (seed {params["seed"]})' if 'seed' in params else f' ({params["steps"]} coarse steps)'
+        title = f'Explore {family.replace(chr(95),chr(32))}'+suffix
         return {'family':family,'domain':DOMAIN[family],'parameters':params,'title':title,
                 'hypothesis':(hypothesis or 'What independently checkable finite observations result?')[:350]}
     if family == 'affine_period':
@@ -59,7 +60,7 @@ class CandidateGenerator:
 
     def sample(self, family: str) -> dict:
         r = self.rng
-        if family in NEW_FAMILIES:
+        if family in EXPANSION_FAMILIES:
             return assemble(family,REGISTRY[family].sample(r))
         if family == 'affine_period':
             m = r.randint(2,125)
@@ -92,7 +93,7 @@ class CandidateGenerator:
                 continue
             visits = counts.get(family,0)
             uncertainty = 1.0 / math.sqrt(1 + visits)
-            if family in NEW_FAMILIES:
+            if family in EXPANSION_FAMILIES:
                 scored.append((round(uncertainty,5),candidate))
                 continue
             value = {'affine_period':0.9, 'modular_permutation':0.9,
@@ -113,7 +114,7 @@ class CandidateGenerator:
                 if candidate is not None and not store.exists(candidate['family'],candidate['parameters']):
                     return candidate,0.0
             raise CandidateExhausted('bounded candidate search exhausted')
-        if any(f in NEW_FAMILIES for f in allowed):
+        if any(f in EXPANSION_FAMILIES for f in allowed):
             # Equal admission coverage takes precedence over heuristic scores
             # in an explicitly expanded portfolio; legacy-only selection is unchanged.
             score,candidate = max(scored,key=lambda x:(-counts.get(x[1]['family'],0),x[0]))

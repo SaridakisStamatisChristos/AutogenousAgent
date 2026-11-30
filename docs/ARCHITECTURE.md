@@ -1,4 +1,4 @@
-# Architecture — AUTOGENESIS v1.1
+# Architecture — AUTOGENESIS v1.2
 
 [Home](../README.md) · [Operations](OPERATIONS.md) · [Verification](VERIFICATION.md) · [Threat model](THREAT_MODEL.md)
 
@@ -167,3 +167,7 @@ New fingerprints include mandatory version=1; old parameters are not rewritten.
 Per-family pending limits and the global 128 abstract-cost-unit cap are
 admission constraints, not latency estimates. New families drain on opt-out;
 they cannot admit additional work. See [Campaign G](CAMPAIGN_G.md).
+
+## 9. Campaign H: method-aware multidisciplinary laboratories
+
+The existing immutable registry now describes 31 families. The fifteen new families use trusted independent producer/reference hooks; the scheduler and quota system are unchanged. H evidence records carry a method class and uncertainty kind, distinguishing bounded exact checks, numerical errors, stochastic intervals, simulations and structural checks. Historical records retain their original shapes. Admission considers least-admitted eligible families and recall reserves domain diversity when science is enabled. No empirical scientific claim follows from a verified computational record. See [Campaign H](CAMPAIGN_H.md).

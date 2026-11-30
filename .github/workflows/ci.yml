@@ -1,4 +1,4 @@
-name: Campaign G v1.1 assurance
+name: Campaign H v1.2 assurance
 on:
   push:
     branches: [main]
@@ -79,17 +79,23 @@ jobs:
           python -m autogenesis labs describe graph_invariants
           python -m autogenesis labs replay graph_invariants --parameters '{"version":1,"size":5,"seed":19,"shape":6}'
           python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-expansion" --goals 100 --rounds 4 --expansion
+      - name: Science registry, CLI and mixed-domain coverage
+        run: |
+          python -m autogenesis labs replay harmonic_oscillator --parameters '{"version":1,"position":1,"velocity":0,"coefficient":2,"steps":8}'
+          python -m autogenesis labs replay sampling_estimator --parameters '{"version":1,"seed":7,"steps":1,"samples":32,"success_eighths":4}'
+          python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-science" --goals 100 --rounds 4 --expansion --science
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.1.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.2.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis labs replay harmonic_oscillator --parameters '{"version":1,"position":1,"velocity":0,"coefficient":2,"steps":8}'
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v1.1-wheel-py${{ matrix.python }}
-          path: ${{ runner.temp }}/wheels/autogenesis_research-1.1.0-*.whl
+          name: autogenesis-v1.2-wheel-py${{ matrix.python }}
+          path: ${{ runner.temp }}/wheels/autogenesis_research-1.2.0-*.whl
           if-no-files-found: error
   docker:
     name: Real Docker integration
@@ -135,4 +141,35 @@ jobs:
           path: |
             ${{ runner.temp }}/ag-g1000/endurance.json
             ${{ runner.temp }}/campaign-g-benchmark.json
+          if-no-files-found: warn
+
+  science:
+    name: Campaign H migration, benchmarks and 1000-goal endurance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Actual v1.1 migration
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ag-v110" fd145badc01a49eb3652c6d7c85cafc0130cd8fd
+          python -m scripts.campaign_h_migration --old "$RUNNER_TEMP/ag-v110" --root "$RUNNER_TEMP/ag-h-migrate"
+      - name: Scientific laboratory benchmarks
+        run: python -m scripts.campaign_h_benchmark --output "$RUNNER_TEMP/campaign-h-benchmark.json"
+      - name: Multidisciplinary endurance and restoration
+        run: python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-h1000" --goals 1000 --rounds 5 --expansion --science
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-h-evidence
+          path: |
+            ${{ runner.temp }}/ag-h-migrate/migration.json
+            ${{ runner.temp }}/ag-h1000/endurance.json
+            ${{ runner.temp }}/campaign-h-benchmark.json
           if-no-files-found: warn
