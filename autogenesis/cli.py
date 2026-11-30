@@ -13,13 +13,14 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v0.9.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.0.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
     group = run.add_mutually_exclusive_group()
     group.add_argument('--cycles',type=int,default=12,help='Finite run length (default 12)')
     group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
+    run.add_argument('--managed',action='store_true',help='Supervise with graceful signals, bounded waits and advisory heartbeat')
     run.add_argument('--seed',type=int,default=20261109)
     run.add_argument('--no-coding',action='store_true',help='Disable coding experiments')
     run.add_argument('--coding-image',default='python:3.11-alpine',
@@ -96,6 +97,14 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     archive.add_argument('--destination',type=Path,required=True)
     check_archive = sub.add_parser('check-archive',help='Verify snapshot hashes and database ledger')
     check_archive.add_argument('--source',type=Path,required=True)
+    health=sub.add_parser('health',help='Read managed-service heartbeat without opening the database')
+    health.add_argument('--stale-seconds',type=float,default=120)
+    health.add_argument('--require-ready',action='store_true',help='Return nonzero also during an operational pause')
+    dash=sub.add_parser('dashboard',help='Render local operational dashboard or serve it on loopback')
+    dash.add_argument('--serve',action='store_true')
+    dash.add_argument('--port',type=int,default=8765)
+    restore=sub.add_parser('restore',help='Restore verified archive into a new habitat')
+    restore.add_argument('--source',type=Path,required=True)
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
     return p.parse_args(argv)
 
@@ -124,12 +133,36 @@ def main(argv: list[str] | None = None) -> int:
                      gemini_probe_every=args.gemini_probe_every)
         engine = Autogenesis(cfg)
         try:
+            if args.managed:
+                import threading
+                from .operations import supervise,stop_signals
+                stop=threading.Event()
+                with stop_signals(stop):
+                    return supervise(engine,None if args.forever else args.cycles,stop=stop)
             engine.run(None if args.forever else args.cycles)
         except KeyboardInterrupt:
             print('\nInterrupted safely. State remains persistent.')
         finally:
             engine.close()
         return 0
+    if args.command in ('health','dashboard','restore'):
+        from .operations import read_status,dashboard,serve_dashboard,restore_snapshot
+        try:
+            if args.command=='health':
+                result=read_status(args.home,stale_seconds=args.stale_seconds)
+                print(json.dumps(result,indent=2,allow_nan=False))
+                return 0 if result['health']=='active' and (not args.require_ready or result['ready_for_research']) else 2
+            if args.command=='dashboard':
+                if args.serve:
+                    try:serve_dashboard(args.home,args.port)
+                    except KeyboardInterrupt:pass
+                else:print(dashboard(args.home),end='')
+                return 0
+            print(restore_snapshot(args.source,args.home))
+            return 0
+        except (ValueError,OSError,RuntimeError) as exc:
+            print(f'Operation failed: {exc}',file=sys.stderr)
+            return 2
     if args.command=='model-plan':
         from .fleet import FleetSettings, GeminiFleetRouter
         from dataclasses import replace

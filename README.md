@@ -1,4 +1,4 @@
-# AUTOGENESIS v0.9.0 — Autonomous coding and evidence research
+# AUTOGENESIS v1.0.0 — Autonomous coding and evidence research
 
 AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
 
@@ -6,6 +6,16 @@ AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It gen
 - **Deep research**: creates evidence catalogues from existing, independently verified computational experiments; optionally performs limited read-only OpenAlex searches for bibliographic records and indexed abstracts; requests a model-generated synthesis; validates citation identifiers, stores the dossier, and checks local source snapshots and hashes. The final status is **`evidence_checked`**, *not* scientific fact-checked.
 
 Both labs use the existing Gemini routing and per-model quotas. This is not unrestricted AGI or unrestricted software evolution: research topic families and coding challenges are deliberately bounded, and there is **no automatic modification of the trusted orchestrator** or unattended publishing/deployment.
+
+## v1.0 continuous operation
+
+Run the complete bounded research pipeline offline on a dedicated Linux machine:
+
+```bash
+python -m autogenesis --home habitat run --managed --forever --interval 60 --daily-limit 100 --cognitive --knowledge --invention --no-coding
+```
+
+In another terminal, inspect `python -m autogenesis --home habitat health` or start the read-only local dashboard with `python -m autogenesis --home habitat dashboard --serve --port 8765` and open `http://127.0.0.1:8765/`. The heartbeat reports advisory phase, goals, tasks, quotas and resource metrics. The managed supervisor pauses at daily limits, preserves durable evidence, and stops between cycles on SIGINT/SIGTERM. Add the reviewed Gemini config for cloud inference; the free-tier/account and target Docker checks are operator-owned. `--forever` does not bypass quotas or storage limits. The sample systemd units are in `deploy/`. See [Campaign F](docs/CAMPAIGN_F.md) and [deployment](docs/DEPLOYMENT.md) for archive, restore, verification, limitations and service setup.
 
 ## What is included
 
