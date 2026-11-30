@@ -109,8 +109,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     restore=sub.add_parser('restore',help='Restore verified archive into a new habitat')
     restore.add_argument('--source',type=Path,required=True)
     labs = sub.add_parser('labs',help='Read trusted registry metadata as JSON; no execution')
-    labs.add_argument('action',choices=('list','describe'))
+    labs.add_argument('action',choices=('list','describe','replay'))
     labs.add_argument('family',nargs='?',choices=tuple(REGISTRY))
+    labs.add_argument('--parameters',help='Bounded JSON parameters for deterministic offline replay')
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
     return p.parse_args(argv)
 
@@ -118,9 +119,25 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
     if args.command=='labs':
-        if (args.action=='describe') != (args.family is not None):
-            print('labs describe requires a family; labs list takes no family',file=sys.stderr)
+        if (args.action!='list') != (args.family is not None) or (args.action=='replay') != (args.parameters is not None):
+            print('labs describe/replay require a family; replay also requires --parameters',file=sys.stderr)
             return 2
+        if args.action=='replay':
+            if args.family not in NEW_FAMILIES:
+                print('replay is limited to bounded expansion labs',file=sys.stderr); return 2
+            try:
+                from .cognition import strict_json
+                p=strict_json(args.parameters); lab=REGISTRY[args.family]; lab.validate(p)
+                from . import graph_lab, structure_lab, optimization_lab
+                if lab.id=='graph_invariants': inputs=graph_lab.edges(p['size'],p['seed'],p['shape'])
+                elif lab.id=='weighted_paths': inputs=graph_lab.weighted_edges(p['size'],p['seed'],p['shape'])
+                elif lab.domain=='data_structures': inputs=structure_lab.trace(p['seed'],p['length'],p['pattern'])
+                else: inputs=optimization_lab.instance(lab.id,p)
+                obs=lab.execute(p); ok=lab.verify(p,obs)
+                data={'family':lab.id,'parameters':p,'inputs':inputs,'observations':obs,'independently_checked':ok}
+                print(json.dumps(data,sort_keys=True,indent=2)); return 0 if ok else 1
+            except (ValueError,TypeError) as exc:
+                print(str(exc),file=sys.stderr); return 2
         data=REGISTRY[args.family].metadata() if args.family else [lab.metadata() for lab in REGISTRY.values()]
         print(json.dumps(data,sort_keys=True,indent=2))
         return 0

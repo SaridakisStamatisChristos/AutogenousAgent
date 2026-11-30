@@ -123,11 +123,15 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/ag-v100" 1a58579d6bc2389fdf697edd4e072e4819c70291
           python -m scripts.campaign_g_migration --old "$RUNNER_TEMP/ag-v100" --root "$RUNNER_TEMP/ag-migrate"
+      - name: Bounded laboratory benchmarks
+        run: python -m scripts.campaign_g_benchmark --output "$RUNNER_TEMP/campaign-g-benchmark.json"
       - name: Mixed-domain endurance and recovery
         run: python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-g1000" --goals 1000 --rounds 5 --expansion
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: campaign-g-endurance
-          path: ${{ runner.temp }}/ag-g1000/endurance.json
+          path: |
+            ${{ runner.temp }}/ag-g1000/endurance.json
+            ${{ runner.temp }}/campaign-g-benchmark.json
           if-no-files-found: warn

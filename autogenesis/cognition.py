@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .brains import FAMILIES, assemble, CandidateExhausted
-from .registry import REGISTRY, NEW_FAMILIES
+from .registry import REGISTRY, NEW_FAMILIES, EXPANSION_PENDING_COST_LIMIT
 ALL_FAMILIES = FAMILIES + NEW_FAMILIES
 from .fleet import CallBudget, GeminiFleetRouter, TextDecision
 from .inference import pacific_day
@@ -427,6 +427,8 @@ class CognitiveRuntime:
                     'strategy':'counterexamples_then_diversity_v1'},agent_id=founder)
         def decode(raw):
             plan=decode_plan(raw,allowed=allowed,max_steps=capacity,exists=self.store.exists)
+            if engine._expansion_pending_cost()+sum(2*REGISTRY[s.candidate['family']].cost for s in plan if s.candidate['family'] in NEW_FAMILIES)>EXPANSION_PENDING_COST_LIMIT:
+                raise ValueError('plan exceeds expansion cost budget')
             for family in NEW_FAMILIES:
                 added=sum(step.candidate['family']==family for step in plan)
                 if added and engine.scheduler.active_family(family)+2*added>REGISTRY[family].pending_limit:

@@ -53,3 +53,11 @@ search variants under explicit expansion caps; quota-reservation migration fixtu
 model plan per-family admission enforcement. All candidate comparison outcomes
 are preserved in the sealed goal records, including losses. No novelty or speed
 claim is inferred. Hosted re-verification required on this revision.
+
+Third pass: explicit forbidden-edge assignment constraints, all-tie fixtures,
+unknown vs proved infeasible outcomes, independent reference gaps, weighted edge
+validation, a global abstract pending-cost cap, bounded JSON replay export and
+real new-lab subprocess interruption. Added five-repeat timing and separate
+Python heap measurements in hosted CI. Search expansions are comparable work
+units, not constant-cost CPU instructions. The greedy and beam strategies never
+claim optimality; exact instance optima come from independent finite enumeration.

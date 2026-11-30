@@ -222,7 +222,7 @@ def verify_graph(n, es, obs):
         if (type(cycle) is not list or not 3<=len(cycle)<=n or len(cycle)%2!=1 or
                 any(type(x) is not int or not 0<=x<n for x in cycle) or len(set(cycle))!=len(cycle)):
             return False
-        pairs=set(es)
+        pairs={tuple(e) for e in es}
         if any(tuple(sorted((a,b))) not in pairs for a,b in zip(cycle,cycle[1:]+cycle[:1])):
             return False
     if not same(obs['conjecture'],conjecture(n,parts,bip,cycle)): return False
@@ -257,7 +257,17 @@ def weighted_edges(n,seed,shape):
     return [(a,b,r.randrange(10)) for a,b in edges(n,seed,shape)]
 
 
+def validate_weighted(n,es):
+    if not isinstance(es,(list,tuple)) or len(es)>120:
+        raise ValueError('invalid weighted edge collection')
+    for e in es:
+        if (not isinstance(e,(list,tuple)) or len(e)!=3 or type(e[2]) is not int or not 0<=e[2]<=9):
+            raise ValueError('invalid bounded edge weight')
+    adjacency(n,[(a,b) for a,b,_ in es])
+
+
 def weighted_result(n, es):
+    validate_weighted(n,es)
     adj=[[] for _ in range(n)]
     for a,b,w in es:
         adj[a].append((b,w)); adj[b].append((a,w))
@@ -284,6 +294,7 @@ def weighted_result(n, es):
 
 
 def verify_weighted(n,es,obs):
+    validate_weighted(n,es)
     d=[[None]*n for _ in range(n)]
     for s in range(n):
         d[s][s]=0

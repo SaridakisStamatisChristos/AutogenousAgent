@@ -131,9 +131,10 @@ REGISTRY=build_registry((
     new('disjoint_set','data_structures',trace_bounds,('operation_count','updates'),('union','partition','trace')),
     new('trie_prefix','data_structures',trace_bounds,('operation_count','updates'),('trie','prefix','trace')),
     new('interval_query','data_structures',trace_bounds,('operation_count','updates'),('interval','range','trace')),
-    new('knapsack','optimization',opt_bounds+(('capacity',0,32),),('objective','expansions','search_complete'),('knapsack','search','objective'),4),
-    new('assignment','optimization',opt_bounds,('objective','expansions','search_complete'),('assignment','search','objective'),8),
-    new('subset_search','optimization',opt_bounds+(('capacity',0,8),),('objective','expansions','search_complete'),('subset','search','objective'),3),
+    new('knapsack','optimization',opt_bounds+(('capacity',0,32),),('objective','expansions','search_complete','reference_feasible','gap'),('knapsack','search','objective'),4),
+    new('assignment','optimization',opt_bounds+(('constraints',0,3),),('objective','expansions','search_complete','reference_feasible','gap'),('assignment','search','objective'),8),
+    new('subset_search','optimization',opt_bounds+(('capacity',0,8),),('objective','expansions','search_complete','reference_feasible','gap'),('subset','search','objective'),3),
 ))
+EXPANSION_PENDING_COST_LIMIT=128  # abstract cost units, not elapsed time
 NEW_FAMILIES=tuple(k for k,v in REGISTRY.items() if v.version)
 LEGACY_FAMILIES=tuple(k for k,v in REGISTRY.items() if not v.version and k!='algorithm_invention')

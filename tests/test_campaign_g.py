@@ -61,8 +61,8 @@ class CampaignG(unittest.TestCase):
                     p.update(size=n,effort=4096,seed=seed+900000)
                     obs=lab.execute(p)
                     self.assertTrue(lab.verify(p,obs),(f,p,obs))
-                    self.assertEqual(obs['optimality'],'exact')
-                    self.assertFalse(lab.verify(p,{**obs,'objective':obs['objective']+1}))
+                    self.assertEqual(obs['optimality'],'exact' if obs['reference_feasible'] else 'infeasible')
+                    self.assertFalse(lab.verify(p,{**obs,'objective':1 if obs['objective'] is None else obs['objective']+1}))
                     p['effort']=1
                     obs=lab.execute(p)
                     self.assertTrue(lab.verify(p,obs))
@@ -163,3 +163,62 @@ class CampaignG(unittest.TestCase):
                     self.assertLessEqual(obs['variants'][name]['expansions'],effort)
                     bad=deepcopy(obs); bad['variants'][name]['expansions']=effort+1
                     self.assertFalse(lab.verify(p,bad))
+
+    def test_assignment_infeasible_and_ties(self):
+        lab=REGISTRY['assignment']
+        p={'version':1,'size':4,'effort':4096,'seed':1,'constraints':2}
+        obs=lab.execute(p)
+        self.assertTrue(lab.verify(p,obs))
+        self.assertEqual(obs['feasibility'],'infeasible')
+        self.assertIsNone(obs['objective'])
+        self.assertIsNone(obs['gap'])
+        self.assertFalse(lab.verify(p,{**obs,'feasibility':'feasible'}))
+        p['effort']=1
+        obs=lab.execute(p)
+        self.assertTrue(lab.verify(p,obs))
+        self.assertEqual(obs['feasibility'],'unknown')
+        p.update(effort=4096,constraints=3)
+        obs=lab.execute(p)
+        self.assertTrue(lab.verify(p,obs))
+        self.assertEqual(obs['objective'],0)
+        self.assertEqual(obs['gap'],0)
+
+    def test_new_lab_crash_recovery(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import os, subprocess, sys
+        from autogenesis.engine import Autogenesis
+        from autogenesis.config import Config
+        with TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            script="""import os,sys,time
+from pathlib import Path
+from autogenesis.engine import Autogenesis
+from autogenesis.config import Config
+from autogenesis.brains import assemble
+e=Autogenesis(Config(home=Path(sys.argv[1]),enable_coding=False,enabled_labs=('weighted_paths',)))
+t=e.store.latest_tick()+1
+a=e.store.agent('origin','generalist',t)
+g=e.schedule_candidate(t,a,assemble('weighted_paths',{'version':1,'size':8,'seed':1,'shape':6}))
+assert e.scheduler.claim('execute',t,time.time(),families=('weighted_paths',),goal_id=g)
+os._exit(17)
+"""
+            result=subprocess.run([sys.executable,'-c',script,str(home)],timeout=30)
+            self.assertEqual(result.returncode,17)
+            e=Autogenesis(Config(home=home,enable_coding=False,max_experiments=1))
+            try:
+                # The inherited scheduler uses a bounded retry delay after
+                # interrupted execution. Move the test clock, not the database.
+                import time
+                from unittest.mock import patch
+                future=time.time()+3600
+                with patch('autogenesis.engine.time.time',return_value=future):
+                    for _ in range(10): e.cycle()
+                self.assertEqual(e.store.count('verified'),1)
+                self.assertEqual(e.scheduler.counts(),{'succeeded':2})
+                self.assertTrue(e.store.audit()[0])
+            finally: e.close()
+
+    def test_weighted_input_rejects_bad_edges(self):
+        for es in ([(0,1,-1)],[(0,1,True)],[(1,0,1)],[(0,1,10)],[(0,1,1),(0,1,2)]):
+            with self.assertRaises(ValueError): g.weighted_result(2,es)
