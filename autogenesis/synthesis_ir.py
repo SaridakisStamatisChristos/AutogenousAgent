@@ -331,3 +331,23 @@ def evaluate(program,case,limits=DEFAULT):
     validate(program,limits)
     case_values(program["domain"],case,limits)
     return interpret(program["body"],DOMAINS[program["domain"]][0],case,limits)
+
+
+def validate_function(function,limits=DEFAULT):
+    """Versioned generic pure function contract, including map/rational types."""
+    if (type(function) is not dict or set(function)!={"version","inputs","output","body"}
+        or type(function["version"]) is not int or function["version"]!=VERSION
+        or type(function["inputs"]) is not list or len(function["inputs"])>16
+        or any(type(t) is not str or t not in TYPES for t in function["inputs"])
+        or type(function["output"]) is not str or function["output"] not in TYPES):
+        raise ValueError("invalid pure function contract")
+    t,n=typecheck(function["body"],tuple(function["inputs"]),limits)
+    if t!=function["output"]:raise ValueError("function result type mismatch")
+    if len(canonical(function))>limits.output_bytes*4:raise ResourceLimit("function encoding bound")
+    return n
+
+
+def evaluate_function(function,inputs,limits=DEFAULT):
+    validate_function(function,limits)
+    if type(inputs) is not list:raise ValueError("function input list required")
+    return interpret(function["body"],tuple(function["inputs"]),inputs,limits)

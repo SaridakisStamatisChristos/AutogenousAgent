@@ -12,7 +12,7 @@ SUPPORTED=frozenset(("i","v","b","array","if","let","fold","recur",
     "add","sub","mul","div","mod","min","max","lt","le","gt","ge","eq","ne",
     "and","or","not","len","get","append","set","swap","pair","fst","snd",
     "order","edge","bit","pow2"))
-FLAGS=("-std=c++17","-O2","-Wall","-Wextra","-pedantic-errors")
+FLAGS=("-std=c++17","-O2","-Wall","-Wextra","-Wno-unused-parameter","-Wno-unused-variable","-pedantic-errors")
 # __int128 is intentionally avoided: checked operations use the 60-bit range
 # and preconditions before multiplication, so standard C++17 is sufficient.
 PY_RUNTIME='''import json

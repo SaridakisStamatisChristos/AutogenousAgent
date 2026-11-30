@@ -142,7 +142,8 @@ def audit(store):
             if len(results)!=1:raise ValueError("N completed frontier lacks unique evidence")
             r=results[0];d=json.loads(r["data_json"])
             pr=d["project"]
-            if (r["seq"]<=seq or d["version"]!=1 or d["node"]!=node or d["candidate"]!=c.key
+            if (set(d)!={"version","node","candidate","domain","plan_seq","fence","project","archive"}
+                or r["seq"]<=seq or type(d["version"]) is not int or d["version"]!=1 or d["node"]!=node or d["candidate"]!=c.key
                 or d["domain"]!=p["domain"] or d["plan_seq"]!=seq or d["fence"]!=row["fence"]
                 or pr["domain"]!=p["domain"] or pr["rank"]!=p["rank"] or pr["policy"]!=p["policy"]
                 or pr["prior"]!=p["prior"] or pr["budget"]!=p["budget"] or d["archive"]!=_archive(pr)

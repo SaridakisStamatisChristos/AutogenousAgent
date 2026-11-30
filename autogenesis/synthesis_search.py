@@ -220,13 +220,16 @@ def project(domain,rank,*,policy="adaptive_v1",prior=None,budget=BUDGET):
     first=genome(domain,rank)
     discovery=verify.cases(domain,0,"discovery")
     validation=verify.cases(domain,0,"validation",previous=discovery)
-    rows=[];seen=set()
+    rows=[];seen={}
     def admit(g,operator,parents=(),source_rank=None):
         try:program=build(domain,g)
         except ir.ResourceLimit:return False
         key=ir.digest(program)
-        if key in seen:return False
-        seen.add(key)
+        encoding=ir.canonical(program)
+        if key in seen:
+            if seen[key]!=encoding:raise RuntimeError('synthesis digest collision')
+            return False
+        seen[key]=encoding
         result=verify.evaluate(program,discovery,phase="discovery")
         rows.append({"id":key,"genome":g,"program":program,"operator":operator,
                      "operator_version":VERSION,"parents":list(parents),"rank":source_rank,
@@ -245,7 +248,15 @@ def project(domain,rank,*,policy="adaptive_v1",prior=None,budget=BUDGET):
             if len(rows)>=min(budget-2,9):break
             r=j*nv+(rank%nv)
             admit(genome(domain,r),"enumerate",source_rank=r)
-        samples=_samples(domain,discovery)
+        # Materialize the actual counterexample obligations before ranking
+        # composed predicates. Only discovery failures can affect proposals.
+        failures=[];keys=set()
+        for row in rows:
+            for f in row['discovery']['counterexamples']:
+                for case in (f['minimized_input'],f['input']):
+                    key=ir.canonical(case)
+                    if key not in keys:keys.add(key);failures.append(case)
+        samples=_samples(domain,failures+discovery)
         # Counterexample-guided typed crossover: combine subtrees of real
         # evaluated parents; rank combinations on discovery obligations only.
         pool=list(rows)
