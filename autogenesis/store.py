@@ -73,6 +73,8 @@ class Store:
             if self.scheduler is not None:
                 from .knowledge import Knowledge
                 self.knowledge = Knowledge(self)
+                from .director import available
+                self.director_active = available(self)
         except BaseException:
             self.db.close()
             raise
@@ -244,6 +246,11 @@ class Store:
                 ok,reason=audit_invention(self)
                 if not ok:return False,reason
                 message += '; '+reason
+            if hasattr(self,'knowledge'):
+                from .director import audit as audit_director
+                ok,reason=audit_director(self)
+                if not ok:return False,reason
+                if reason!='director unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
@@ -320,6 +327,9 @@ class Store:
             self._seal('goals',goal_id,self.latest_tick())
             if hasattr(self,'knowledge'):
                 self.knowledge.refresh(self.db.execute('SELECT * FROM goals WHERE id=?',(goal_id,)).fetchone())
+                if getattr(self,'director_active',False) and status in ('verified','evidence_checked','rejected','blocked'):
+                    from .director import observe
+                    observe(self,goal_id)
 
     def today_count(self) -> int:
         day = datetime.now(timezone.utc).date().isoformat()

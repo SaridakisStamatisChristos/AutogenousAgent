@@ -5,8 +5,7 @@ reconciled to the global event chain. No legacy record or predicate is rewritten
 """
 from __future__ import annotations
 import json
-import random
-from collections import defaultdict
+import sqlite3
 from .store import canon,fingerprint
 from .registry import REGISTRY,EXPANSION_FAMILIES,EXPANSION_PENDING_COST_LIMIT
 from .director_types import (ADAPTERS,UNITS,adapt,assess,hypothesis,concepts,
@@ -43,7 +42,9 @@ def available(store):
 
 def initialize(store):
     with store.atomic():
-        if available(store): return
+        if available(store):
+            store.director_active=True
+            return
         if store.db.execute("SELECT 1 FROM events WHERE type=? LIMIT 1",(RECORD,)).fetchone():
             raise RuntimeError('unanchored director records')
         store.db.execute('''CREATE TABLE director_records(
@@ -52,6 +53,7 @@ def initialize(store):
         store.db.execute('CREATE INDEX ix_director_kind_seq ON director_records(kind,seq)')
         store.db.execute("CREATE INDEX IF NOT EXISTS ix_director_event_type ON events(type,seq)")
         store.event(store.latest_tick(),'director_baseline_v1',{'schema':1})
+        store.director_active=True
 
 
 def row_goal(store,gid):
@@ -236,7 +238,7 @@ def audit(store):
             validate_record(store,kind,key,data,row[0]);n+=1
         if n!=store.db.execute('SELECT COUNT(*) FROM director_records').fetchone()[0]:raise ValueError('orphan director projection')
         return True,f'{n} director records replayed'
-    except (ValueError,TypeError,KeyError,IndexError,RuntimeError,ArithmeticError) as exc:
+    except (ValueError,TypeError,KeyError,IndexError,RuntimeError,ArithmeticError,sqlite3.Error) as exc:
         return False,'director audit failed: '+str(exc)
 
 
@@ -352,7 +354,9 @@ def admit(engine,tick,founder,allowed):
     with store.atomic():
         initialize(store)
         for h in DEFAULT_HYPOTHESES:
-            propose(store,dict(version=1,scope={},parent=None,**h))
+            candidate=dict(version=1,scope={},parent=None,**h)
+            if count(store,'hypothesis')<MAX_HYPOTHESES:
+                propose(store,candidate)
         projects=store.db.execute("SELECT payload FROM director_records WHERE kind='project' ORDER BY seq DESC LIMIT 16").fetchall()
         open_project=False
         for row in projects:

@@ -113,7 +113,8 @@ def adapt(name,source,replicate=0):
 
 def concepts(family):
     lab=REGISTRY[family]
-    return tuple(f'{lab.domain}:v{lab.version}:{term}' for term in sorted(set(lab.concepts)))
+    from .knowledge import FAMILY_CONCEPTS
+    return tuple(f'{lab.domain}:v{lab.version}:{term}' for term in sorted(set(FAMILY_CONCEPTS[family])))
 
 
 def page(after,limit):

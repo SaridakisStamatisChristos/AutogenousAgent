@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 from .director_types import exact_keys, integer, digest
+from .store import canon
 
 MAX_BYTES=16384
 LICENSES=('CC0-1.0','CC-BY-4.0','CC-BY-SA-4.0','MIT','Apache-2.0','public-domain','operator-owned')
@@ -43,4 +44,4 @@ def cite(source,first,last):
 
 
 def check_citation(source,citation):
-    return citation==cite(source,citation['first'],citation['last'])
+    return canon(citation)==canon(cite(source,citation['first'],citation['last']))

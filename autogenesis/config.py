@@ -33,6 +33,8 @@ class Config:
     max_pending_tasks: int = 64
     task_max_attempts: int = 3
     invention: bool = False
+    research_director: bool = False
+    director_policy: str = 'adaptive_v1'
     knowledge: bool = False
     cognitive: bool = False
     cognitive_max_steps: int = 3
@@ -50,6 +52,11 @@ class Config:
             raise ValueError('pending task limit must be 2..4096')
         if type(self.task_max_attempts) is not int or not 1 <= self.task_max_attempts <= 10:
             raise ValueError('task attempts must be 1..10')
+        from .opportunity import POLICIES
+        if type(self.research_director) is not bool or (self.research_director and not self.knowledge):
+            raise ValueError('research director requires knowledge and cognitive mode')
+        if self.director_policy not in POLICIES:
+            raise ValueError('unknown director policy')
         if type(self.invention) is not bool or (self.invention and not self.knowledge):
             raise ValueError('invention requires knowledge and cognitive mode')
         if type(self.knowledge) is not bool or (self.knowledge and not self.cognitive):

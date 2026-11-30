@@ -458,6 +458,11 @@ class Autogenesis:
             goals=invention.admit(self,tick,founder)
             if goals:
                 return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
+        if self.cfg.research_director and tick%5!=0:
+            from .director import admit
+            goals=admit(self,tick,founder,allowed)
+            if goals:
+                return CycleResult(tick,None,f'research director admitted: {len(goals)} goals')
         if self.cfg.cognitive:
             goals = self.cognition.admit(tick,founder,allowed)
             if goals:
