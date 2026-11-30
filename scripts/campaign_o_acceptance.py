@@ -108,8 +108,7 @@ def migrate(root,python_image,cpp_image):
                        cwd=checkout,check=True,timeout=300)
         old=fixture/"upgraded"
         # A real N source artifact qualifies in the actual old executable.
-        with closing(Store(old/"state.sqlite3")) as s:
-            old_n=n_journal.page(s,limit=50)["rows"]
+        old_n=cli(checkout,old,"synthesis","records","--limit","50",read=True)["rows"]
         chosen=next(x for x in old_n if x["state"]=="verified")
         cli(checkout,old,"synthesis","export","--node",str(chosen["node"]),"--python-image",python_image,"--cpp-image",cpp_image)
         cli(checkout,old,"audit")

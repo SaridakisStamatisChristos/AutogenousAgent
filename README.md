@@ -241,3 +241,7 @@ The experimental v2.1 branch adds an opt-in persistent frontier without replacin
 ## Experimental typed program synthesis (Campaign N)
 
 The v2.2 experimental branch adds a versioned pure program IR, size-first grammar search, typed mutation/crossover, discovery-only learned priorities, disjoint independent validation and content-addressed Python/C++ source artifacts qualified only through explicit isolated execution. See [Campaign N](docs/CAMPAIGN_N.md) for scope, operator commands, acceptance and limits. M and v2.0 remain the verified predecessor contracts; no main release is implied.
+
+## Experimental hardware-adaptive execution (Campaign O)
+
+v2.3 adds a local machine/capability profile, deterministic CPU/CUDA policy, exact reviewed modular predicate workloads, resource-adaptive CPU worker fan-out, pinned isolated C++/optional CUDA, and durable backend evidence. CPU is the default and no CUDA device or toolchain is required. CUDA requires explicit device and image authorization plus actual isolated computation; physical qualification remains **UNVERIFIED** without real device evidence. See [Campaign O](docs/CAMPAIGN_O.md) for commands, boundaries, and measured acceptance.
