@@ -181,6 +181,7 @@ class CampaignK(unittest.TestCase):
                 until(e,lambda:finished(e,digest,'exhausted'))
                 item=k.lookup(e.store,digest);self.assertEqual(len(item['runs']),3)
                 self.assertEqual(e.scheduler.counts(),{'succeeded':6})
+                self.assertEqual(e.store.counts_by_family(),{c.FAMILY:3})
                 self.assertTrue(all(k.replay(e.store,g)['digest']==digest for g in item['runs']))
                 k.operator_action(e.store,digest,'disable')
                 k.operator_action(e.store,digest,'retire')

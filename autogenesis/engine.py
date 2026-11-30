@@ -464,7 +464,7 @@ class Autogenesis:
             self._birth(tick,'archivist',founder,'enough checked observations for a synthesis')
         verifier=self.store.role_id('skeptic')
         verdict=None
-        if backlog and (boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks):
+        if backlog and (boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks or self.scheduler.active_family('composed_lab')):
             verdict=self._verify_one(tick,verifier or founder)
         if self.cfg.invention and self.cfg.enable_coding and self.sandbox_ready:
             project=invention.pending_source(self.store)
@@ -510,6 +510,10 @@ class Autogenesis:
         if not self.sandbox_ready and self.scheduler.active_family('code_challenge'):
             allowed=[f for f in allowed if f!='code_challenge']
         if self.cfg.lab_synthesis:
+            # Do not spend the remaining experiment budget on unrelated work
+            # while an authorized composition's verification is pending.
+            if self.scheduler.active_family('composed_lab'):
+                return CycleResult(tick,None,'idle: controlled laboratory verification pending')
             from .lab_synthesis import dispatch as dispatch_composition,propose_running
             gid=dispatch_composition(self,tick,founder)
             if gid is not None:return CycleResult(tick,None,'approved controlled laboratory run admitted')
