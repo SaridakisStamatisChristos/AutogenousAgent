@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 from .config import Config
+from . import __version__
 from .registry import REGISTRY, G_FAMILIES, SCIENCE_FAMILIES, EXPANSION_FAMILIES
 from .engine import Autogenesis
 from .store import Store
@@ -14,7 +15,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v2.0.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description=f'AUTOGENESIS v{__version__} — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -124,7 +125,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     labs.add_argument('family',nargs='?',choices=tuple(REGISTRY))
     labs.add_argument('--parameters',help='Bounded JSON parameters for deterministic offline replay')
     director=sub.add_parser('director',help='Inspect or explicitly extend the typed research director')
-    director.add_argument('action',choices=('hypotheses','assessments','projects','opportunities','sources','packets','retrieve','graph','packet-graph','plan','propose','assess','ingest','packet'))
+    director.add_argument('action',choices=('hypotheses','assessments','projects','opportunities','sources','packets','retrieve','graph','packet-graph','plan','propose','assess','ingest','packet','frontier'))
     director.add_argument('--json',help='Strict JSON input for typed proposals and source metadata')
     director.add_argument('--file',type=Path,help='Operator-provided local corpus file')
     director.add_argument('--goal',type=int)
@@ -154,7 +155,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     hardware.add_argument('action',choices=('inspect',))
     hardware.add_argument('--json',action='store_true')
     frontier=sub.add_parser('frontier',help='Inspect or pause/resume the persistent research frontier')
-    frontier.add_argument('action',choices=('status','pause','resume'))
+    frontier.add_argument('action',choices=('status','evidence','pause','resume'))
     frontier.add_argument('--after',type=int,default=0)
     frontier.add_argument('--limit',type=int,default=50)
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
@@ -168,10 +169,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(inspect(args.home),indent=2,allow_nan=False))
         return 0
     if args.command=='frontier':
-        from .frontier import inspect_frontier
+        from .frontier import inspect_frontier,inspect_evidence
         from .portfolio import set_pause
         try:
-            if args.action!='status':
+            if args.action in ('pause','resume'):
                 result=set_pause(args.home,args.action=='pause')
             elif not (args.home/'state.sqlite3').is_file():
                 result={'version':1,'initialized':False,'rows':[]}
@@ -179,7 +180,8 @@ def main(argv: list[str] | None = None) -> int:
                 with closing(Store(args.home/'state.sqlite3')) as store:
                     ok,reason=store.audit()
                     if not ok:raise RuntimeError(reason)
-                    result=inspect_frontier(store,after=args.after,limit=args.limit)
+                    inspect=inspect_evidence if args.action=='evidence' else inspect_frontier
+                    result=inspect(store,after=args.after,limit=args.limit)
             print(json.dumps(result,indent=2,allow_nan=False))
             return 0
         except (ValueError,OSError,RuntimeError) as exc:

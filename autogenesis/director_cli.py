@@ -46,6 +46,9 @@ def dispatch(args):
                     exact_keys(c,'source_id first last')
                     citations.append(corpus.cite(d.get(store,'source',c['source_id']),c['first'],c['last']))
                 result={'id':d.packet(store,payload['claim'],citations,payload['hypotheses'])}
+            elif action=='frontier':
+                from .frontier import inspect_evidence
+                result=inspect_evidence(store,after=args.after,limit=args.limit)
             elif action=='projects':
                 result=g.projects(store,after=args.after,limit=args.limit)
             elif action=='retrieve':

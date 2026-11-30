@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from autogenesis.config import Config
 from autogenesis.engine import Autogenesis
-from autogenesis.frontier import Frontier, inspect_frontier
+from autogenesis.frontier import Frontier, inspect_frontier, inspect_evidence
 from autogenesis.frontier_spaces import (
     SPACES, SearchSpace, CandidateIdentity, WorkSlice, Checkpoint, FUEL, advance, check,
 )
@@ -236,6 +236,38 @@ class FrontierPersistenceTests(unittest.TestCase):
             self.assertEqual(e.frontier.complete(w,failure="timeout"),"timeout")
             self.assertTrue(e.store.audit()[0],e.store.audit())
         finally:e.close()
+
+    def test_capability_and_resource_retry_without_new_admission(self):
+        e=self.engine(max_experiments=1)
+        try:
+            w=e.frontier.claim()
+            for reason in ("capability-unavailable","resource-limited"):
+                self.assertEqual(e.frontier.complete(w,failure=reason),reason)
+                again=e.frontier.claim()
+                self.assertEqual(again.node_id,w.node_id)
+                self.assertGreater(again.fence,w.fence)
+                self.assertEqual(again.checkpoint,w.checkpoint)
+                w=again
+            cp,done=advance(w)
+            self.assertEqual(e.frontier.complete(w,cp,done),"verified")
+            self.assertEqual(e.store.budget_count(),1)
+            evidence=inspect_evidence(e.store,limit=2)
+            self.assertEqual(len(evidence["rows"]),2)
+            self.assertEqual(len(inspect_evidence(e.store,after=evidence["next_after"])["rows"]),1)
+            self.assertTrue(e.store.audit()[0],e.store.audit())
+        finally:e.close()
+
+    def test_worker_secret_environment_not_forwarded(self):
+        c=SearchSpace("graph").candidate(0)
+        w=WorkSlice(1,c,Checkpoint.initial(c),1,"fair")
+        from autogenesis import frontier_worker as fw
+        from subprocess import CompletedProcess
+        import os
+        with patch.dict(os.environ,{"GEMINI_API_KEY":"test-secret"}):
+            with patch.object(fw.subprocess,"run",return_value=CompletedProcess([],0,b'{"failure":"unknown"}')) as run:
+                self.assertEqual(execute_bounded(w),"unknown")
+                self.assertNotIn("GEMINI_API_KEY",run.call_args.kwargs["env"])
+                self.assertIn("-I",run.call_args.args[0])
 
     def test_low_disk_memory_and_hot_cap(self):
         e=self.engine(max_pending_tasks=2)

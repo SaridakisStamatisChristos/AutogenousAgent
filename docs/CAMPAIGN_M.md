@@ -69,8 +69,11 @@ materialized queue. Storage exhaustion pauses new work; old state remains
 available. No physical guarantee against disk failure or unrelated writers.
 
 Only reviewed CPU kernels run natively or in the supervised local child.
-The supervisor has a timeout and terminate/kill/join fallback, and accepts
-bounded JSON bytes. It is not a security sandbox for generated code. All
+The production supervisor uses a fixed isolated Python entry point, a minimal
+child environment (no provider credentials), a timeout/kill/wait path and a
+bounded trusted JSON result. The injected test-worker path independently tests
+noncooperative termination. Temporary capability/resource failures remain
+eligible for retry once resource checks pass; physical integer exhaustion does not. It is not a security sandbox for generated code. All
 existing candidate code remains on the original Docker path; M does not add
 generated-code execution, tools or provider calls.
 
@@ -81,6 +84,8 @@ python -m autogenesis hardware inspect --json
 python -m autogenesis --home ./habitat run --open-ended --managed --no-coding --cycles 50
 python -m autogenesis --home ./habitat run --open-ended --managed --no-coding --forever
 python -m autogenesis --home ./habitat frontier status --limit 20
+python -m autogenesis --home ./habitat frontier evidence --limit 20
+python -m autogenesis --home ./habitat director frontier --limit 20
 python -m autogenesis --home ./habitat frontier pause
 python -m autogenesis --home ./habitat frontier resume
 python -m autogenesis --home ./habitat audit
@@ -98,7 +103,7 @@ algorithm → sort_benchmark. Existing per-family budget counts include
 mapped frontier admissions. Changing a profile restricts future admissions
 and does not revoke previously admitted deterministic work. Existing
 knowledge/director findings provide optional source-goal provenance and
-heuristic priority. M evidence is separately typed and does not masquerade
+heuristic priority. The director and frontier CLI share a paged typed evidence view including source-goal provenance. M evidence is separately typed and does not masquerade
 as historical director conclusions or scientific novelty. Direct M evidence
 consumption for synthesis/proof/novelty is deferred to later campaigns.
 

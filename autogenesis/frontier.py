@@ -21,7 +21,7 @@ from .frontier_spaces import (
 NODE_EVENT = "frontier_node_v1"
 META_EVENT = "frontier_meta_v1"
 RECEIPT_EVENT = "frontier_receipt_v1"
-ACTIVE = ("ready", "interrupted", "timeout", "unknown", "deferred")
+ACTIVE = ("ready", "interrupted", "timeout", "unknown", "deferred", "capability-unavailable", "resource-limited")
 TABLES = ("m_meta", "m_nodes", "m_receipts")
 LEASE_SECONDS = 30
 MAX_ROW_BYTES = 4096
@@ -253,7 +253,7 @@ class Frontier:
             return 'idle: insufficient observed memory for frontier worker'
         if self.store.scheduler.active_count() >= self.cfg.max_pending_tasks:
             return 'idle: shared pending capacity reached'
-        if not self.db.execute("SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','leased') LIMIT 1").fetchone():
+        if not self.db.execute("SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','leased','capability-unavailable','resource-limited') AND reason!='physical counter capacity' LIMIT 1").fetchone():
             if self.cfg.max_experiments is not None and self.store.budget_count()>=self.cfg.max_experiments:
                 return 'halt: lifetime experiment budget exhausted'
             if self.store.budget_today_count()>=self.cfg.daily_experiment_limit:
@@ -343,7 +343,7 @@ class Frontier:
             # One admission opportunity every four slices, or when no eligible
             # task exists. All waiting candidates reside in the cold SQLite set.
             has_ready = self.db.execute(
-                "SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred') LIMIT 1").fetchone()
+                "SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','capability-unavailable','resource-limited') AND reason!='physical counter capacity' LIMIT 1").fetchone()
             if meta["dispatches"]%4==0 or not has_ready:
                 self._admit(meta)
                 meta = self._meta()
@@ -352,7 +352,7 @@ class Frontier:
             order = "priority DESC,last_service,id" if lane=="heuristic" else "last_service,id"
             rows = []
             for state in ACTIVE:
-                row = self.db.execute(f"SELECT * FROM m_nodes WHERE state=? ORDER BY {order} LIMIT 1",(state,)).fetchone()
+                row = self.db.execute(f"SELECT * FROM m_nodes WHERE state=? AND reason!='physical counter capacity' ORDER BY {order} LIMIT 1",(state,)).fetchone()
                 if row is not None:
                     rows.append(row)
             if not rows:
@@ -462,6 +462,11 @@ class Frontier:
 
 
 def inspect_frontier(store, *, after=0, limit=50):
+    with store.atomic(write=False):
+        return _inspect_frontier(store,after=after,limit=limit)
+
+
+def _inspect_frontier(store, *, after=0, limit=50):
         natural(after)
         if type(limit) is not int or not 1<=limit<=200:
             raise ValueError("frontier page limit must be 1..200")
@@ -477,3 +482,22 @@ def inspect_frontier(store, *, after=0, limit=50):
             FROM events WHERE type='frontier_dispatch_v1' GROUP BY lane""")]
         return {"version":VERSION,"initialized":True,"meta":dict(store.db.execute("SELECT * FROM m_meta WHERE id=1").fetchone()),"coverage":coverage,"lanes":lanes,
                 "rows":rows,"next_after":rows[-1]["id"] if rows else after}
+
+def inspect_evidence(store, *, after=0, limit=50):
+    """Bounded, typed evidence view shared by the frontier and director.
+
+    Source goal links are provenance, not transfer of a proof or novelty claim.
+    """
+    natural(after)
+    if type(limit) is not int or not 1<=limit<=200:
+        raise ValueError("frontier page limit must be 1..200")
+    with store.atomic(write=False):
+        if not exists(store):
+            return {"version":VERSION,"rows":[],"next_after":after}
+        rows=[]
+        for r in store.db.execute(
+            "SELECT seq,data_json FROM events WHERE type='frontier_evidence_v1' AND seq>? ORDER BY seq LIMIT ?",
+            (after,limit)):
+            obj=json.loads(r["data_json"])
+            rows.append({"seq":r["seq"],**obj})
+        return {"version":VERSION,"rows":rows,"next_after":rows[-1]["seq"] if rows else after}
