@@ -13,7 +13,7 @@ import shutil
 import time
 
 from .frontier_spaces import (
-    SPACES, N_SPACES, PROFILE_FAMILIES, VERSION, MAX_INT, FUEL, SearchSpace,
+    SPACES, N_SPACES, O_SPACES, PROFILE_FAMILIES, VERSION, MAX_INT, FUEL, SearchSpace,
     CandidateIdentity, SearchNode, Checkpoint, WorkSlice, EvidenceRef,
     canonical, digest, natural, advance, check, reference,
 )
@@ -178,6 +178,11 @@ class Frontier:
         self.store, self.cfg, self.clock = store, cfg, clock
         self.db = store.db
         self.loop_control = loop_control
+        self.hardware_controller = None
+        if cfg.hardware_adaptive:
+            from .hardware_backend import Controller,Policy
+            self.hardware_controller=Controller(cfg.home,Policy(cfg.backend_policy,cfg.allow_cuda,cfg.cuda_device,
+                cfg.cuda_image,cfg.cpp_image,cfg.cpu_fallback,cfg.hardware_workers,cfg.min_free_bytes))
         with store.atomic():
             if not exists(store):
                 ok,reason = audit(store)
@@ -266,6 +271,9 @@ class Frontier:
         profile = self.cfg.portfolio
         all_counts = family_counts(self.store) if profile is not None else {}
         enabled=(*SPACES,*N_SPACES) if self.cfg.program_synthesis else SPACES
+        if self.cfg.hardware_adaptive and not self.db.execute(
+                "SELECT 1 FROM m_nodes WHERE space='o_modular' AND state NOT IN ('verified','refuted') LIMIT 1").fetchone():
+            enabled=(*enabled,*O_SPACES)
         names = [name for name in enabled if profile is None or
                  profile.remaining(all_counts,PROFILE_FAMILIES[name])>0]
         if self.loop_control and profile is None and not self.db.execute(
@@ -346,8 +354,9 @@ class Frontier:
                 return None
             # One admission opportunity every four slices, or when no eligible
             # task exists. All waiting candidates reside in the cold SQLite set.
+            o_filter="" if self.cfg.hardware_adaptive else " AND space!='o_modular'"
             has_ready = self.db.execute(
-                "SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','capability-unavailable','resource-limited') AND reason!='physical counter capacity' LIMIT 1").fetchone()
+                "SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','capability-unavailable','resource-limited') AND reason!='physical counter capacity'"+o_filter+" LIMIT 1").fetchone()
             if meta["dispatches"]%4==0 or not has_ready:
                 self._admit(meta)
                 meta = self._meta()
@@ -356,7 +365,7 @@ class Frontier:
             order = "priority DESC,last_service,id" if lane=="heuristic" else "last_service,id"
             rows = []
             for state in ACTIVE:
-                row = self.db.execute(f"SELECT * FROM m_nodes WHERE state=? AND reason!='physical counter capacity' ORDER BY {order} LIMIT 1",(state,)).fetchone()
+                row = self.db.execute(f"SELECT * FROM m_nodes WHERE state=? AND reason!='physical counter capacity'{o_filter} ORDER BY {order} LIMIT 1",(state,)).fetchone()
                 if row is not None:
                     rows.append(row)
             if not rows:
@@ -375,7 +384,7 @@ class Frontier:
             self.db.execute("UPDATE m_meta SET dispatches=? WHERE id=1",(fence,))
             self.db.execute("""UPDATE m_nodes SET state='leased',attempts=attempts+1,fence=?,
                 expires=?,last_service=?,updated=?,reason='' WHERE id=?""",
-                (fence,now+LEASE_SECONDS*1000,fence,now,row["id"]))
+                (fence,now+(240 if c.space.name in O_SPACES else LEASE_SECONDS)*1000,fence,now,row["id"]))
             _seal(self.store,"m_meta",1,META_EVENT)
             _seal(self.store,"m_nodes",row["id"],NODE_EVENT)
             self.store.event(self.store.latest_tick()+1,"frontier_dispatch_v1",
@@ -383,7 +392,7 @@ class Frontier:
                  "checkpoint":asdict(cp),"version":VERSION})
             return WorkSlice(row["id"],c,cp,fence,lane)
 
-    def complete(self, work, checkpoint=None, done=False, *, failure=None):
+    def complete(self, work, checkpoint=None, done=False, *, failure=None, hardware_result=None):
         """Only coordinator calls this. Idempotency includes exact result bytes."""
         if (type(work) is not WorkSlice or type(work.fuel) is not int or work.fuel!=FUEL
             or type(work.fence) is not int or type(work.node_id) is not int
@@ -395,6 +404,13 @@ class Frontier:
             raise ValueError("checkpoint required")
         if failure is not None and (checkpoint is not None or done):
             raise ValueError("failure cannot supply verified progress")
+        hardware=work.candidate.space.name in O_SPACES
+        if hardware!=(hardware_result is not None):raise ValueError("hardware completion requires exact dispatch evidence")
+        if hardware:
+            from . import hardware_evidence as he
+            he.data_for(work,hardware_result)
+            if he.failure_for(hardware_result)!=failure or (failure is None and (not done or checkpoint!=Checkpoint(VERSION,1,1))):
+                raise ValueError("hardware result/checkpoint mismatch")
         payload = canonical({"work":asdict(work),"checkpoint":asdict(checkpoint) if checkpoint else None,
                              "done":done,"failure":failure})
         bounded_json(payload)
@@ -404,6 +420,8 @@ class Frontier:
                 if not _valid_seal(self.store,"m_receipts",work.fence,RECEIPT_EVENT,prior):
                     raise RuntimeError("receipt tamper")
                 if prior["payload"]==payload and prior["node_id"]==work.node_id:
+                    if hardware and not he.same(he.existing(self.store,work.fence),he.data_for(work,hardware_result)):
+                        raise RuntimeError("conflicting duplicate hardware evidence")
                     return "duplicate"
                 raise RuntimeError("conflicting duplicate completion")
             row = self._row(work.node_id)
@@ -434,6 +452,8 @@ class Frontier:
                 # a synthesized program. N owns the distinct outcome label.
                 from .synthesis_store import record
                 record(self.store,work)
+            if hardware:
+                he.seal(self.store,work,hardware_result,failure)
             priority = row["priority"]
             if state=="ready" and c.space.name!="loop" and c.length-committed.position<=FUEL:
                 priority=max(priority,2)
@@ -453,6 +473,13 @@ class Frontier:
         work = self.claim()
         if work is None:
             return None
+        if work.candidate.space.name in O_SPACES:
+            from . import hardware_kernels as hk,hardware_evidence as he
+            if self.hardware_controller is None:raise RuntimeError("hardware policy disabled")
+            result=self.hardware_controller.run(hk.task_for(work.candidate.rank))
+            failure=he.failure_for(result)
+            if failure:return self.complete(work,failure=failure,hardware_result=result)
+            return self.complete(work,Checkpoint(VERSION,1,1),True,hardware_result=result)
         try:
             if supervised:
                 from .frontier_worker import execute_bounded

@@ -254,7 +254,8 @@ def capability(profile,policy,backend,*,runner_factory=Isolated):
     host=profile.gpu_visibility if cuda else profile.docker
     image_ready=False;worker=False;compiler=None;smoke="not-run";evidence=None;runtime=None
     def finish(state,reason):
-        return hp.BackendCapability(VERSION,backend,now,expires,host,permitted,image,image_ready,
+        finished=time.time_ns()
+        return hp.BackendCapability(VERSION,backend,finished,finished+60*10**9,host,permitted,image,image_ready,
             worker,compiler,smoke,state,reason,device,observed.free_bytes if observed else None,runtime,evidence)
     if not permitted:return finish("unavailable","operator-permission-required")
     if cuda and observed is None:return finish("unavailable","authorized-device-not-observed")
@@ -321,6 +322,8 @@ def attempt(t,name,cap,plan,*,runner_factory=Isolated):
             runner=runner_factory(cap.image,cap.device);out,telemetry=runner.run(t,name)
         if not k.valid_output(t,out):
             raise WorkerFailure("unknown","malformed-backend-output")
+        if type(telemetry) is not dict or set(telemetry)!={"wall_ns","device_metrics"} or type(telemetry["wall_ns"]) is not int or telemetry["wall_ns"]<=0:
+            raise WorkerFailure("unknown","invalid-worker-telemetry")
         if name=="cuda" and not valid_metrics(t,telemetry["device_metrics"]):
             raise WorkerFailure("unknown","invalid-device-telemetry")
         expected=k.oracle(t)
@@ -356,6 +359,9 @@ class Controller:
                  p.memory_available is not None and p.memory_available>=COMPILE_MEMORY,
                  p.disk_free is not None and p.disk_free>=pol.min_free_bytes+hp.MIB)
             caps[name]=self.cache.get(key,lambda:capability(p,pol,name,runner_factory=self.factory))
+            if caps[name].expires_ns<=time.time_ns():
+                self.cache.invalidate()
+                caps[name]=self.cache.get(key,lambda:capability(p,pol,name,runner_factory=self.factory))
         return p,caps
     def run(self,t):
         p,caps=self.snapshot();pol=self.policy

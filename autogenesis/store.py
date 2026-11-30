@@ -269,6 +269,10 @@ class Store:
             ok,reason=audit_synthesis_n(self)
             if not ok:return False,reason
             if reason!='synthesis unused':message+='; '+reason
+            from .hardware_evidence import audit as audit_hardware
+            ok,reason=audit_hardware(self)
+            if not ok:return False,reason
+            if reason!='hardware unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
