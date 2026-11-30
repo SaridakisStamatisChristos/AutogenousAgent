@@ -171,7 +171,6 @@ The original invention domain was bounded sorting-network search; v2.0 also incl
 | E | 0.9 | Bounded algorithm invention and replication | [Report](docs/CAMPAIGN_E.md) · [PR #5](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/5) |
 | F | 1.0 | Managed operation, monitoring and recovery | [Report](docs/CAMPAIGN_F.md) · [PR #6](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/6) |
 | G | 1.1 | Extensible typed registry and three bounded computational domains | [Report](docs/CAMPAIGN_G.md) · [PR #9](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/9) |
-
 | H | 1.2 | Multidisciplinary science, uncertainty and independent checks | [Report](docs/CAMPAIGN_H.md) · [PR #11](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/11) |
 | I | 1.3 | Cross-domain director, typed hypotheses and evidence graph | [Report](docs/CAMPAIGN_I.md) · [PR #12](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/12) |
 | J | 1.4 | Generalized algorithm, symbolic and software invention | [Report](docs/CAMPAIGN_J.md) · [PR #13](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/13) |
