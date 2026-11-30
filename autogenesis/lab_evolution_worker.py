@@ -1,0 +1,61 @@
+"""Fixed trusted process for declarative Q plans, not a generated-code sandbox."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import platform
+from hashlib import sha256
+from . import lab_evolution_dsl as d
+from .coding import bounded_run,CodeRejected,SandboxUnavailable
+
+FILES=("lab_evolution_dsl.py","lab_evolution_ops.py","lab_evolution_verify.py",
+       "lab_evolution_worker.py","math_statements.py","math_search.py","math_proof.py",
+       "symbolic_invention.py","synthesis_ir.py","synthesis_search.py","synthesis_verify.py",
+       "invention_spaces.py")
+
+def environment():
+    root=Path(__file__).resolve().parent
+    return {"version":1,"registry":d.registry_digest(),"python":platform.python_version(),
+            "implementation":platform.python_implementation(),"system":platform.system(),
+            "architecture":platform.machine(),"capabilities":[d.CAPABILITY],
+            "sources":{name:sha256((root/name).read_bytes()).hexdigest() for name in FILES},
+            "isolation":"fixed_reviewed_subprocess_v1"}
+
+def validate_environment(e):
+    if (type(e) is not dict or set(e)!={"version","registry","python","implementation","system","architecture",
+        "capabilities","sources","isolation"} or type(e["version"]) is not int or e["version"]!=1
+        or e["registry"]!=d.registry_digest() or e["capabilities"]!=[d.CAPABILITY]
+        or e["isolation"]!="fixed_reviewed_subprocess_v1" or type(e["sources"]) is not dict or set(e["sources"])!=set(FILES)):
+        raise ValueError("invalid environment contract")
+    for x in e["sources"].values():d.sha(x)
+    for k in ("python","implementation","system","architecture"):
+        if type(e[k]) is not str or not 1<=len(e[k])<=128:raise ValueError("invalid environment metadata")
+    return e
+
+def _entry(raw):
+    from .lab_evolution_ops import execute
+    x=d.load(raw)
+    if type(x) is not dict or set(x)!={"plan","case"}:raise ValueError("invalid worker request")
+    obs=execute(x["plan"],x["case"])
+    data=d.canonical(obs)
+    if len(data)>d.MAX_RECORD:raise ValueError("worker record bound")
+    sys.stdout.write(data)
+
+def execute(plan,case):
+    # Only immutable installed source, one bounded input, no DB/path/keys passed.
+    # This is process isolation for trusted operators, not a security sandbox
+    # for arbitrary code. Existing J/N generated code remains Docker-only.
+    raw=d.canonical({"plan":plan,"case":case})
+    if len(raw)>16384:raise ValueError("worker input bound")
+    code="import sys; sys.path.insert(0,sys.argv[1]); from autogenesis.lab_evolution_worker import _entry; _entry(sys.argv[2])"
+    env={"PATH":os.defpath,"LC_ALL":"C"}
+    if os.name=="nt" and "SYSTEMROOT" in os.environ:env["SYSTEMROOT"]=os.environ["SYSTEMROOT"]
+    try:
+        p=bounded_run([sys.executable,"-I","-B","-c",code,str(Path(__file__).resolve().parent.parent),raw],
+                      env=env,timeout=plan["termination"]["timeout_seconds"],limit=d.MAX_RECORD)
+        if p.returncode:return {"state":"unknown","reason":"worker-nonzero","observation":None}
+        return {"state":"observed","reason":"","observation":d.load(p.stdout.decode("ascii"))}
+    except subprocess.TimeoutExpired:return {"state":"unknown","reason":"worker-timeout","observation":None}
+    except (OSError,SandboxUnavailable):return {"state":"unknown","reason":"worker-unavailable","observation":None}
+    except (CodeRejected,UnicodeError,ValueError):return {"state":"unknown","reason":"worker-output-invalid","observation":None}
