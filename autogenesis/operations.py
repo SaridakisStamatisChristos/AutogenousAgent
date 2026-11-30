@@ -33,6 +33,8 @@ def utc_reset(now: float) -> float:
 
 def pause_for(activity: str, interval: float, now: float) -> tuple[str, float]:
     """Return phase and delay; no extra inference or quota reservation occurs here."""
+    if activity == 'pause: operator admission paused':
+        return 'operator_pause',2.0
     if activity == 'halt: UTC daily experiment budget exhausted':
         return 'daily_pause', max(1.0, utc_reset(now) - now)
     if activity == 'halt: minimum free storage reserve reached':
@@ -121,7 +123,12 @@ def status_record(engine, *, phase: str, now: float, start: float, cycles: int,
     synthesis={}
     for item in synthesis_catalog(engine.store):
         phase_key=item['phase'];synthesis[phase_key]=synthesis.get(phase_key,0)+1
+    from .portfolio import control
+    profile=cfg.portfolio
+    profile_status=None if profile is None else {'sha256':profile.digest,'profile':profile.as_dict(),
+        'remaining':{r.family:(None if r.max_goals is None else profile.remaining(engine.store.counts_by_family(),r.family)) for r in profile.rules}}
     return {'schema': 1, 'version': __version__, 'pid': os.getpid(), 'phase': phase,
+            'portfolio':profile_status,'admission_control':control(cfg.home),
             'heartbeat_epoch': now, 'started_epoch': start, 'cycles': cycles,
             'cycle_seconds': elapsed, 'next_cycle_epoch': next_at,
             'utc_goal_reset_epoch': utc_reset(now),
@@ -241,7 +248,7 @@ def read_status(home: Path, *, now: float | None = None, stale_seconds: float = 
         stamp = status['heartbeat_epoch']; phase = status['phase']
         if type(stamp) not in (int,float) or not math.isfinite(stamp) or stamp > now + 5:
             raise ValueError('invalid heartbeat timestamp')
-        if phase not in ('executing','running','idle','daily_pause','storage_pause','capability_pause','completed','stopped','failed'):
+        if phase not in ('executing','running','idle','daily_pause','storage_pause','capability_pause','operator_pause','completed','stopped','failed'):
             raise ValueError('invalid heartbeat phase')
         # Reject nonfinite overflow from JSON exponents as well as NaN literals.
         json.dumps(status,allow_nan=False)
@@ -255,6 +262,7 @@ def read_status(home: Path, *, now: float | None = None, stale_seconds: float = 
         fresh = age <= stale_seconds
         alive = fresh and phase not in ('completed','stopped','failed')
         ready = (alive and phase in ('executing','running') and status['disk_free_bytes'] >= status['disk_reserve_bytes']
+                 and not (status.get('admission_control') or {}).get('paused',False)
                  and status['goals_today'] < status['daily_limit']
                  and (status.get('lifetime_limit') is None or status['goals'] < status['lifetime_limit']))
         return {'health': 'active' if alive else ('stale' if not fresh else phase),
@@ -272,7 +280,8 @@ def dashboard(home: Path) -> str:
             ('Cycles in process', status.get('cycles',0)), ('Total goals', status.get('goals',0)),
             ('Daily goals', status.get('goals_today',0)), ('Daily goal limit', status.get('daily_limit',0)),
             ('Cycle seconds', status.get('cycle_seconds',0)), ('Peak RSS bytes', status.get('peak_rss_bytes')), ('Process CPU seconds',status.get('process_cpu_seconds',0)), ('Disk free bytes', status.get('disk_free_bytes',0)),
-            ('Sandbox ready', status.get('sandbox_ready',False))]
+            ('Sandbox ready', status.get('sandbox_ready',False)),
+            ('Admission control',status.get('admission_control',{})),('Research portfolio',status.get('portfolio'))]
     rows.append(('Enabled expansion labs',', '.join(status.get('enabled_labs',[])) if isinstance(status.get('enabled_labs'),list) and all(isinstance(x,str) for x in status['enabled_labs']) else 'unknown'))
     for key in ('goal_states','tasks','quota','family_counts','checked_method_counts','director_records'):
         values = status.get(key,{})

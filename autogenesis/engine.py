@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
 from pathlib import Path
 from .config import Config
-from . import invention
+from . import invention, portfolio
 from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
@@ -129,6 +129,7 @@ class Autogenesis:
 
     def _first_families(self,allowed):
         allowed=tuple(allowed)
+        if self.cfg.portfolio is not None:return portfolio.priority(self,allowed)
         if not allowed or not any(f in SCIENCE_FAMILIES for f in self.cfg.enabled_labs):
             return allowed
         counts=self.store.counts_by_family()
@@ -150,7 +151,7 @@ class Autogenesis:
         else:
             allowed.extend(f for f in self.cfg.enabled_labs if self.scheduler.active_family(f)+2<=REGISTRY[f].pending_limit
                            and self._expansion_pending_cost()+2*REGISTRY[f].cost<=EXPANSION_PENDING_COST_LIMIT)
-        return allowed
+        return allowed if verification else list(portfolio.available(self,allowed))
 
     def _complete(self, task: str, prompt: str, tick: int) -> tuple[str | None,str]:
         if hasattr(self.router,'complete'):
@@ -376,6 +377,7 @@ class Autogenesis:
         candidate=assemble(candidate['family'],candidate['parameters'],candidate.get('hypothesis',''))
         with self.store.atomic():
             family=candidate['family']
+            if not portfolio.allowance(self,family):raise ValueError('portfolio family disabled or budget exhausted')
             if family in K_FAMILIES:raise ValueError('controlled laboratory requires scoped approval dispatch')
             if family in J_FAMILIES:
                 if not self.cfg.generalized_invention:raise ValueError('generalized invention is disabled')
@@ -516,6 +518,8 @@ class Autogenesis:
         # Otherwise a failed dependency could consume the entire pending queue.
         if not self.sandbox_ready and self.scheduler.active_family('code_challenge'):
             allowed=[f for f in allowed if f!='code_challenge']
+        if portfolio.control(self.cfg.home)['paused']:
+            return CycleResult(tick,None,'pause: operator admission paused')
         if self.cfg.lab_synthesis:
             # Do not spend the remaining experiment budget on unrelated work
             # while an authorized composition's verification is pending.
@@ -526,19 +530,22 @@ class Autogenesis:
             if gid is not None:return CycleResult(tick,None,'approved controlled laboratory run admitted')
             proposal=propose_running(self,tick)
             if proposal is not None:return CycleResult(self.store.latest_tick(),None,'inert controlled laboratory proposal awaiting operator')
-        if self.cfg.invention and (self.store.count()==0 or tick%3==0):
+        special=portfolio.special_eligible(self,allowed)
+        if self.cfg.invention and 'algorithm_invention' in special and (self.store.count()==0 or tick%3==0 or not allowed):
             goals=invention.admit(self,tick,founder)
             if goals:
                 return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
-        if self.cfg.generalized_invention:
+        if self.cfg.generalized_invention and special.intersection(J_FAMILIES):
             from .generalized import admit
-            gid=admit(self,tick,founder)
+            gid=admit(self,tick,founder,eligible_families=special)
             if gid is not None:return CycleResult(tick,None,'generalized invention project admitted')
         if self.cfg.research_director and tick%5!=0:
             from .director import admit
             goals=admit(self,tick,founder,allowed)
             if goals:
                 return CycleResult(tick,None,f'research director admitted: {len(goals)} goals')
+        if not allowed and self.cfg.portfolio is not None:
+            return CycleResult(tick,None,'idle: portfolio has no eligible research admission')
         if self.cfg.cognitive:
             goals = self.cognition.admit(tick,founder,allowed)
             if goals:

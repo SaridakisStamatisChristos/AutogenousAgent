@@ -23,6 +23,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
     run.add_argument('--managed',action='store_true',help='Supervise with graceful signals, bounded waits and advisory heartbeat')
     run.add_argument('--seed',type=int,default=20261109)
+    run.add_argument('--profile',type=Path,help='Operator-owned v1 portfolio JSON; restrict new admissions')
     run.add_argument('--lab',action='append',choices=EXPANSION_FAMILIES,default=[],help='Opt in to a registered expansion lab (repeatable)')
     run.add_argument('--all-expansion-labs',action='store_true',help='Opt in to all bounded Campaign G labs')
     run.add_argument('--all-science-labs',action='store_true',help='Opt in to all bounded Campaign H scientific labs')
@@ -75,6 +76,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     meta = sub.add_parser('model-limits',help='Read actual output-token ceilings via the Gemini model metadata API')
     meta.add_argument('--gemini-config',type=Path,required=True)
     meta.add_argument('--sync',action='store_true',help='Safely update the JSON ceiling values from confirmed metadata (creates .bak)')
+    portfolio=sub.add_parser('portfolio',help='Validate research portfolios and pause/resume admissions')
+    portfolio.add_argument('action',choices=('schema','validate','status','pause','resume'))
+    portfolio.add_argument('--file',type=Path)
     sub.add_parser('status',help='Inspect independently generated goals, agents, and evidence')
     sub.add_parser('audit',help='Recheck event-ledger integrity')
     queue=sub.add_parser('queue',help='Inspect bounded scheduler task pages without dispatching')
@@ -151,6 +155,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    if args.command=='portfolio':
+        from .portfolio import dispatch_cli
+        return dispatch_cli(args)
     if args.command=='lab-synthesis':
         from .lab_synthesis_cli import dispatch
         return dispatch(args)
@@ -180,15 +187,21 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(data,sort_keys=True,indent=2))
         return 0
     if args.command=='run':
+        profile=None
+        if args.profile is not None:
+            from .portfolio import parse as parse_profile,read_json
+            try:profile=parse_profile(read_json(args.profile))
+            except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError) as exc:
+                print('Invalid portfolio: '+str(exc),file=sys.stderr);return 2
         cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever else 500,
                      min_free_bytes=args.min_free_mib*1024*1024,daily_experiment_limit=args.daily_limit,
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
-                     research_director=args.research_director,director_policy=args.director_policy,
-                     lab_synthesis=args.lab_synthesis,lab_synthesis_model=args.lab_synthesis_model,
+                     research_director=args.research_director if profile is None else False,director_policy=args.director_policy,
+                     lab_synthesis=args.lab_synthesis if profile is None else args.lab_synthesis_model,lab_synthesis_model=args.lab_synthesis_model,
                      generalized_invention=args.generalized_invention,
-                     invention=args.invention,knowledge=args.knowledge,cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
+                     invention=args.invention,knowledge=args.knowledge or profile is not None,cognitive=args.cognitive or profile is not None,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
                      enabled_labs=tuple(dict.fromkeys((* (G_FAMILIES if args.all_expansion_labs else ()),
                          *(SCIENCE_FAMILIES if args.all_science_labs else ()),*args.lab))),
                      enable_coding=not args.no_coding, coding_image=args.coding_image,
@@ -204,6 +217,9 @@ def main(argv: list[str] | None = None) -> int:
                      gemini_day_token_limit=args.gemini_daily_tokens,
                      gemini_minute_token_limit=args.gemini_minute_tokens,
                      gemini_probe_every=args.gemini_probe_every)
+        if profile is not None:
+            from .portfolio import apply
+            cfg=apply(cfg,profile)
         engine = Autogenesis(cfg)
         try:
             if args.managed:

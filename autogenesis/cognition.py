@@ -391,6 +391,8 @@ class CognitiveRuntime:
         except CandidateExhausted:
             return ()
         first = assemble(first['family'], first['parameters'])
+        from .portfolio import allowance
+        if not allowance(self.engine,first['family'],2):capacity=1
         plan = [Step(first, ())]
         if capacity >= 2:
             # Controlled comparison: vary one finite parameter, and verify the
@@ -449,6 +451,10 @@ class CognitiveRuntime:
                 raise ValueError('first step violates science diversity allocation')
             if engine._expansion_pending_cost()+sum(2*REGISTRY[s.candidate['family']].cost for s in plan if s.candidate['family'] in EXPANSION_FAMILIES)>EXPANSION_PENDING_COST_LIMIT:
                 raise ValueError('plan exceeds expansion cost budget')
+            from .portfolio import allowance
+            for family in set(step.candidate['family'] for step in plan):
+                if not allowance(engine,family,sum(step.candidate['family']==family for step in plan)):
+                    raise ValueError('plan exceeds portfolio family budget')
             for family in EXPANSION_FAMILIES:
                 added=sum(step.candidate['family']==family for step in plan)
                 if added and engine.scheduler.active_family(family)+2*added>REGISTRY[family].pending_limit:
