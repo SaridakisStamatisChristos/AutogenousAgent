@@ -1,6 +1,22 @@
-# Verification — v1.0 acceptance record
+# Verification — v2.0 acceptance and historical evidence
 
 [Home](../README.md) · [Architecture](ARCHITECTURE.md) · [Operations](OPERATIONS.md)
+
+**Current disposition:** v2.0 implementation passed all 11 hosted acceptance jobs. The exact candidate `fda66952f917f187b96f5efb5ca87851e54b8abb` and merge `a613fcd596d11268ce4df69e1a599bb2b584f8e4` share tree `afcea83a005cae91a1b85f0b6838a4095058f4dd`. [PR #15](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/15) · [Exact-head CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464173326) · [Post-merge CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940) · [Endurance & policy data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399094841) · [Migration data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399573540)
+
+| Current gate | Final hosted evidence |
+| --- | --- |
+| Python 3.11, 3.12, 3.13 | 360 tests per interpreter; clean installed v2.0 wheels |
+| Docker | Real hosted integration, including J source replication |
+| Unified research | 1,000 verified goals, 2,000 tasks, 31 offline families, 69 cross-domain projects, 6 restarts |
+| Migration | Direct v1.0–v1.5 upgrades and old-runtime rollback on separate copies |
+| Inherited campaigns | All G–K jobs passed; earlier tests retained |
+
+![Final v2.0 evidence](assets/v2-results.svg)
+
+See [Campaign L](CAMPAIGN_L.md) for precise final measurements, limitations and the full contract ledger. Live Gemini, target-host deployment and long-duration service observation remain unverified.
+
+## Historical v1.0 baseline (preserved)
 
 **Disposition:** v1.0 implementation and finite CI assurance passed. Controlled deployment is appropriate after operator-specific checks. Production-proven operation, live Gemini interoperability and scientific novelty are not established by this record.
 
@@ -88,4 +104,4 @@ The inherited assurance jobs remain mandatory. Campaign G adds the expansion sui
 
 ## v2.0 unified acceptance
 
-The authoritative v2.0 capability matrix, measured resource results, matched-budget comparison and six historical migration paths are in [Campaign L](CAMPAIGN_L.md). Earlier sections are historical records, not v2.0 claims. See [PR #15](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/15) for exact-head and merge verification.
+The authoritative final v2.0 results and earlier trial provenance are in [Campaign L](CAMPAIGN_L.md). The sections above preserve historical evidence. The latest implementation acceptance is the post-merge run linked at the top.

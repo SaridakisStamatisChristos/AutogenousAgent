@@ -13,9 +13,22 @@ Baseline v1.5: `1fe532128ead076298a47e6b36f4525db8b46f93`. Implementation and ex
 
 The 34 registered families retain their existing verifiers and authority boundaries. The default example enables 31 offline families; code challenge, software invention and externally sourced dossiers are deliberately excluded from this profile. Model-free operation is supported. A profile is a restriction on new admissions, not a way to revoke existing tasks or grant executable/network authority. Operator-approved compositions remain independently gated. Historical family caps are lifetime goal counts, not daily quota overrides. A profile does not itself persist as the current policy in the ledger: archive the normalized operator file separately; its digest is reported by the running owner.
 
-## Measured pre-final acceptance
+## Final merged implementation acceptance
 
-[Repair run 46462446093](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46462446093) passed the unified research and all-history migration jobs. Those numbers belong to that revision; the final head must repeat every gate.
+[PR #15](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/15) · [Exact-head CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464173326) · [Post-merge CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940) · [Endurance & policy data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399094841) · [Migration data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399573540)
+
+- Tested head: `fda66952f917f187b96f5efb5ca87851e54b8abb`; merge: `a613fcd596d11268ce4df69e1a599bb2b584f8e4`; identical tree `afcea83a005cae91a1b85f0b6838a4095058f4dd`.
+- All 11 jobs passed before and after merge. All 360 distinct tests passed on Python 3.11–3.13; wheels installed and exercised.
+- Final hosted endurance: 1,000 verified goals, 2,000 tasks, 31 visited families, seven process runs and six restarts, 19,703 events; zero rejected, blocked or pending verification. Four evidence classes: 603 exact finite, 197 simulation, 100 numerical approximation, 100 stochastic estimate.
+- 69 cross-domain projects, 33 generalized invention goals (9/8/8/8 across four domains), three composed runs, 12 director hypotheses, 73 counterexamples and 16 replicated improvements. Zero offline inference attempts.
+- Final sample habitat 18,370,682 bytes; archive 18,351,213 bytes; sampled peak process RSS 34,766,848 bytes (33.16 MiB). Five increment wall times total 81.08 s; final increment audit 5.82 s; archive 12.12 s; verify 6.14 s; restore 6.13 s. Owner CPU excludes child work, queue peaks are boundary samples, and these are hosted measurements, not guarantees.
+- Matched-cost policy totals and all six direct migration row counts below were reproduced in the final main run. All six upgrades and separate old-runtime rollbacks verified.
+
+![Final release endurance and policy evidence](assets/v2-results.svg)
+
+## Historical pre-final acceptance (retained for provenance)
+
+[Repair run 46462446093](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46462446093) passed the unified research and all-history migration jobs. Those numbers belong to that revision; the final implementation results above supersede them for release reporting.
 
 - 1,000 verified goals, 2,000 successful tasks; 7 process runs (including two composition preparation runs), 6 restarts, 19,706 ledger events; all 31 offline families visited; zero rejected, blocked or pending verification.
 - 603 exact finite, 197 simulation, 100 numerical approximation, 100 stochastic estimate results. The four evidence classes are not interchangeable with scientific proofs.
@@ -66,6 +79,6 @@ CI contains the real checkout migration commands, installed-wheel smoke and Dock
 
 ## Repair log and limitations
 
-The first run revealed a capped-family dispatch regression (already-admitted work was incorrectly excluded); admission and dispatch were separated. Migration/installed harness parser-name collisions were corrected. A further review identified that invention pacing could prevent progress after all ordinary families exhausted their caps; the pacing rule now permits invention if no ordinary family is eligible. The new cap-exhaustion regression also exposed stalled single-item verification when no new goal advanced the ledger tick; profile-mode verification now drains independently of admission progress. Archive control files are validated before copying. The final candidate requires the complete exact-head matrix, not merely the successful earlier endurance job.
+The first run revealed a capped-family dispatch regression (already-admitted work was incorrectly excluded); admission and dispatch were separated. Migration/installed harness parser-name collisions were corrected. A further review identified that invention pacing could prevent progress after all ordinary families exhausted their caps; the pacing rule now permits invention if no ordinary family is eligible. The new cap-exhaustion regression also exposed stalled single-item verification when no new goal advanced the ledger tick; profile-mode verification now drains independently of admission progress. Archive control files are validated before copying. The final candidate subsequently passed the complete exact-head matrix and identical-tree main acceptance; earlier measurements remain historical.
 
 No new executable authority is granted, no automatic deletion or external publication is performed, and neither live Gemini nor target-host rootless Docker/systemd deployment or multi-week uptime is established. Tests and hosted Docker evidence are finite, not proof of arbitrary-code containment or general intelligence.

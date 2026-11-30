@@ -18,11 +18,15 @@ AUTOGENESIS selects its own bounded research questions, executes connected exper
 
 ## At a glance
 
-| 347 inherited tests preserved; 360 in v2.0 | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| 360 regression tests | 34 laboratory families | 11/11 CI jobs | 12/12 campaigns |
 | :---: | :---: | :---: | :---: |
-| Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 7 processes | Standard-library Python + SQLite |
+| Python 3.11–3.13 | 31 in offline example | Real Docker + wheel builds | A–L complete |
 
-These are recorded acceptance results, not live service statistics. Campaign H adds fifteen scientific families to the sixteen inherited families, with independent checks and method-specific uncertainty. [Evidence, CI logs and limitations →](docs/VERIFICATION.md)
+![v2.0 unified research trial and paired policy comparison](docs/assets/v2-results.svg)
+
+**Released implementation:** v2.0.0, merged 30 November 2026. All 1,000 offline research goals and 2,000 tasks completed in the final hosted trial, with 69 completed cross-domain projects and 16 replicated algorithm improvements. These are finite, bounded computational outcomes, not live service statistics or novelty claims. Zero third-party runtime packages; no cloud calls required.
+
+[PR #15](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/15) · [Exact-head CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464173326) · [Post-merge CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940) · [Endurance & policy data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399094841) · [Migration data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399573540)
 
 ## How it works
 
@@ -30,17 +34,20 @@ These are recorded acceptance results, not live service statistics. Campaign H a
 
 | Capability | What the engine actually does |
 | --- | --- |
-| Self-directed experimentation | Selects typed questions in affine dynamics, modular permutations, prime gaps and sorting. |
+| Self-directed experimentation | Selects bounded questions across mathematics, graphs, algorithms, numerical physics, statistics, ecology, economics and language. |
 | Cognitive collaboration | Optional planner and critic agree on bounded connected experiment graphs; a trusted controller validates and admits them. |
 | Coding laboratory | Creates candidates for six programming challenges, runs them only in a restricted Docker container and checks separate holdouts. |
 | Evidence research | Builds dossiers with citation identifiers and local source provenance; optional OpenAlex metadata lookup is explicitly enabled. |
 | Knowledge accumulation | Recalls sealed finite observations, counterexamples and experiment lineage; proposes bounded follow-ups. |
-| Autonomous invention | Establishes a baseline, searches for shorter comparator networks, replicates results and exports software; optional isolated source holdouts. |
+| Autonomous invention | Searches comparator networks, graph algorithms, range indexes and knapsack strategies; fits typed symbolic identities; optionally verifies and exports Docker-tested software. |
+| Cross-domain director | Uses verified source-dependent adapters, typed hypotheses, contradictions, local corpus evidence and follow-up opportunities. |
+| Controlled laboratory synthesis | Proposes inert typed graph compositions; independent preflight, digest-bound approval, canary and explicit activation. |
+| Unified portfolios | Operator-owned family weights and caps, admission pause/resume, resource measurements and advisory status. |
 | Continuous operations | Durable task recovery, quota and storage pauses, graceful signals, telemetry, local dashboard and verified restoration. |
 
 ## Current exploration scope
 
-AUTOGENESIS v1.5 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
+AUTOGENESIS v2.0 explores bounded, verification-friendly research domains. The 34 registered families include 31 offline example families, with model, network and Docker capabilities separately controlled.
 
 | Domain | What it explores |
 |---|---|
@@ -48,7 +55,10 @@ AUTOGENESIS v1.5 explores bounded, verification-friendly research domains. The t
 | Discrete mathematics | Modular permutations, finite conjecture testing |
 | Dynamical systems | Affine recurrences, cycle structure, periodicity |
 | Algorithms | Sorting behavior, exact correctness, reproducibility |
-| Algorithm invention | Comparator-network search and optimization |
+| Algorithm invention | Comparator networks; graph shortest paths, range-index strategies and bounded knapsack search with independent holdout and replication |
+| Symbolic mathematics | Typed exact integer/rational expressions, recurrence conjectures and finite counterexamples |
+| Cross-domain synthesis | Verified graph-to-knapsack and automaton-to-sampling adapters; typed evidence packets |
+| Laboratory synthesis | Reachable vertex-pair and finite diameter graph compositions, subject to explicit approval |
 | Graph theory | Connectivity, bipartiteness, coloring (exact through 8 vertices), graph invariants, weighted and unweighted shortest-path witnesses |
 | Data structures | Heap/priority queue, disjoint sets, trie prefix queries, interval queries, independently checked traces and queue representation comparison |
 | Optimization | Bounded knapsack, constrained assignment, subset search, greedy/beam/branch-and-bound variants and exact reference gaps |
@@ -73,12 +83,24 @@ python3 -m autogenesis --home habitat run --managed --cognitive --knowledge --in
 python3 -m autogenesis --home habitat audit
 ```
 
-Run the complete bounded research pipeline continuously:
+### Recommended v2.0 offline portfolio
 
 ```bash
-python3 -m autogenesis --home habitat run \
-  --managed --forever --interval 60 --daily-limit 100 \
-  --cognitive --knowledge --invention --no-coding
+python3 -m autogenesis portfolio schema > portfolio.json
+python3 -m autogenesis portfolio validate --file portfolio.json
+python3 -m autogenesis --home research-v2 run --profile portfolio.json --managed --no-coding --max-experiments 100 --cycles 2000 --interval 0
+python3 -m autogenesis --home research-v2 audit
+python3 -m autogenesis --home research-v2 portfolio status
+```
+
+The example selects 31 registered families, including independently gated compositions. A new composition will remain inert until approved and activated; eligible ordinary research can continue without approval. Use a fresh habitat for this finite smoke test.
+
+Run the unified portfolio continuously:
+
+```bash
+python3 -m autogenesis --home research-v2 run \
+  --profile portfolio.json --managed --forever --interval 60 \
+  --daily-limit 100 --no-coding
 ```
 
 `--forever` removes the implicit lifetime limit, **not** daily, provider, queue or storage constraints. Use `Ctrl+C` for a cooperative stop between cycles. An explicit `--max-experiments` is a lifetime goal cap for the habitat, not an additional allowance for every launch.
@@ -134,11 +156,11 @@ Only then remove `--no-coding` from the reviewed run. Generated source is never 
 | `blocked` | Required capability or evidence unavailable. |
 | `rejected` | Verification failed, proposal invalid, or recovery could not safely resume. |
 
-The first invention domain is bounded sorting-network search. A measured comparator-count reduction is relative to the implemented baseline, not a claim of novelty or global optimality. Research cannot grant itself new execution privileges, alter the trusted orchestrator, install arbitrary tools or publish/deploy automatically.
+The original invention domain was bounded sorting-network search; v2.0 also includes the J algorithm, symbolic and software invention contracts. A measured comparator-count reduction is relative to the implemented baseline, not a claim of novelty or global optimality. Research cannot grant itself new execution privileges, alter the trusted orchestrator, install arbitrary tools or publish/deploy automatically.
 
 ## Engineering journey
 
-![Regression suite from 94 tests in v0.4 to 269 in v1.0](docs/assets/campaigns.svg)
+![Regression suite from 94 tests in v0.4 to 360 in v2.0](docs/assets/campaigns.svg)
 
 | Campaign | Version | Delivered | Evidence |
 | --- | --- | --- | --- |
@@ -149,6 +171,12 @@ The first invention domain is bounded sorting-network search. A measured compara
 | E | 0.9 | Bounded algorithm invention and replication | [Report](docs/CAMPAIGN_E.md) · [PR #5](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/5) |
 | F | 1.0 | Managed operation, monitoring and recovery | [Report](docs/CAMPAIGN_F.md) · [PR #6](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/6) |
 | G | 1.1 | Extensible typed registry and three bounded computational domains | [Report](docs/CAMPAIGN_G.md) · [PR #9](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/9) |
+
+| H | 1.2 | Multidisciplinary science, uncertainty and independent checks | [Report](docs/CAMPAIGN_H.md) · [PR #11](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/11) |
+| I | 1.3 | Cross-domain director, typed hypotheses and evidence graph | [Report](docs/CAMPAIGN_I.md) · [PR #12](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/12) |
+| J | 1.4 | Generalized algorithm, symbolic and software invention | [Report](docs/CAMPAIGN_J.md) · [PR #13](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/13) |
+| K | 1.5 | Controlled laboratory synthesis and approval lifecycle | [Report](docs/CAMPAIGN_K.md) · [PR #14](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/14) |
+| L | 2.0 | Unified portfolios, resource assurance, migration and rollback | [Report](docs/CAMPAIGN_L.md) · [PR #15](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/15) |
 
 ## Documentation map
 
@@ -161,12 +189,12 @@ The first invention domain is bounded sorting-network search. A measured compara
 | [Coding](docs/CODING_LAB.md) / [Research](docs/RESEARCH_LAB.md) | Laboratory contracts and evidence limits. |
 | [Knowledge](docs/CAMPAIGN_D.md) / [Invention](docs/CAMPAIGN_E.md) | Hypotheses, recall, research projects and approval gates. |
 | [Verification](docs/VERIFICATION.md) / [Threat model](docs/THREAT_MODEL.md) | Reproducible checks, observed results and known risks. |
-| [Master specification](docs/MASTER_SPEC.md) / [Roadmap](docs/ROADMAP.md) | Historical design vision and remaining research objectives. |
+| [Master specification](docs/MASTER_SPEC.md) / [Roadmap](docs/ROADMAP.md) | Historical design vision, completed A–L roadmap and separate future objectives. |
 | [Engineering archive](docs/README_v100_ENGINEERING_ARCHIVE.md) | Previous detailed README retained for reference. |
 
 ## Verification and release status
 
-v1.1 is a **bounded computational research expansion**, not production-proven infrastructure or general intelligence. Campaign G adds a separately verified mixed-domain migration/endurance gate; see its [acceptance record](docs/CAMPAIGN_G.md). The inherited v1.0 baseline remains: Hosted CI passed 269 tests on each of Python 3.11–3.13, real Docker trusted fixtures, build and clean wheel installation. The finite offline endurance and restore trials passed; the target machine, live Gemini credentials and weeks-long uptime are separate operator acceptance gates. [Detailed acceptance record](docs/VERIFICATION.md).
+v2.0 is a **verified bounded research engine**, not general intelligence or a production-uptime guarantee. The final tested and merged trees match. All 11 hosted jobs passed, including 360 distinct regression tests on each of Python 3.11–3.13, real Docker integration, installed wheels, all inherited gates, six direct historical upgrades and rollback tests, and unified 1,000-goal endurance. Live Gemini, target-host Docker/systemd and multi-week uptime remain separate operational acceptance gates. [Detailed acceptance record](docs/VERIFICATION.md).
 
 Source is released under the [MIT license](LICENSE). Keep `habitat/`, model keys, user configuration, snapshots and generated sensitive research outside Git.
 
