@@ -324,6 +324,13 @@ os._exit(39)
         with self.assertRaises(ValueError):e.scheduler.checkpoint(t,2,{'sha256':'0'*64,'origin':'test'})
         self.assertTrue(e.store.audit()[0])
 
+    def test_real_docker_scheduler_fixture_with_mocked_transport(self):
+        from scripts.docker_smoke import scheduler_restart_smoke
+        from autogenesis.coding import DockerSandbox
+        with patch.object(DockerSandbox,'available',return_value=True), patch.object(DockerSandbox,'execute',side_effect=lambda source,inputs:[reference(0,x) for x in inputs]) as execute, contextlib.redirect_stdout(io.StringIO()):
+            scheduler_restart_smoke()
+        self.assertEqual(execute.call_count,2)
+
     def test_invalid_resource_configuration(self):
         for n in (False,0,1,4097,3.5):
             with self.subTest(n=n),self.assertRaises(ValueError):Config(home=self.home,max_pending_tasks=n)

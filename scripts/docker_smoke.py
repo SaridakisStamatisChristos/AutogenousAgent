@@ -26,7 +26,11 @@ def main():
     else:
         raise AssertionError('output flood accepted')
     print(f'PASS: {total} trusted seed oracle cases in 12 real containers; type confusion and output flooding rejected')
-    # Exercise the durable scheduler with actual sandbox I/O across restart.
+    scheduler_restart_smoke()
+
+
+def scheduler_restart_smoke():
+    """Exercise the durable scheduler with sandbox I/O across restart."""
     import tempfile
     from pathlib import Path
     from autogenesis.brains import assemble
@@ -38,7 +42,7 @@ def main():
         try:
             assert engine.sandbox_ready
             founder=engine.store.agent('origin','generalist',1)
-            goal=engine.schedule_candidate(1,founder,assemble('code_challenge',{'challenge':0,'seed':20261130}))
+            goal=engine.schedule_candidate(1,founder,assemble('code_challenge',{'challenge':0,'seed':261130}))
             assert 'complete' in engine.cycle().activity
             assert engine.scheduler.task_for(goal,'execute')['state']=='succeeded'
             assert engine.scheduler.task_for(goal,'verify')['state']=='queued'
