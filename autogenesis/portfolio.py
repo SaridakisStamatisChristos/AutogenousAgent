@@ -125,7 +125,7 @@ def control(home):
 
 
 def set_pause(home,paused):
-    if type(paused) is not bool or not Path(home).is_dir():raise ValueError('existing habitat and boolean required')
+    if type(paused) is not bool or not (Path(home)/'state.sqlite3').is_file():raise ValueError('existing habitat and boolean required')
     from .operations import atomic_json
     atomic_json(Path(home)/CONTROL,{'version':1,'paused':paused})
     return control(home)
@@ -153,8 +153,9 @@ def special_eligible(engine,ordinary):
     if engine.cfg.portfolio is None:return set(SPECIAL)
     candidates=list(ordinary)
     cfg=engine.cfg;s=engine.store
-    if cfg.invention and allowance(engine,'algorithm_invention',3) and engine.scheduler.active_count()+6<=cfg.max_pending_tasks:
-        candidates.append('algorithm_invention')
+    if cfg.invention:
+        from .invention import _admission_allowed
+        if _admission_allowed(engine):candidates.append('algorithm_invention')
     if cfg.generalized_invention:
         from .generalized import eligible
         candidates.extend(eligible(engine))

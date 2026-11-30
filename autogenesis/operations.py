@@ -125,10 +125,11 @@ def status_record(engine, *, phase: str, now: float, start: float, cycles: int,
         phase_key=item['phase'];synthesis[phase_key]=synthesis.get(phase_key,0)+1
     from .portfolio import control
     profile=cfg.portfolio
+    resources=engine.resources.report(cfg.home) if getattr(engine,'resources',None) is not None else None
     profile_status=None if profile is None else {'sha256':profile.digest,'profile':profile.as_dict(),
         'remaining':{r.family:(None if r.max_goals is None else profile.remaining(engine.store.counts_by_family(),r.family)) for r in profile.rules}}
     return {'schema': 1, 'version': __version__, 'pid': os.getpid(), 'phase': phase,
-            'portfolio':profile_status,'admission_control':control(cfg.home),
+            'portfolio':profile_status,'admission_control':control(cfg.home),'resource_observations':resources,
             'heartbeat_epoch': now, 'started_epoch': start, 'cycles': cycles,
             'cycle_seconds': elapsed, 'next_cycle_epoch': next_at,
             'utc_goal_reset_epoch': utc_reset(now),
@@ -258,11 +259,15 @@ def read_status(home: Path, *, now: float | None = None, stale_seconds: float = 
         lifetime = status.get('lifetime_limit')
         if lifetime is not None and (type(lifetime) is not int or lifetime < 1):
             raise ValueError('invalid lifetime limit')
+        admission=status.get('admission_control',{'paused':False,'valid':True})
+        if (type(admission) is not dict or set(admission)!={'paused','valid'} or
+            any(type(v) is not bool for v in admission.values()) or (not admission['valid'] and not admission['paused'])):
+            raise ValueError('invalid admission control state')
         age = max(0.0, now - stamp)
         fresh = age <= stale_seconds
         alive = fresh and phase not in ('completed','stopped','failed')
         ready = (alive and phase in ('executing','running') and status['disk_free_bytes'] >= status['disk_reserve_bytes']
-                 and not (status.get('admission_control') or {}).get('paused',False)
+                 and not admission['paused']
                  and status['goals_today'] < status['daily_limit']
                  and (status.get('lifetime_limit') is None or status['goals'] < status['lifetime_limit']))
         return {'health': 'active' if alive else ('stale' if not fresh else phase),
@@ -281,7 +286,8 @@ def dashboard(home: Path) -> str:
             ('Daily goals', status.get('goals_today',0)), ('Daily goal limit', status.get('daily_limit',0)),
             ('Cycle seconds', status.get('cycle_seconds',0)), ('Peak RSS bytes', status.get('peak_rss_bytes')), ('Process CPU seconds',status.get('process_cpu_seconds',0)), ('Disk free bytes', status.get('disk_free_bytes',0)),
             ('Sandbox ready', status.get('sandbox_ready',False)),
-            ('Admission control',status.get('admission_control',{})),('Research portfolio',status.get('portfolio'))]
+            ('Admission control',status.get('admission_control',{})),('Research portfolio',status.get('portfolio')),
+            ('Resource observations',status.get('resource_observations'))]
     rows.append(('Enabled expansion labs',', '.join(status.get('enabled_labs',[])) if isinstance(status.get('enabled_labs'),list) and all(isinstance(x,str) for x in status['enabled_labs']) else 'unknown'))
     for key in ('goal_states','tasks','quota','family_counts','checked_method_counts','director_records'):
         values = status.get(key,{})
@@ -312,7 +318,7 @@ def restore_snapshot(source: Path, destination: Path) -> Path:
         stage = Path(temp)/'snapshot'; stage.mkdir()
         for file in snapshot_files(source):
             relative = file.relative_to(source)
-            if relative.as_posix() not in ('state.sqlite3','manifest.json') and (len(relative.parts)<2 or relative.parts[0] not in ('artifacts','reports')):
+            if relative.as_posix() not in ('state.sqlite3','manifest.json','research-control.json') and (len(relative.parts)<2 or relative.parts[0] not in ('artifacts','reports')):
                 raise ValueError('unexpected archive file')
             target = stage / relative
             target.parent.mkdir(parents=True, exist_ok=True)

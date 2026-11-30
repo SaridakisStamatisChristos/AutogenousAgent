@@ -49,6 +49,9 @@ def verify_snapshot(root: Path) -> tuple[bool,str]:
                   for p in snapshot_files(root) if p != root/'manifest.json'}
         if actual != expected['files'] or 'state.sqlite3' not in actual:
             return False,'snapshot files differ from manifest'
+        from .portfolio import CONTROL,control
+        if CONTROL in actual and not control(root)['valid']:
+            return False,'invalid archived admission control'
         # Never mutate the archived database during verification. A separate
         # copy permits the normal SQLite audit implementation to run safely.
         with tempfile.TemporaryDirectory() as temp:
@@ -121,6 +124,12 @@ def archive_habitat(home: Path, destination: Path) -> Path:
                     target = stage/name/path.relative_to(src)
                     target.parent.mkdir(parents=True,exist_ok=True)
                     shutil.copyfile(path,target)
+        from .portfolio import CONTROL,control
+        src=home/CONTROL
+        if src.exists() or src.is_symlink():
+            if src.is_symlink() or not src.is_file():raise ValueError('invalid admission control file')
+            shutil.copyfile(src,stage/CONTROL)
+            if not control(stage)['valid']:raise ValueError('invalid admission control file')
         manifest = {'format':1,'files':{p.relative_to(stage).as_posix():digest_file(p) for p in snapshot_files(stage)}}
         (stage/'manifest.json').write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n',encoding='utf-8')
         ok, reason = verify_snapshot(stage)

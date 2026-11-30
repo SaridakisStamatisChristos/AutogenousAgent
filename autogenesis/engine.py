@@ -37,6 +37,8 @@ class CycleResult:
 class Autogenesis:
     def __init__(self, config: Config):
         self.cfg = config
+        from .resources import ResourceTracker
+        self.resources=ResourceTracker() if config.portfolio is not None else None
         # The separate SQLite lock is released by the OS even after a crash.
         self._owner = exclusive_habitat(config.home)
         self._owner.__enter__()
@@ -267,6 +269,7 @@ class Autogenesis:
         p = json.loads(item['parameters_json'])
         result = json.loads(item['result_json'])
         extra_evidence={}
+        started=self.resources.start() if self.resources is not None else None
         try:
             if item['family']=='composed_lab':
                 from .lab_synthesis import authorize
@@ -304,6 +307,8 @@ class Autogenesis:
             return 'deferred'
         except Exception as exc:
             ok,reason = False, f'verification exception: {type(exc).__name__}: {str(exc)[:200]}'
+        finally:
+            if started is not None:self.resources.observe(item['family'],'verify',started)
         status = ('evidence_checked' if item['family']=='deep_research' and ok else
                   'verified' if ok else 'rejected')
         evidence = {'valid':ok,'method':reason,'verifier_agent_id':actor,
@@ -378,6 +383,7 @@ class Autogenesis:
         with self.store.atomic():
             family=candidate['family']
             if not portfolio.allowance(self,family):raise ValueError('portfolio family disabled or budget exhausted')
+
             if family in K_FAMILIES:raise ValueError('controlled laboratory requires scoped approval dispatch')
             if family in J_FAMILIES:
                 if not self.cfg.generalized_invention:raise ValueError('generalized invention is disabled')
@@ -411,6 +417,7 @@ class Autogenesis:
         row=self.store._checked_row('goals',self.store.db.execute('SELECT * FROM goals WHERE id=?',(task.goal_id,)).fetchone())
         goal_id=task.goal_id; founder=row['agent_id']
         candidate={'family':row['family'],'parameters':json.loads(row['parameters_json']),'title':row['title']}
+        started=self.resources.start() if self.resources is not None else None
         try:
             outcome=self._run_extended_lab(goal_id,candidate,tick,task)
         except (SandboxUnavailable,EvidenceUnavailable) as exc:
@@ -445,12 +452,20 @@ class Autogenesis:
                 self.store.event(tick,'experiment_finished',outcome,agent_id=founder,goal_id=goal_id)
                 self.scheduler.finish(task,tick,success=True)
             message='experiment complete; verification pending'
+        if started is not None:self.resources.observe(candidate['family'],'execute',started)
         archivist=self.store.role_id('archivist')
         if archivist is not None and tick%5==0:
             self._report(tick,archivist)
         return CycleResult(tick,candidate['title'],message)
 
     def cycle(self) -> CycleResult:
+        if self.resources is None:return self._cycle()
+        started=self.resources.start()
+        before=self.scheduler.active_count()
+        try:return self._cycle()
+        finally:self.resources.cycle(started,max(before,self.scheduler.active_count()))
+
+    def _cycle(self) -> CycleResult:
         if self.cfg.cognitive:
             recover_round(self.store)
         tick=self.store.latest_tick()+1
