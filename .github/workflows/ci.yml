@@ -1,7 +1,7 @@
-name: AUTOGENESIS v2.0 release assurance
+name: AUTOGENESIS v2.1 experimental assurance
 on:
   push:
-    branches: [main]
+    branches: [main, experimental/v3-open-ended-research]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -87,7 +87,7 @@ jobs:
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.0.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.1.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
@@ -100,9 +100,9 @@ jobs:
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis labs replay harmonic_oscillator --parameters '{"version":1,"position":1,"velocity":0,"coefficient":2,"steps":8}'
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v2.0-wheel-py${{ matrix.python }}
+          name: autogenesis-v2.1-wheel-py${{ matrix.python }}
           path: |
-            ${{ runner.temp }}/wheels/autogenesis_research-2.0.0-*.whl
+            ${{ runner.temp }}/wheels/autogenesis_research-2.1.0-*.whl
             ${{ runner.temp }}/ag-l-installed/installed.json
           if-no-files-found: error
   docker:
@@ -125,7 +125,7 @@ jobs:
       - name: Installed v2 isolated software invention and unified workflow
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.0.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.1.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python "$GITHUB_WORKSPACE/scripts/campaign_l_installed.py" --installed "$RUNNER_TEMP/ag-installed" --root "$RUNNER_TEMP/ag-l-docker" --software
       - uses: actions/upload-artifact@v4
@@ -356,4 +356,47 @@ jobs:
         with:
           name: campaign-l-migration
           path: ${{ runner.temp }}/ag-l-migrations/migration.json
+          if-no-files-found: warn
+
+  frontier:
+    name: Campaign M open-ended frontier, 1000 slices and actual v2 migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Capability and bounded worker tests
+        run: |
+          python -m autogenesis hardware inspect --json > "$RUNNER_TEMP/hardware-m.json"
+          python -m unittest discover -s tests -p test_campaign_m.py -v
+      - name: Real multi-process endurance and crash recovery
+        run: python -m scripts.campaign_m_acceptance --root "$RUNNER_TEMP/ag-m-endurance"
+      - name: Actual v2.0 upgrade and separate rollback
+        run: python -m scripts.campaign_m_acceptance --migration --root "$RUNNER_TEMP/ag-m-migration"
+      - name: Managed frontier CLI and installed wheel
+        run: |
+          python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/m-wheels"
+          python -m pip install --no-deps --target "$RUNNER_TEMP/m-installed" "$RUNNER_TEMP"/m-wheels/autogenesis_research-2.1.0-*.whl
+          cd "$RUNNER_TEMP"
+          export PYTHONPATH="$RUNNER_TEMP/m-installed"
+          python -m autogenesis --home "$RUNNER_TEMP/ag-m-cli" run --open-ended --managed --no-coding --cycles 30 --interval 0
+          python -m autogenesis --home "$RUNNER_TEMP/ag-m-cli" frontier status --limit 5 > "$RUNNER_TEMP/frontier-m.json"
+          python -m autogenesis --home "$RUNNER_TEMP/ag-m-cli" audit
+          python -m autogenesis --home "$RUNNER_TEMP/ag-m-cli" archive --destination "$RUNNER_TEMP/ag-m-cli-snapshot"
+          python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-m-cli-snapshot"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-m-evidence
+          path: |
+            ${{ runner.temp }}/hardware-m.json
+            ${{ runner.temp }}/frontier-m.json
+            ${{ runner.temp }}/ag-m-endurance/endurance.json
+            ${{ runner.temp }}/ag-m-migration/migration.json
           if-no-files-found: warn

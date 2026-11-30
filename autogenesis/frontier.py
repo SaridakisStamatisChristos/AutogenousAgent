@@ -471,7 +471,7 @@ def inspect_frontier(store, *, after=0, limit=50):
             "SELECT * FROM m_nodes WHERE id>? ORDER BY id LIMIT ?",(after,limit))]
         coverage = [dict(r) for r in store.db.execute(
             """SELECT space,state,COUNT(*) AS candidates,MAX(complexity) AS max_complexity,
-            MAX(rank) AS max_rank,SUM(cost) AS fuel,MIN(updated) AS oldest_checkpoint_epoch_ms FROM m_nodes GROUP BY space,state""")]
+            MAX(rank) AS max_rank,SUM(attempts) AS attempts,SUM(cost) AS fuel,MIN(updated) AS oldest_checkpoint_epoch_ms FROM m_nodes GROUP BY space,state""")]
         lanes = [dict(r) for r in store.db.execute(
             """SELECT json_extract(data_json,'$.lane') AS lane,COUNT(*) AS slices
             FROM events WHERE type='frontier_dispatch_v1' GROUP BY lane""")]
