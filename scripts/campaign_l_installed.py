@@ -78,6 +78,6 @@ def exercise(root,installed,software=False):
 
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path)
-    p.add_argument('--installed',required=True,type=Path);p.add_argument('--software',action='store_true')
-    a=p.parse_args();exercise(a.root.resolve(),a.installed.resolve(),a.software)
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--root',required=True,type=Path)
+    p.add_argument('--installed',required=True,type=Path);parser.add_argument('--software',action='store_true')
+    a=parser.parse_args();exercise(a.root.resolve(),a.installed.resolve(),a.software)

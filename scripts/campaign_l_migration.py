@@ -147,5 +147,5 @@ def exercise(root):
 
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True)
-    a=p.parse_args();exercise(a.root.resolve())
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--root',type=Path,required=True)
+    a=parser.parse_args();exercise(a.root.resolve())

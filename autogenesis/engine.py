@@ -505,6 +505,9 @@ class Autogenesis:
         # A proposal-only capability may admit a new code candidate, but cannot
         # retry a previously saved candidate until the actual sandbox recovers.
         dispatch=[f for f in allowed if f!='code_challenge' or self.sandbox_ready]
+        # Profile caps restrict admission, not execution of previously sealed goals.
+        if self.cfg.portfolio is not None:
+            dispatch.extend(f for f in self._families(verification=True) if f not in dispatch)
         if self.store.count('verified') and 'deep_research' not in dispatch:
             dispatch.append('deep_research')
         dispatch.append(invention.FAMILY)
