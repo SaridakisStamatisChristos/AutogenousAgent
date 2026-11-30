@@ -23,7 +23,7 @@ def until(e,predicate,cycles=1000):
 
 
 def exercise(root,installed,software=False):
-    require(autogenesis.__version__=='2.3.0','incorrect installed version')
+    require(autogenesis.__version__=='2.4.0','incorrect installed version')
     require(Path(autogenesis.__file__).resolve().is_relative_to(installed.resolve()),'source checkout shadowed installation')
     root.mkdir(parents=True,exist_ok=False);home=root/'habitat'
     names=('prime_gaps','graph_invariants','knapsack','cellular_automaton','sampling_estimator',
