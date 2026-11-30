@@ -1,6 +1,7 @@
 """Persistent autonomous research engine; generated code runs only in a hardened container."""
 from __future__ import annotations
 import json
+import math
 import random
 import time
 import shutil
@@ -10,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from .config import Config
 from .store import Store
+from .scheduler import Task
+from .brains import FAMILIES
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
 from .inference import HybridRouter, build_cloud_client
@@ -53,6 +56,8 @@ class Autogenesis:
         ok, reason = self.store.audit()
         if not ok:
             raise RuntimeError(reason)
+        self.scheduler = self.store.scheduler
+        self.scheduler.recover(self.store.latest_tick()+1,time.time(),safe_to_retry=self._safe_to_retry)
         self._recover_interrupted_goals()
         local = OllamaBrain(config.llm_model,config.llm_url) if config.llm_model else None
         if config.fleet_config_path is not None:
@@ -86,13 +91,38 @@ class Autogenesis:
     def _recover_interrupted_goals(self) -> None:
         # An interrupted execution cannot silently become verified on restart.
         while True:
-            batch = self.store.db.execute("SELECT id,family FROM goals WHERE status IN ('proposed','running') ORDER BY id LIMIT 128").fetchall()
+            batch = self.store.db.execute("SELECT id,family FROM goals WHERE status IN ('proposed','running') AND NOT EXISTS (SELECT 1 FROM tasks WHERE goal_id=goals.id) ORDER BY id LIMIT 128").fetchall()
             if not batch:
                 break
             with self.store.atomic():
                 for goal in batch:
                     self.store.update_goal(goal['id'],'rejected',result={'error':'interrupted','details':'Process ended before result was committed'})
                     self.store.event(self.store.latest_tick()+1,'interrupted_goal_recovered',{'family':goal['family']},goal_id=goal['id'])
+
+    def _safe_to_retry(self, row) -> bool:
+        if row['stage']=='verify':
+            return True
+        goal=self.store.db.execute('SELECT family FROM goals WHERE id=?',(row['goal_id'],)).fetchone()
+        gid=row['goal_id']
+        if goal['family']=='code_challenge':
+            # A sealed source checkpoint permits replay without another model call.
+            # A partial/unsealed write is preserved but never accepted or overwritten.
+            folder=self.cfg.artifacts_dir/'coding'/str(gid)
+            if row['checkpoint_json'] is not None:
+                return True
+            return not folder.exists()
+        if goal['family']=='deep_research':
+            root=self.cfg.artifacts_dir/'research'
+            return not any((root/f'{gid}.{ext}').exists() for ext in ('json','md'))
+        return True
+
+    def _families(self, *, verification=False):
+        allowed=[f for f in FAMILIES if f not in ('code_challenge','deep_research')]
+        if verification or self.store.count('verified')>=2 or self.cfg.research_network:
+            allowed.append('deep_research')
+        if self.cfg.enable_coding and (self.sandbox_ready or (not verification and self.cfg.coding_proposals_without_sandbox)):
+            allowed.append('code_challenge')
+        return allowed
 
     def _complete(self, task: str, prompt: str, tick: int) -> tuple[str | None,str]:
         if hasattr(self.router,'complete'):
@@ -110,15 +140,24 @@ class Autogenesis:
                 self.router.local_cooldown_tick = tick+4
         return None,'seed_or_offline'
 
-    def _run_extended_lab(self, goal_id:int, candidate:dict, tick:int) -> dict:
+    def _run_extended_lab(self, goal_id:int, candidate:dict, tick:int, task:Task|None=None) -> dict:
         family=candidate['family']; p=candidate['parameters']
         if family=='code_challenge':
-            text,provider=self._complete('coding',code_prompt(p['challenge']),tick)
-            if text is None:
-                source=SEED_SOURCES[p['challenge']]; provenance='deterministic_seed_not_model_generated'
+            row=self.scheduler.task_for(goal_id,'execute') if task else None
+            checkpoint=json.loads(row['checkpoint_json']) if row is not None and row['checkpoint_json'] else None
+            if checkpoint is not None:
+                digest=checkpoint['sha256']; provenance=checkpoint['origin']
+                source=verify_saved_source(self.cfg.artifacts_dir,goal_id,digest,expected_origin=provenance)
+                path=self.cfg.artifacts_dir/'coding'/str(goal_id)/'candidate.py'
             else:
-                source,_=parse_source(text); provenance=provider
-            path,digest=persist_source(self.cfg.artifacts_dir,goal_id,source,provenance)
+                text,provider=self._complete('coding',code_prompt(p['challenge']),tick)
+                if text is None:
+                    source=SEED_SOURCES[p['challenge']]; provenance='deterministic_seed_not_model_generated'
+                else:
+                    source,_=parse_source(text); provenance=provider
+                path,digest=persist_source(self.cfg.artifacts_dir,goal_id,source,provenance)
+                if task:
+                    self.scheduler.checkpoint(task,tick,{'sha256':digest,'origin':provenance})
             if not self.sandbox_ready:
                 raise SandboxUnavailable('code preserved but Docker sandbox image unavailable')
             first=evaluate(source,p['challenge'],p['seed'],self.sandbox)
@@ -165,7 +204,14 @@ class Autogenesis:
             return aid
 
     def _verify_one(self, tick: int, actor: int) -> str | None:
-        item = self.store.pending(skip_coding=not self.sandbox_ready)
+        # Legacy work must not starve behind an endless stream of managed goals.
+        sql="SELECT * FROM goals WHERE status='needs_verification' AND NOT EXISTS (SELECT 1 FROM tasks WHERE goal_id=goals.id)"
+        if not self.sandbox_ready or not self.cfg.enable_coding:
+            sql+=" AND family!='code_challenge'"
+        legacy=self.store._checked_row('goals',self.store.db.execute(sql+' ORDER BY id LIMIT 1').fetchone())
+        task=self.scheduler.claim('verify',tick,time.time(),families=self._families(verification=True),
+                                  before_goal_id=legacy['id'] if legacy is not None else None)
+        item=self.store._checked_row('goals',self.store.db.execute('SELECT * FROM goals WHERE id=?',(task.goal_id,)).fetchone()) if task else legacy
         if item is None:
             return 'deferred' if self.store.pending() is not None else None
         p = json.loads(item['parameters_json'])
@@ -186,8 +232,11 @@ class Autogenesis:
         except SandboxUnavailable as exc:
             self.sandbox_ready = False
             self._sandbox_checked = time.monotonic()
-            self.store.event(tick,'verification_deferred',
-                             {'reason':'coding sandbox unavailable'},agent_id=actor,goal_id=item['id'])
+            with self.store.atomic():
+                self.store.event(tick,'verification_deferred',
+                                 {'reason':'coding sandbox unavailable'},agent_id=actor,goal_id=item['id'])
+                if task and not self.scheduler.retry(task,tick,time.time(),reason='coding sandbox unavailable'):
+                    return 'rejected'
             return 'deferred'
         except Exception as exc:
             ok,reason = False, f'verification exception: {type(exc).__name__}: {str(exc)[:200]}'
@@ -200,6 +249,8 @@ class Autogenesis:
             self.store.update_goal(item['id'],status,verification=evidence)
             event_type = ('dossier_evidence_checked' if status=='evidence_checked' else 'experiment_verified' if ok else 'experiment_rejected')
             self.store.event(tick,event_type,evidence,agent_id=actor,goal_id=item['id'])
+            if task:
+                self.scheduler.finish(task,tick,success=ok,reason=status)
         return status
 
     def _report(self, tick: int, actor: int) -> None:
@@ -235,95 +286,131 @@ class Autogenesis:
             'parameters':idea['parameters']},agent_id=creator)
         return idea
 
-    def cycle(self) -> CycleResult:
-        tick = self.store.latest_tick()+1
-        self._refresh_sandbox()
-        paths = (self.cfg.home,self.cfg.artifacts_dir,self.cfg.reports_dir)
-        if any(shutil.disk_usage(path).free < self.cfg.min_free_bytes for path in paths if path.exists()):
-            return CycleResult(tick,None,'halt: minimum free storage reserve reached')
-        reached_lifetime = self.cfg.max_experiments is not None and self.store.count() >= self.cfg.max_experiments
-        reached_daily = self.store.today_count() >= self.cfg.daily_experiment_limit
-        if reached_lifetime or reached_daily:
-            # Spending more experiment budget is forbidden, but previously completed
-            # experiments still deserve verification before the process halts.
-            backlog = self.store.count('needs_verification')
-            if backlog:
-                founder = int(self.store.agents()[0]['id'])
-                if backlog >= 2:
-                    self._birth(tick,'skeptic',founder,'drain unverified findings at budget boundary')
-                actor = self.store.role_id('skeptic') or founder
-                verdict = self._verify_one(tick,actor)
-                if verdict=='deferred':
-                    if reached_lifetime:
-                        return CycleResult(tick,None,'halt: coding sandbox unavailable for verification')
-                    if self.cfg.enable_coding:
-                        return CycleResult(tick,None,'idle: pending coding verification awaits sandbox')
-                    return CycleResult(tick,None,'halt: UTC daily experiment budget exhausted')
-                return CycleResult(tick,None,f'budget boundary: verification-only ({verdict})')
-            reason = ('lifetime experiment budget exhausted' if reached_lifetime
-                      else 'UTC daily experiment budget exhausted')
-            return CycleResult(tick,None,'halt: '+reason)
-        if not self.store.agents():
-            founder = self.store.agent('origin','generalist',tick)
-        else:
-            founder = int(self.store.agents()[0]['id'])
-
-        # Specialization emerges from accumulated work, not a fixed tick schedule.
-        backlog = self.store.count('needs_verification')
-        if backlog >= 2:
-            self._birth(tick,'skeptic',founder,'two or more discoveries await independent checking')
-        if self.store.count('verified') >= 5:
-            self._birth(tick,'archivist',founder,'enough checked observations for a synthesis')
-
-        verifier = self.store.role_id('skeptic')
-        if verifier is not None:
-            self._verify_one(tick,verifier)
-        elif backlog and tick%3==0:
-            self._verify_one(tick,founder)
-
-        extra = self._model_suggestion(tick,founder)
-        allowed=['affine_period','modular_permutation','prime_gaps','sort_benchmark']
-        if self.cfg.enable_coding and (self.sandbox_ready or self.cfg.coding_proposals_without_sandbox):
-            allowed.append('code_challenge')
-        if self.store.count('verified')>=2 or self.cfg.research_network:
-            allowed.append('deep_research')
-        try:
-            candidate,score = self.generator.choose(self.store,extra,families=allowed)
-        except CandidateExhausted:
-            self.store.event(tick,'candidate_search_deferred',{'families':allowed},agent_id=founder)
-            return CycleResult(tick,None,'idle: no novel candidate in bounded search')
-        role={'code_challenge':'coder','deep_research':'researcher'}.get(candidate['family'])
-        if role:self._birth(tick,role,founder,'new independently selected laboratory challenge')
+    def schedule_candidate(self,tick,founder,candidate,score=0.0,*,dependencies=()):
+        """Schedule a validated existing laboratory goal; dependencies are verify task IDs."""
+        from .brains import assemble
+        if type(score) not in (int,float) or not math.isfinite(score):
+            raise ValueError('candidate score must be finite')
+        candidate=assemble(candidate['family'],candidate['parameters'],candidate.get('hypothesis',''))
         with self.store.atomic():
-            goal_id = self.store.add_goal(tick,founder,candidate)
+            if self.scheduler.active_count()+2 > self.cfg.max_pending_tasks:
+                raise RuntimeError('pending task capacity reached')
+            if (self.cfg.max_experiments is not None and self.store.count()>=self.cfg.max_experiments) or self.store.today_count()>=self.cfg.daily_experiment_limit:
+                raise RuntimeError('experiment admission budget exhausted')
+            goal_id=self.store.add_goal(tick,founder,candidate)
             self.store.event(tick,'intrinsic_choice',{'score':score,'basis':'novelty, information gain, estimated value, bounded cost'},agent_id=founder,goal_id=goal_id)
-            self.store.update_goal(goal_id,'running')
+            self.scheduler.enqueue(goal_id,tick,max_attempts=self.cfg.task_max_attempts,dependencies=dependencies)
+            return goal_id
+
+    def _execute_task(self,task,tick):
+        # Reject stale or fabricated dispatch tokens before any lab/provider I/O.
+        self.scheduler._running(task)
+        if task.stage!='execute':
+            raise ValueError('execution requires an execute task')
+        row=self.store._checked_row('goals',self.store.db.execute('SELECT * FROM goals WHERE id=?',(task.goal_id,)).fetchone())
+        goal_id=task.goal_id; founder=row['agent_id']
+        candidate={'family':row['family'],'parameters':json.loads(row['parameters_json']),'title':row['title']}
         try:
-            outcome = self._run_extended_lab(goal_id,candidate,tick)
-            with self.store.atomic():
-                self.store.update_goal(goal_id,'needs_verification',result=outcome)
-                self.store.event(tick,'experiment_finished',outcome,agent_id=founder,goal_id=goal_id)
-            message = 'experiment complete; verification pending'
+            outcome=self._run_extended_lab(goal_id,candidate,tick,task)
         except (SandboxUnavailable,EvidenceUnavailable) as exc:
             if isinstance(exc,SandboxUnavailable):
-                self.sandbox_ready = False
-                self._sandbox_checked = time.monotonic()
+                self.sandbox_ready=False
+                self._sandbox_checked=time.monotonic()
             failure={'error':type(exc).__name__,'details':str(exc)[:300]}
             with self.store.atomic():
-                self.store.update_goal(goal_id,'blocked',result=failure)
                 self.store.event(tick,'experiment_blocked',failure,agent_id=founder,goal_id=goal_id)
-            message='experiment blocked; no unverified result accepted'
+                if self._safe_to_retry(self.scheduler.task_for(goal_id,'execute')):
+                    retry=self.scheduler.retry(task,tick,time.time(),reason=type(exc).__name__)
+                else:
+                    self.store.update_goal(goal_id,'blocked',result=failure)
+                    self.scheduler.finish(task,tick,success=False,reason='uncommitted artifact preserved')
+                    retry=False
+            message='experiment blocked; retry scheduled' if retry else 'experiment blocked; no unverified result accepted'
         except Exception as exc:
-            failure = {'error':type(exc).__name__,'details':str(exc)[:300]}
+            failure={'error':type(exc).__name__,'details':str(exc)[:300]}
             with self.store.atomic():
                 self.store.update_goal(goal_id,'rejected',result=failure)
                 self.store.event(tick,'experiment_error',failure,agent_id=founder,goal_id=goal_id)
-            message = 'experiment failed, recorded for future research'
-
-        archivist = self.store.role_id('archivist')
+                self.scheduler.finish(task,tick,success=False,reason=type(exc).__name__)
+            message='experiment failed, recorded for future research'
+        else:
+            # Database errors are deliberately outside the lab exception handler.
+            # Recovery must see the still-running task, not a fabricated lab failure.
+            with self.store.atomic():
+                self.store.update_goal(goal_id,'needs_verification',result=outcome)
+                self.store.event(tick,'experiment_finished',outcome,agent_id=founder,goal_id=goal_id)
+                self.scheduler.finish(task,tick,success=True)
+            message='experiment complete; verification pending'
+        archivist=self.store.role_id('archivist')
         if archivist is not None and tick%5==0:
             self._report(tick,archivist)
         return CycleResult(tick,candidate['title'],message)
+
+    def cycle(self) -> CycleResult:
+        tick=self.store.latest_tick()+1
+        self._refresh_sandbox()
+        paths=(self.cfg.home,self.cfg.artifacts_dir,self.cfg.reports_dir)
+        if any(shutil.disk_usage(path).free < self.cfg.min_free_bytes for path in paths if path.exists()):
+            return CycleResult(tick,None,'halt: minimum free storage reserve reached')
+        self.scheduler.cancel_failed_dependencies(tick)
+        reached_lifetime=self.cfg.max_experiments is not None and self.store.count()>=self.cfg.max_experiments
+        reached_daily=self.store.today_count()>=self.cfg.daily_experiment_limit
+        boundary=reached_lifetime or reached_daily
+        if not self.store.agents():
+            founder=self.store.agent('origin','generalist',tick)
+        else:
+            founder=int(self.store.agents()[0]['id'])
+        backlog=self.store.count('needs_verification')
+        if backlog>=2:
+            self._birth(tick,'skeptic',founder,'two or more discoveries await independent checking')
+        if self.store.count('verified')>=5:
+            self._birth(tick,'archivist',founder,'enough checked observations for a synthesis')
+        verifier=self.store.role_id('skeptic')
+        verdict=None
+        if backlog and (boundary or verifier is not None or tick%3==0 or self.scheduler.active_count()+2>self.cfg.max_pending_tasks):
+            verdict=self._verify_one(tick,verifier or founder)
+        allowed=self._families()
+        # A proposal-only capability may admit a new code candidate, but cannot
+        # retry a previously saved candidate until the actual sandbox recovers.
+        dispatch=[f for f in allowed if f!='code_challenge' or self.sandbox_ready]
+        if self.store.count('verified') and 'deep_research' not in dispatch:
+            dispatch.append('deep_research')
+        task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
+        if task:
+            return self._execute_task(task,tick)
+        if boundary:
+            if verdict not in (None,'deferred'):
+                return CycleResult(tick,None,f'budget boundary: verification-only ({verdict})')
+            if self.scheduler.active_count() or backlog:
+                if not self.cfg.enable_coding and (self.scheduler.active_count()==self.scheduler.active_family('code_challenge')) and not self.store.db.execute("SELECT 1 FROM goals WHERE status='needs_verification' AND family!='code_challenge' LIMIT 1").fetchone():
+                    return CycleResult(tick,None,'halt: '+('lifetime' if reached_lifetime else 'UTC daily')+' experiment budget exhausted')
+                if backlog and not self.sandbox_ready:
+                    return CycleResult(tick,None,'idle: pending coding verification awaits sandbox')
+                return CycleResult(tick,None,'idle: admitted tasks await capability, prerequisite or retry deadline')
+            reason='lifetime experiment budget exhausted' if reached_lifetime else 'UTC daily experiment budget exhausted'
+            return CycleResult(tick,None,'halt: '+reason)
+        if self.scheduler.active_count()+2>self.cfg.max_pending_tasks:
+            return CycleResult(tick,None,'idle: pending task capacity reached')
+        # At most one proposal-only coding goal is admitted while Docker is absent.
+        # Otherwise a failed dependency could consume the entire pending queue.
+        if not self.sandbox_ready and self.scheduler.active_family('code_challenge'):
+            allowed=[f for f in allowed if f!='code_challenge']
+        extra=self._model_suggestion(tick,founder)
+        try:
+            candidate,score=self.generator.choose(self.store,extra,families=allowed)
+        except CandidateExhausted:
+            self.store.event(tick,'candidate_search_deferred',{'families':allowed},agent_id=founder)
+            return CycleResult(tick,None,'idle: no novel candidate in bounded search')
+        if candidate['family'] not in allowed:
+            return CycleResult(tick,None,'idle: candidate capability unavailable')
+        role={'code_challenge':'coder','deep_research':'researcher'}.get(candidate['family'])
+        if role:
+            self._birth(tick,role,founder,'new independently selected laboratory challenge')
+        gid=self.schedule_candidate(tick,founder,candidate,score)
+        task=self.scheduler.claim('execute',tick,time.time(),families=allowed,goal_id=gid)
+        if task is None:
+            return CycleResult(tick,candidate['title'],'idle: admitted task awaits capability')
+        return self._execute_task(task,tick)
 
     def run(self, cycles: int | None = 10) -> list[CycleResult]:
         if cycles is not None and cycles < 1:

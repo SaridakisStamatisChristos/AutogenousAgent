@@ -1,4 +1,4 @@
-# AUTOGENESIS v0.5.0 — Autonomous coding and evidence research
+# AUTOGENESIS v0.6.0 — Autonomous coding and evidence research
 
 AUTOGENESIS is a **runnable, self-directed but bounded** agent ecosystem. It generates its own research questions, selects a Gemini model from your configurable fleet, executes authorized experiments, retains an evidence ledger, and creates specialist agents. v0.4 adds two operational laboratory types to the four existing numerical labs:
 
@@ -14,6 +14,12 @@ Both labs use the existing Gemini routing and per-model quotas. This is not unre
 - Quota-aware `GeminiFleetRouter.complete()` for `coding` and `deep_research`, retaining the existing ideation router. Complex task ceilings remain 32,768 (coding) and 65,536 (research); **actual short-task requests default to 6,144 and 8,192 tokens** respectively, capped again by each model's ceiling and safety budgets.
 - Persistent SQLite goals, roles, experiments, per-model usage, optional external reference-lookup quotas, hash-linked events, test and dossier artifacts.
 - Optional Ollama reasoning; on missing/unavailable AI, deterministic code seeds and a clearly labeled research inventory allow bounded offline operation.
+
+## v0.6 durable execution kernel
+
+Every newly admitted goal has a persistent execution task and an independent verification task. Verification depends on successful execution; optional cross-goal dependencies require successful verification of older goals. The single habitat owner dispatches eligible tasks, not blocked ones. Interrupted tasks recover with bounded attempts and persisted backoff. Sealed coding source checkpoints prevent unnecessary regeneration; incomplete unsealed artifacts are retained and rejected rather than overwritten. New work is limited by the existing daily/lifetime quotas and `--max-pending-tasks` (default 64); `--task-max-attempts` defaults to 3. See [Campaign B](docs/CAMPAIGN_B.md) for precise contracts and migration/rollback.
+
+Inspect active tasks with `python -m autogenesis --home habitat queue`; use `--all --limit 50 --after 0` for bounded historical pages. Existing evidence and provider reservations are preserved. Back up the habitat before upgrading and never mix old and new writers.
 
 ## Quick start
 

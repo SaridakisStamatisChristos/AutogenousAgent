@@ -30,10 +30,16 @@ class Config:
     gemini_minute_token_limit: int = 10_000
     gemini_probe_every: int = 8
     min_free_bytes: int = 128 * 1024 * 1024
+    max_pending_tasks: int = 64
+    task_max_attempts: int = 3
 
     def __post_init__(self) -> None:
         if self.max_experiments is not None and (type(self.max_experiments) is not int or self.max_experiments < 1):
             raise ValueError('lifetime limit must be positive or None')
+        if type(self.max_pending_tasks) is not int or not 2 <= self.max_pending_tasks <= 4096:
+            raise ValueError('pending task limit must be 2..4096')
+        if type(self.task_max_attempts) is not int or not 1 <= self.task_max_attempts <= 10:
+            raise ValueError('task attempts must be 1..10')
         if type(self.min_free_bytes) is not int or self.min_free_bytes < 1:
             raise ValueError('storage reserve must be positive')
         if any(type(n) is not int or n<1 for n in (self.max_agents,self.daily_experiment_limit)):

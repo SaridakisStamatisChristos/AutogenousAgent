@@ -1,4 +1,4 @@
-name: Campaign A assurance
+name: Campaign B assurance
 on:
   push:
     branches: [main]
@@ -32,6 +32,7 @@ jobs:
         run: |
           python -m autogenesis --home "$RUNNER_TEMP/ag-ci" run --cycles 30 --interval 0 --no-coding --max-experiments 30
           python -m autogenesis --home "$RUNNER_TEMP/ag-ci" run --cycles 5 --interval 0 --no-coding --max-experiments 30
+          python -m autogenesis --home "$RUNNER_TEMP/ag-ci" queue --all --limit 10
           python -m autogenesis --home "$RUNNER_TEMP/ag-ci" audit
           python -m autogenesis --home "$RUNNER_TEMP/ag-ci" archive --destination "$RUNNER_TEMP/ag-ci-archive"
           python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-ci-archive"

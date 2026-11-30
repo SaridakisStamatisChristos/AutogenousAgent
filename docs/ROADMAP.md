@@ -28,7 +28,7 @@
 - [ ] Outcome-trained novelty/utility/information-gain model, with falsifiable evaluations
 - [ ] Contradiction detection and hypothesis revision rather than isolated independent sampling
 - [ ] Agent retirement/merger driven by productivity, not only agent birth
-- [ ] Backlog fairness, work leases, crash-atomic state plus event writes
+- [x] Single-owner persistent task graph, capability-aware FIFO, bounded retry, crash-atomic task/goal/event writes (v0.6; distributed leases not required for this deployment)
 - [ ] Statistical performance benchmarking and multiple-comparison safeguards
 - [ ] Real knowledge corpus with source citation, freshness, and deduplication
 

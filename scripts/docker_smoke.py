@@ -26,6 +26,37 @@ def main():
     else:
         raise AssertionError('output flood accepted')
     print(f'PASS: {total} trusted seed oracle cases in 12 real containers; type confusion and output flooding rejected')
+    scheduler_restart_smoke()
+
+
+def scheduler_restart_smoke():
+    """Exercise the durable scheduler with sandbox I/O across restart."""
+    import tempfile
+    from pathlib import Path
+    from autogenesis.brains import assemble
+    from autogenesis.config import Config
+    from autogenesis.engine import Autogenesis
+    with tempfile.TemporaryDirectory() as temp:
+        cfg=Config(home=Path(temp),max_experiments=1,interval_seconds=0)
+        engine=Autogenesis(cfg)
+        try:
+            assert engine.sandbox_ready
+            founder=engine.store.agent('origin','generalist',1)
+            goal=engine.schedule_candidate(1,founder,assemble('code_challenge',{'challenge':0,'seed':261130}))
+            assert 'complete' in engine.cycle().activity
+            assert engine.scheduler.task_for(goal,'execute')['state']=='succeeded'
+            assert engine.scheduler.task_for(goal,'verify')['state']=='queued'
+        finally:
+            engine.close()
+        engine=Autogenesis(cfg)
+        try:
+            assert 'verified' in engine.cycle().activity
+            assert engine.store.count('verified')==1
+            assert engine.scheduler.counts()=={'succeeded':2}
+            assert engine.store.audit()[0]
+        finally:
+            engine.close()
+    print('PASS: real Docker scheduler execution, restart, independent verification and ledger audit')
 
 
 if __name__=='__main__':

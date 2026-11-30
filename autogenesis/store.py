@@ -68,6 +68,8 @@ class Store:
         self.db.commit()
         try:
             self._initialize_integrity()
+            from .scheduler import Scheduler
+            self.scheduler = Scheduler(self)
         except BaseException:
             self.db.close()
             raise
@@ -217,6 +219,11 @@ class Store:
             actual = {(r[0],r[1]):r[2] for r in self.db.execute('SELECT kind,label,n FROM goal_counters') if r[2] or r[0]=='total'}
             if actual != expected:
                 return False,'goal counter mismatch'
+            if hasattr(self,'scheduler'):
+                ok,reason=self.scheduler.audit()
+                if not ok:
+                    return False,reason
+                message += '; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:

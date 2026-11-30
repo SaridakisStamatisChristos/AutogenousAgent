@@ -72,6 +72,10 @@ def verify_snapshot(root: Path) -> tuple[bool,str]:
                         ok,reason = verify_dossier(root/'artifacts',row['id'],observation['artifact_sha256'],store)
                         if not ok:
                             return False,reason
+                # Retried code may have a sealed source checkpoint before a result.
+                for row in store.db.execute("SELECT goal_id,checkpoint_json FROM tasks WHERE stage='execute' AND checkpoint_json IS NOT NULL"):
+                    checkpoint=json.loads(row['checkpoint_json'])
+                    verify_saved_source(root/'artifacts',row['goal_id'],checkpoint['sha256'],expected_origin=checkpoint['origin'])
                 return True,reason
             finally:
                 store.close()
