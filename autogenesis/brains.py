@@ -43,6 +43,10 @@ def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
             'title':title, 'hypothesis':hypothesis[:350]}
 
 
+class CandidateExhausted(RuntimeError):
+    pass
+
+
 class CandidateGenerator:
     def __init__(self, rng: random.Random):
         self.rng = rng
@@ -92,7 +96,12 @@ class CandidateGenerator:
                 score += 0.16 # use scarce, validated model proposals when reasonably valuable
             scored.append((score,candidate))
         if not scored:
-            raise RuntimeError('candidate search space temporarily exhausted')
+            # Expand a bounded search rather than treating a collision batch as fatal.
+            for _ in range(64):
+                candidate = self.sample(self.rng.choice(allowed)) if allowed else None
+                if candidate is not None and not store.exists(candidate['family'],candidate['parameters']):
+                    return candidate,0.0
+            raise CandidateExhausted('bounded candidate search exhausted')
         score,candidate = max(scored,key=lambda x:x[0])
         return candidate,round(score,5)
 

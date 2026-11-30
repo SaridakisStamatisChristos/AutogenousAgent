@@ -1,0 +1,54 @@
+name: Campaign A assurance
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    name: Python ${{ matrix.python }} offline assurance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Source manifest
+        run: sha256sum -c CHECKSUMS.sha256
+      - name: Compile
+        run: python -m compileall -q autogenesis scripts tests
+      - name: Regression and adversarial tests
+        run: python -m unittest discover -s tests -v
+      - name: CLI, restart, ledger, snapshot
+        run: |
+          python -m autogenesis --home "$RUNNER_TEMP/ag-ci" run --cycles 30 --interval 0 --no-coding --max-experiments 30
+          python -m autogenesis --home "$RUNNER_TEMP/ag-ci" run --cycles 5 --interval 0 --no-coding --max-experiments 30
+          python -m autogenesis --home "$RUNNER_TEMP/ag-ci" audit
+          python -m autogenesis --home "$RUNNER_TEMP/ag-ci" archive --destination "$RUNNER_TEMP/ag-ci-archive"
+          python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-ci-archive"
+      - name: Build distribution
+        run: python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
+  docker:
+    name: Real Docker integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pull trusted test image
+        run: docker pull python:3.11-alpine
+      - name: Check sandbox readiness
+        run: python -m autogenesis lab-check
+      - name: Trusted seed and output-limit integration
+        run: python -m scripts.docker_smoke

@@ -1,7 +1,7 @@
 """Deterministic, bounded experiment tools. No shell, network, or arbitrary code."""
 from __future__ import annotations
 from dataclasses import dataclass
-from math import gcd
+from math import gcd, isfinite
 from statistics import median
 from time import perf_counter_ns
 import random
@@ -169,6 +169,18 @@ def run(family: str, p: dict) -> Outcome:
 
 def independently_verify(family: str, p: dict, observation: dict) -> tuple[bool,str]:
     validate(family,p)
+    if not isinstance(observation,dict):
+        return False,'observation must be an object'
+    expected_types = {
+        'affine_period':{'tail_length':int,'cycle_length':int,'full_period':bool},
+        'modular_permutation':{'is_permutation':bool,'unique_outputs':int,'gcd_factor_modulus':int},
+        'prime_gaps':{'number_of_primes':int,'max_gap':int,'between':list},
+        'sort_benchmark':{'correct':bool,'length':int,'pattern':int,'median_ns':dict},
+    }
+    if any(type(observation.get(k)) is not t for k,t in expected_types.get(family,{}).items()):
+        return False,'observation type mismatch'
+    if family=='prime_gaps' and any(type(x) is not int for x in observation['between']):
+        return False,'prime gap endpoint type mismatch'
     if family == 'affine_period':
         mu,lam = affine_floyd(p['modulus'],p['multiplier'],p['increment'])
         valid = observation['tail_length']==mu and observation['cycle_length']==lam and \
@@ -193,6 +205,7 @@ def independently_verify(family: str, p: dict, observation: dict) -> tuple[bool,
         valid = insertion_sort(vals)==sorted(vals) and merge_sort(vals)==sorted(vals) and \
                 observation['correct'] is True and observation['length']==p['length'] and \
                 observation['pattern']==p['pattern'] and \
-                all(isinstance(x,(int,float)) and x>=0 for x in observation['median_ns'].values())
+                set(observation['median_ns'])=={'insertion','merge'} and \
+                all((type(x) is int or (type(x) is float and isfinite(x))) and x>=0 for x in observation['median_ns'].values())
         return valid, 'Independently rechecked output correctness; timing not independently validated'
     return False, 'unknown family'

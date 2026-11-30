@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path), timeout=10)
         self.db.row_factory = sqlite3.Row
+        self._savepoint_counter = 0
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.executescript('''
@@ -64,45 +66,170 @@ class Store:
             CREATE INDEX IF NOT EXISTS ix_goals_family ON goals(family);
         ''')
         self.db.commit()
+        try:
+            self._initialize_integrity()
+        except BaseException:
+            self.db.close()
+            raise
+
+    @contextmanager
+    def atomic(self, *, write=True):
+        owner = not self.db.in_transaction
+        self._savepoint_counter += 1
+        savepoint = f'ag_atomic_{self._savepoint_counter}'
+        if owner:
+            self.db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+        else:
+            self.db.execute('SAVEPOINT '+savepoint)
+        try:
+            yield
+            if owner:
+                self.db.commit()
+            else:
+                self.db.execute('RELEASE '+savepoint)
+        except BaseException:
+            if owner:
+                self.db.rollback()
+            else:
+                self.db.execute('ROLLBACK TO '+savepoint)
+                self.db.execute('RELEASE '+savepoint)
+            raise
+
+    def _initialize_integrity(self):
+        # Legacy ledgers have no externally authenticated head or state snapshots.
+        # Check their chain, then seal the existing state exactly once.
+        with self.atomic():
+            self.db.execute('CREATE TABLE IF NOT EXISTS integrity_head (id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL, hash TEXT NOT NULL)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS ix_events_goal_seal ON events(goal_id,type,seq)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS ix_events_agent_seal ON events(agent_id,type,seq)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS ix_events_tick ON events(tick)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS ix_goals_created ON goals(created_at)')
+            self.db.execute("CREATE INDEX IF NOT EXISTS ix_pending_noncoding ON goals(id) WHERE status='needs_verification' AND family!='code_challenge'")
+            if self.db.execute('SELECT 1 FROM integrity_head WHERE id=1').fetchone():
+                return
+            if self.db.execute('PRAGMA user_version').fetchone()[0] != 0:
+                raise RuntimeError('integrity anchor missing from initialized habitat')
+            if self.db.execute("SELECT 1 FROM events WHERE type='state_snapshot' LIMIT 1").fetchone():
+                raise RuntimeError('integrity anchor missing from sealed habitat')
+            ok, reason = self._audit_chain()
+            if not ok:
+                raise RuntimeError(reason)
+            last = self.db.execute('SELECT seq,hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
+            self.db.execute('INSERT INTO integrity_head VALUES(1,?,?)',tuple(last) if last else (0,'GENESIS'))
+            tick = self.latest_tick()
+            self.event(tick,'integrity_baseline',{'schema':1,'legacy_chain_checked':True})
+            self.db.execute('PRAGMA user_version=1')
+            self._initialize_counters()
+            for table in ('agents','goals'):
+                for row in self.db.execute(f'SELECT id FROM {table} ORDER BY id'):
+                    self._seal(table,row['id'],tick)
+
+    def _initialize_counters(self):
+        # One-time migration; each counter update shares the goal transaction.
+        self.db.execute('CREATE TABLE goal_counters (kind TEXT NOT NULL, label TEXT NOT NULL, n INTEGER NOT NULL CHECK(n>=0), PRIMARY KEY(kind,label))')
+        self.db.execute("INSERT INTO goal_counters VALUES('total','all',(SELECT COUNT(*) FROM goals))")
+        for kind in ('status','family'):
+            self.db.execute(f"INSERT INTO goal_counters SELECT '{kind}',{kind},COUNT(*) FROM goals GROUP BY {kind}")
+        self.db.execute("""CREATE TRIGGER count_goal_insert AFTER INSERT ON goals BEGIN
+            UPDATE goal_counters SET n=n+1 WHERE kind='total' AND label='all';
+            INSERT INTO goal_counters VALUES('status',NEW.status,1) ON CONFLICT(kind,label) DO UPDATE SET n=n+1;
+            INSERT INTO goal_counters VALUES('family',NEW.family,1) ON CONFLICT(kind,label) DO UPDATE SET n=n+1;
+            END""")
+        self.db.execute("""CREATE TRIGGER count_goal_delete AFTER DELETE ON goals BEGIN
+            UPDATE goal_counters SET n=n-1 WHERE kind='total' AND label='all';
+            UPDATE goal_counters SET n=n-1 WHERE kind='status' AND label=OLD.status;
+            UPDATE goal_counters SET n=n-1 WHERE kind='family' AND label=OLD.family;
+            END""")
+        self.db.execute("""CREATE TRIGGER count_goal_update AFTER UPDATE OF status,family ON goals BEGIN
+            UPDATE goal_counters SET n=n-1 WHERE kind='status' AND label=OLD.status;
+            UPDATE goal_counters SET n=n-1 WHERE kind='family' AND label=OLD.family;
+            INSERT INTO goal_counters VALUES('status',NEW.status,1) ON CONFLICT(kind,label) DO UPDATE SET n=n+1;
+            INSERT INTO goal_counters VALUES('family',NEW.family,1) ON CONFLICT(kind,label) DO UPDATE SET n=n+1;
+            END""")
+
+    def _seal(self, table, row_id, tick):
+        row = self.db.execute(f'SELECT * FROM {table} WHERE id=?',(row_id,)).fetchone()
+        if row is None:
+            raise ValueError('unknown state row')
+        digest = hashlib.sha256(canon(dict(row)).encode()).hexdigest()
+        self.event(tick,'state_snapshot',{'table':table,'sha256':digest},
+                   **({'goal_id':row_id} if table=='goals' else {'agent_id':row_id}))
 
     def close(self) -> None:
         self.db.close()
 
     def event(self, tick: int, kind: str, data: dict, *, agent_id: int | None = None,
               goal_id: int | None = None) -> None:
-        now = datetime.now(timezone.utc).isoformat()
-        last = self.db.execute('SELECT hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
-        prev = last['hash'] if last else 'GENESIS'
-        payload = dict(time=now, tick=tick, type=kind, agent_id=agent_id,
-                       goal_id=goal_id, data_json=canon(data), prev_hash=prev)
-        digest = hashlib.sha256(canon(payload).encode('utf-8')).hexdigest()
-        self.db.execute('''INSERT INTO events(time,tick,type,agent_id,goal_id,data_json,prev_hash,hash)
-                         VALUES(:time,:tick,:type,:agent_id,:goal_id,:data_json,:prev_hash,:hash)''',
-                        {**payload, 'hash': digest})
-        self.db.commit()
+        with self.atomic():
+            now = datetime.now(timezone.utc).isoformat()
+            head = self.db.execute('SELECT seq,hash FROM integrity_head WHERE id=1').fetchone()
+            last = self.db.execute('SELECT seq,hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
+            if head is None or tuple(head) != (tuple(last) if last else (0,'GENESIS')):
+                raise RuntimeError('ledger head mismatch; refusing append')
+            payload = dict(time=now,tick=tick,type=kind,agent_id=agent_id,
+                           goal_id=goal_id,data_json=canon(data),prev_hash=head['hash'])
+            digest = hashlib.sha256(canon(payload).encode()).hexdigest()
+            cur = self.db.execute('INSERT INTO events(time,tick,type,agent_id,goal_id,data_json,prev_hash,hash) VALUES(:time,:tick,:type,:agent_id,:goal_id,:data_json,:prev_hash,:hash)',{**payload,'hash':digest})
+            self.db.execute('UPDATE integrity_head SET seq=?,hash=? WHERE id=1',(cur.lastrowid,digest))
 
-    def audit(self) -> tuple[bool, str]:
+    def _audit_chain(self) -> tuple[bool, str]:
         prev = 'GENESIS'
         count = 0
         for row in self.db.execute('SELECT * FROM events ORDER BY seq'):
             count += 1
             payload = {key: row[key] for key in ('time','tick','type','agent_id','goal_id','data_json','prev_hash')}
             digest = hashlib.sha256(canon(payload).encode('utf-8')).hexdigest()
-            if prev != row['prev_hash'] or digest != row['hash']:
+            if count != row['seq'] or prev != row['prev_hash'] or digest != row['hash']:
                 return False, f'ledger corruption detected at sequence {row["seq"]}'
             prev = row['hash']
         return True, f'{count} event records linked and valid'
 
+    def _valid_seal(self, table, row):
+        key = 'goal_id' if table=='goals' else 'agent_id'
+        seal = self.db.execute(f"SELECT data_json FROM events WHERE {key}=? AND type='state_snapshot' ORDER BY seq DESC LIMIT 1",(row['id'],)).fetchone()
+        expected = {'table':table,'sha256':hashlib.sha256(canon(dict(row)).encode()).hexdigest()}
+        return seal is not None and json.loads(seal[0])==expected
+
+    def _checked_row(self, table, row):
+        if row is not None and not self._valid_seal(table,row):
+            raise RuntimeError(f'{table} state mismatch at {row["id"]}')
+        return row
+
+    def audit(self) -> tuple[bool, str]:
+        with self.atomic(write=False):
+            ok, message = self._audit_chain()
+            if not ok:
+                return ok, message
+            head = self.db.execute('SELECT seq,hash FROM integrity_head WHERE id=1').fetchone()
+            last = self.db.execute('SELECT seq,hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
+            if head is None or tuple(head) != (tuple(last) if last else (0,'GENESIS')):
+                return False,'ledger head mismatch'
+            for table,key in (('goals','goal_id'),('agents','agent_id')):
+                for row in self.db.execute(f'SELECT * FROM {table}'):
+                    if not self._valid_seal(table,row):
+                        return False,f'{table} state mismatch at {row["id"]}'
+                missing = self.db.execute(f"SELECT 1 FROM events e WHERE e.type='state_snapshot' AND e.{key} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {table} s WHERE s.id=e.{key}) LIMIT 1").fetchone()
+                if missing:
+                    return False,f'{table} state row missing'
+            expected = {('total','all'):self.db.execute('SELECT COUNT(*) FROM goals').fetchone()[0]}
+            for kind in ('status','family'):
+                expected.update({(kind,r[0]):r[1] for r in self.db.execute(f'SELECT {kind},COUNT(*) FROM goals GROUP BY {kind}')})
+            actual = {(r[0],r[1]):r[2] for r in self.db.execute('SELECT kind,label,n FROM goal_counters') if r[2] or r[0]=='total'}
+            if actual != expected:
+                return False,'goal counter mismatch'
+            return True,message+'; state seals and counters valid'
+
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
-        cur = self.db.execute('INSERT INTO agents(name,role,parent_id,born_tick) VALUES(?,?,?,?)',
-                              (name,role,parent_id,tick))
-        self.db.commit()
-        result = int(cur.lastrowid)
-        self.event(tick, 'agent_born', {'name': name, 'role': role, 'parent': parent_id}, agent_id=result)
-        return result
+        with self.atomic():
+            cur = self.db.execute('INSERT INTO agents(name,role,parent_id,born_tick) VALUES(?,?,?,?)',(name,role,parent_id,tick))
+            result = int(cur.lastrowid)
+            self.event(tick,'agent_born',{'name':name,'role':role,'parent':parent_id},agent_id=result)
+            self._seal('agents',result,tick)
+            return result
 
     def agents(self) -> list[sqlite3.Row]:
-        return list(self.db.execute("SELECT * FROM agents WHERE status='active' ORDER BY id"))
+        with self.atomic(write=False):
+            return [self._checked_row('agents',row) for row in self.db.execute("SELECT * FROM agents WHERE status='active' ORDER BY id")]
 
     def has_role(self, role: str) -> bool:
         return any(a['role'] == role for a in self.agents())
@@ -116,49 +243,56 @@ class Store:
     def add_goal(self, tick: int, agent_id: int, candidate: dict) -> int:
         now = datetime.now(timezone.utc).isoformat()
         fp = fingerprint(candidate['family'], candidate['parameters'])
-        cur = self.db.execute('''INSERT INTO goals(fingerprint,family,domain,title,hypothesis,
-                    parameters_json,status,created_tick,agent_id,created_at)
-                    VALUES(?,?,?,?,?,?,'proposed',?,?,?)''',
-                    (fp, candidate['family'], candidate['domain'], candidate['title'],
-                     candidate['hypothesis'], canon(candidate['parameters']), tick, agent_id, now))
-        self.db.commit()
-        goal_id = int(cur.lastrowid)
-        self.event(tick, 'goal_self_generated', candidate, agent_id=agent_id, goal_id=goal_id)
-        return goal_id
+        with self.atomic():
+            cur = self.db.execute("INSERT INTO goals(fingerprint,family,domain,title,hypothesis,parameters_json,status,created_tick,agent_id,created_at) VALUES(?,?,?,?,?,?,'proposed',?,?,?)",(fp,candidate['family'],candidate['domain'],candidate['title'],candidate['hypothesis'],canon(candidate['parameters']),tick,agent_id,now))
+            goal_id = int(cur.lastrowid)
+            self.event(tick,'goal_self_generated',candidate,agent_id=agent_id,goal_id=goal_id)
+            self._seal('goals',goal_id,tick)
+            return goal_id
 
     def exists(self, family: str, parameters: dict) -> bool:
         return self.db.execute('SELECT 1 FROM goals WHERE fingerprint=?',
                                (fingerprint(family, parameters),)).fetchone() is not None
 
     def count(self, status: str | None = None) -> int:
-        if status is None:
-            return int(self.db.execute('SELECT COUNT(*) FROM goals').fetchone()[0])
-        return int(self.db.execute('SELECT COUNT(*) FROM goals WHERE status=?', (status,)).fetchone()[0])
+        kind,label = ('total','all') if status is None else ('status',status)
+        row = self.db.execute('SELECT n FROM goal_counters WHERE kind=? AND label=?',(kind,label)).fetchone()
+        return int(row[0]) if row else 0
 
     def counts_by_family(self) -> dict[str, int]:
-        return {r['family']: int(r['n']) for r in self.db.execute(
-            'SELECT family, COUNT(*) n FROM goals GROUP BY family')}
+        return {r['label']:int(r['n']) for r in self.db.execute("SELECT label,n FROM goal_counters WHERE kind='family' AND n>0")}
 
-    def pending(self) -> sqlite3.Row | None:
-        return self.db.execute("SELECT * FROM goals WHERE status='needs_verification' ORDER BY id LIMIT 1").fetchone()
+    def pending(self, *, skip_coding=False) -> sqlite3.Row | None:
+        with self.atomic(write=False):
+            sql = "SELECT * FROM goals WHERE status='needs_verification'"
+            if skip_coding:
+                sql += " AND family!='code_challenge'"
+            return self._checked_row('goals',self.db.execute(sql+' ORDER BY id LIMIT 1').fetchone())
 
     def latest(self, limit: int = 10) -> list[sqlite3.Row]:
-        return list(self.db.execute('SELECT * FROM goals ORDER BY id DESC LIMIT ?', (limit,)))
+        with self.atomic(write=False):
+            return [self._checked_row('goals',r) for r in self.db.execute('SELECT * FROM goals ORDER BY id DESC LIMIT ?',(limit,))]
 
     def verified(self, limit: int = 100) -> list[sqlite3.Row]:
-        return list(self.db.execute("SELECT * FROM goals WHERE status='verified' ORDER BY id DESC LIMIT ?", (limit,)))
+        with self.atomic(write=False):
+            return [self._checked_row('goals',r) for r in self.db.execute("SELECT * FROM goals WHERE status='verified' ORDER BY id DESC LIMIT ?",(limit,))]
 
     def update_goal(self, goal_id: int, status: str, *, result: dict | None = None,
                     verification: dict | None = None) -> None:
-        self.db.execute('''UPDATE goals SET status=?, result_json=COALESCE(?,result_json),
-                           verification_json=COALESCE(?,verification_json) WHERE id=?''',
-                        (status, canon(result) if result is not None else None,
-                         canon(verification) if verification is not None else None, goal_id))
-        self.db.commit()
+        with self.atomic():
+            row = self.db.execute('SELECT * FROM goals WHERE id=?',(goal_id,)).fetchone()
+            if row is None:
+                raise ValueError('unknown goal')
+            self._checked_row('goals',row)
+            if status not in ('proposed','running','needs_verification','verified','evidence_checked','rejected','blocked'):
+                raise ValueError('unknown goal status')
+            self.db.execute('UPDATE goals SET status=?,result_json=COALESCE(?,result_json),verification_json=COALESCE(?,verification_json) WHERE id=?',
+                            (status,canon(result) if result is not None else None,canon(verification) if verification is not None else None,goal_id))
+            self._seal('goals',goal_id,self.latest_tick())
 
     def today_count(self) -> int:
         day = datetime.now(timezone.utc).date().isoformat()
-        return int(self.db.execute("SELECT COUNT(*) FROM events WHERE type='goal_self_generated' AND substr(time,1,10)=?", (day,)).fetchone()[0])
+        return int(self.db.execute('SELECT COUNT(*) FROM goals WHERE created_at>=? AND created_at<?',(day,day+'T~')).fetchone()[0])
 
     def latest_tick(self) -> int:
         r = self.db.execute('SELECT MAX(tick) FROM events').fetchone()[0]
@@ -218,6 +352,8 @@ class Store:
         self.db.execute('''CREATE TABLE IF NOT EXISTS external_lookups (
              id INTEGER PRIMARY KEY AUTOINCREMENT,provider TEXT NOT NULL,
              created_epoch REAL NOT NULL,utc_day TEXT NOT NULL)''')
+        self.db.execute('CREATE INDEX IF NOT EXISTS external_lookup_day ON external_lookups(provider,utc_day)')
+        self.db.execute('CREATE INDEX IF NOT EXISTS external_lookup_minute ON external_lookups(provider,created_epoch)')
         self.db.commit()
         self.db.execute('BEGIN IMMEDIATE')
         try:

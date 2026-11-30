@@ -37,3 +37,12 @@ Keep a fixed, non-self-modifying **trusted kernel** with a strict capability bro
 The coding tool no longer has the v0.1 property of never executing generated code. It permits **container-only execution** of tightly constrained candidate programs. The trusted host process itself never evaluates candidate source. See `CODING_LAB.md` for required Docker flags, image pre-pull policy, and residual daemon/host escape threats. Live container safety remains unverified in this release's build environment.
 
 Deep research may fetch OpenAlex abstracts only with a new explicit network flag and a persisted lookup budget. External content is untrusted even when it comes from a fixed HTTPS endpoint. A model-produced dossier is labeled `evidence_checked` only after integrity/citation checks; no automatic scientific fact-validation is claimed. These controls lower risk but do not establish source reliability.
+
+
+## v0.5 core assurance
+
+One engine may own a habitat at a time; the lock is automatically released on process death. SQLite state transitions and their corresponding ledger updates commit together. The audit checks the retained chain, its locally stored head, state row seals and goal counters. These detect ordinary local edits, deletions and truncations; **they are not an externally authenticated signature** and cannot resist a privileged attacker who rewrites the entire database and all anchors. Existing v0.4 state is sealed after its original chain passes; integrity before migration has only the original guarantees. Do not mix v0.4 and v0.5 writers on one habitat.
+
+Sandbox output is bounded while streaming both stdout and stderr, container logging is disabled, and the named container is removed on timeout, overflow or interruption. Cleanup is best-effort if the daemon itself is unavailable. The Docker isolation boundary is still not a formal safety proof. The CI Docker job uses only trusted seed programs, not arbitrary live Gemini output.
+
+Forever mode keeps a 256-cycle in-memory history. Persistent evidence grows intentionally; no automatic deletion is performed. A free-space preflight and offline verified snapshots support operator-managed archival. Configure OS-level disk limits and backups for hard storage guarantees. A disk full event, filesystem corruption, hostile administrator, or compromised Docker daemon is outside the guarantee of application-level guards.

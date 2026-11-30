@@ -79,7 +79,7 @@ class CodingLabTests(unittest.TestCase):
                 returncode=0
                 stdout=b'[[1,2]]'
             return R()
-        with patch.object(sb,'available',return_value=True),patch('autogenesis.coding.subprocess.run',side_effect=fake_run):
+        with patch.object(sb,'available',return_value=True),patch('autogenesis.coding.bounded_run',side_effect=fake_run):
             self.assertEqual(sb.execute(SEED_SOURCES[0],[[1,2,1]]),[[1,2]])
         cmd,kw=called[0]
         for needed in ('--network=none','--read-only','--cap-drop=ALL','--pull=never',
