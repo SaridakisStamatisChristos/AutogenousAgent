@@ -50,6 +50,7 @@ class Autogenesis:
 
     def _initialize(self, config: Config):
         self.store = Store(config.db_path)
+        self.store.director_discovery = config.research_director
         self.rng = random.Random(config.seed + self.store.latest_tick()*7919)
         self.generator = CandidateGenerator(self.rng)
         self.sandbox = DockerSandbox(image=config.coding_image,

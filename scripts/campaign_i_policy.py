@@ -14,6 +14,11 @@ FAMILIES=('cellular_automaton','population_growth','network_diffusion',
           'resource_allocation','grammar_acceptance','edit_distance','corpus_information')
 SEEDS=tuple(range(918301,918313))
 STEPS=24
+# Fixed descriptive candidate predicates, selected before held-out execution.
+PREDICATES={'cellular_automaton':('active_cells',8),'population_growth':('prey_final_milli',50000),
+            'network_diffusion':('active_baseline',4),'resource_allocation':('unmet_baseline',8),
+            'grammar_acceptance':('accepted_count',5),'edit_distance':('distance',8),
+            'corpus_information':('entropy_microbits',2000000)}
 
 
 def trial(seed,policy):
@@ -29,24 +34,37 @@ def trial(seed,policy):
         pools[f]=values
     counts={f:0 for f in FAMILIES};last={f:-1 for f in FAMILIES}
     failures={f:0 for f in FAMILIES};wait=0;verified=0;history=[]
+    outcomes={f:[] for f in FAMILIES};seen=set();modes={m:0 for m in MODES}
     start=time.perf_counter()
     for tick in range(STEPS):
-        candidates=[]
+        candidates=[];mode=MODES[tick%len(MODES)]
         for f in FAMILIES:
-            p=pools[f][counts[f]]
+            lab=REGISTRY[f];source=None;p=None
+            if mode!='exploration':
+                for source_id,params,ok,negative in reversed(outcomes[f]):
+                    if not ok or mode=='negative_followup' and not negative:continue
+                    if mode=='replication' and lab.followup_key!='seed':continue
+                    p=next((x for x in lab.followups(params) if fingerprint(f,x) not in seen),None)
+                    if p is not None:source=source_id;break
+            if p is None:p=next(x for x in pools[f] if fingerprint(f,x) not in seen)
             candidates.append(dict(family=f,parameters=p,fingerprint=fingerprint(f,p),
                 age=tick-1-last[f],visits=counts[f],failure_count=failures[f],
-                novelty=1,cost=2,source=None,mode='exploration'))
+                novelty=1,cost=2,source=source,mode=mode if source else 'exploration'))
         selection=choose(candidates,policy)
         c=next(x for x in candidates if x['fingerprint']==selection['selected'])
         f=c['family'];lab=REGISTRY[f];obs=lab.execute(c['parameters'])
         ok=lab.verify(c['parameters'],obs)
         verified+=int(ok);failures[f]+=int(not ok)
+        field,threshold=PREDICATES[f];negative=ok and obs[field]>threshold
+        outcomes[f].append((tick+1,c['parameters'],ok,negative))
+        seen.add(c['fingerprint']);modes[c['mode']]+=1
         wait=max(wait,max(tick-1-v for v in last.values()))
         counts[f]+=1;last[f]=tick
         history.append(c['fingerprint'])
+
     return {'verified':verified,'goals':STEPS,'cost_units':2*STEPS,'coverage':sum(v>0 for v in counts.values()),
-            'worst_wait':wait,'minimum_visits':min(counts.values()),'counts':counts,
+            'worst_wait':wait,'minimum_visits':min(counts.values()),'counts':counts,'modes':modes,
+            'negative_followups':modes['negative_followup'],'replications':modes['replication'],
             'wall_seconds':time.perf_counter()-start,'fingerprints':history}
 
 
@@ -66,7 +84,7 @@ def exercise():
     return {'design':'paired fixed held-out seed pools; equal goal and abstract-cost budgets; exploratory intervals, not a superiority claim',
             'seeds':list(SEEDS),'per_arm_goals':STEPS*len(SEEDS),'per_arm_cost_units':STEPS*len(SEEDS)*2,
             'paired_adaptive_minus_fair':{k:paired_interval([r['adaptive'][k]-r['fair'][k] for r in rows])
-                for k in ('coverage','worst_wait','minimum_visits','verified')},'trials':rows}
+                for k in ('coverage','worst_wait','minimum_visits','verified','negative_followups','replications')},'trials':rows}
 
 
 if __name__=='__main__':

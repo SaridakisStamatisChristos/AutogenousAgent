@@ -31,6 +31,10 @@ def dispatch(args):
                 result={'id':d.ingest(store,corpus.load_local(args.file,payload))}
             elif action=='packet':
                 exact_keys(payload,'claim citations hypotheses')
+                if type(payload['citations']) is not list or not 1<=len(payload['citations'])<=d.MAX_PACKET_CITATIONS:
+                    raise ValueError('bounded citation list required')
+                if type(payload['hypotheses']) is not list or len(payload['hypotheses'])>d.MAX_PACKET_HYPOTHESES:
+                    raise ValueError('bounded hypothesis list required')
                 citations=[]
                 for c in payload['citations']:
                     exact_keys(c,'source_id first last')

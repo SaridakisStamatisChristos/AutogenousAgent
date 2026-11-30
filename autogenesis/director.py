@@ -9,16 +9,17 @@ import sqlite3
 from .store import canon,fingerprint
 from .registry import REGISTRY,EXPANSION_FAMILIES,EXPANSION_PENDING_COST_LIMIT
 from .director_types import (ADAPTERS,UNITS,adapt,assess,hypothesis,concepts,
-                             digest,exact_keys,integer,page)
+                             digest,exact_keys,integer,page,project_plan,make_plan,revision_from_observation)
 from .director_corpus import normalized,check_citation,cite,MAX_SOURCES
 from .opportunity import MODES,POLICIES,choose
 from .brains import assemble
 
 MAX_HYPOTHESES=64
+MAX_DISCOVERY_REVISIONS=8
 MAX_PACKET_CITATIONS=8
 MAX_PACKET_HYPOTHESES=4
 RECORD='director_record_v1'
-KINDS=('hypothesis','assessment','project','link','opportunity','source','packet')
+KINDS=('hypothesis','assessment','proposal_origin','project','link','opportunity','source','packet')
 TERMINAL=('verified','evidence_checked','rejected','blocked')
 # A reviewed analogy is a navigational relationship, never an assessment.
 ANALOGIES=(('graph_invariants','network_diffusion','finite graph topology'),
@@ -67,6 +68,7 @@ def source_goal(store,gid,*,before=None):
     row=row_goal(store,gid)
     src=store.knowledge._checked(gid)
     if src is None: raise ValueError('terminal source required')
+    if src['evidence_kind']=='conflicting_finite_evidence':raise ValueError('conflicting source evidence')
     if before is not None:
         seal=store.db.execute("SELECT data_json FROM events WHERE type='state_snapshot' AND goal_id=? AND seq<? ORDER BY seq DESC LIMIT 1",(gid,before)).fetchone()
         if seal is None or json.loads(seal[0])!={'table':'goals','sha256':src['source_state_sha256']}:
@@ -76,16 +78,19 @@ def source_goal(store,gid,*,before=None):
 
 def get(store,kind,key,before=2**63-1):
     if not available(store): raise ValueError('director not initialized')
-    row=store.db.execute('SELECT payload FROM director_records WHERE kind=? AND key=? AND seq<?',(kind,key,before)).fetchone()
+    row=store.db.execute('SELECT seq,payload FROM director_records WHERE kind=? AND key=? AND seq<?',(kind,key,before)).fetchone()
     if row is None: raise ValueError('unknown or future director record')
-    return json.loads(row[0])
+    data=json.loads(row[1]); event=store.db.execute('SELECT type,data_json FROM events WHERE seq=?',(row[0],)).fetchone()
+    if event is None or tuple(event)!=(RECORD,canon({'kind':kind,'key':key,'payload':data})):
+        raise ValueError('director projection differs from sealed record')
+    return data
 
 
 def scan(store,kind,*,after=0,limit=50):
     page(after,limit)
     if kind not in KINDS: raise ValueError('unknown record kind')
     if not available(store): return []
-    return [{'id':r[0],'seq':r[1],'data':json.loads(r[2])} for r in store.db.execute(
+    return [{'id':r[0],'seq':r[1],'data':get(store,kind,r[0])} for r in store.db.execute(
         'SELECT key,seq,payload FROM director_records WHERE kind=? AND seq>? ORDER BY seq LIMIT ?', (kind,after,limit))]
 
 
@@ -136,15 +141,31 @@ def validate_record(store,kind,key,data,seq):
         exact_keys(data,'hypothesis goal seal verdict')
         h=get(store,'hypothesis',data['hypothesis'],seq)
         src=source_goal(store,data['goal'],before=seq)
+        origin=store.db.execute("SELECT payload FROM director_records WHERE kind='proposal_origin' AND key=? AND seq<?",(data['hypothesis'],seq)).fetchone()
+        if origin is not None and json.loads(origin[0])['goal']==data['goal']:
+            raise ValueError('discovery source cannot count as confirmation')
         v=assess(h,src)
         if v=='out_of_scope' or key!=data['hypothesis']+':'+str(data['goal']) or data['seal']!=src['source_state_sha256'] or data['verdict']!=v:
             raise ValueError('assessment replay mismatch')
+    elif kind=='proposal_origin':
+        exact_keys(data,'parent goal seal')
+        child=get(store,'hypothesis',key,seq)
+        parent=get(store,'hypothesis',data['parent'],seq)
+        src=source_goal(store,data['goal'],before=seq)
+        prior=get(store,'assessment',data['parent']+':'+str(data['goal']),seq)
+        if (count(store,kind,seq)>=MAX_DISCOVERY_REVISIONS or prior['verdict']!='counterexample' or
+            data['seal']!=src['source_state_sha256'] or revision_from_observation(parent,src)!=child):
+            raise ValueError('invalid discovery revision provenance')
+        if store.db.execute("SELECT 1 FROM director_records WHERE kind='assessment' AND key=? AND seq<?",(key+':'+str(data['goal']),seq)).fetchone():
+            raise ValueError('discovery already counted as assessment')
     elif kind=='project':
-        exact_keys(data,'adapter source version')
+        exact_keys(data,'adapter source version plan')
         integer(data['version'],1,1)
         if data['adapter'] not in ADAPTERS: raise ValueError('unknown project adapter')
         row=row_goal(store,data['source'])
-        if key!=str(row['id']) or row['family']!=ADAPTERS[data['adapter']][0]:
+        plan=project_plan(data['plan'],EXPANSION_FAMILIES)
+        if (key!=str(row['id']) or row['family']!=ADAPTERS[data['adapter']][0] or
+            plan!=make_plan(data['adapter'],json.loads(row['parameters_json']))):
             raise ValueError('project source mismatch')
         if store.db.execute("SELECT 1 FROM events WHERE type='goal_self_generated' AND goal_id=? AND seq<?",(row['id'],seq)).fetchone() is None:
             raise ValueError('future project source')
@@ -178,6 +199,8 @@ def validate_record(store,kind,key,data,seq):
         if (key!=str(row['id']) or result!=data['decision'] or result['selected']!=row['fingerprint']):
             raise ValueError('opportunity replay mismatch')
         for c in data['candidates']:
+            if c['mode'] not in (data['requested_mode'],'exploration'):
+                raise ValueError('opportunity mode mismatch')
             # Recompute historical family visit/failure counts and age from
             # earlier admissions. A terminal failure must have been sealed
             # before this choice, not merely happen later.
@@ -191,6 +214,8 @@ def validate_record(store,kind,key,data,seq):
                 source=source_goal(store,c['source'],before=seq)
                 if c['source']>=row['id'] or source['family']!=family or c['parameters'] not in REGISTRY[family].followups(source['parameters']):
                     raise ValueError('opportunity followup provenance mismatch')
+                if c['mode']=='replication' and REGISTRY[family].followup_key!='seed':
+                    raise ValueError('replication requires an independent seed variant')
                 if c['mode'] in ('exploitation','replication') and source['status']!='verified':
                     raise ValueError('nonverified positive followup')
                 if c['mode']=='negative_followup' and source['status']=='verified':
@@ -250,11 +275,24 @@ def propose(store,raw):
 def observe(store,gid):
     if not available(store): return
     src=source_goal(store,gid)
-    for row in store.db.execute("SELECT key,payload FROM director_records WHERE kind='hypothesis' ORDER BY seq"):
+    rows=store.db.execute("SELECT key,payload FROM director_records WHERE kind='hypothesis' ORDER BY seq").fetchall()
+    for row in rows:
         h=json.loads(row[1]);v=assess(h,src)
+        origin=store.db.execute("SELECT payload FROM director_records WHERE kind='proposal_origin' AND key=?",(row[0],)).fetchone()
+        if origin is not None and json.loads(origin[0])['goal']==gid:continue
         if v!='out_of_scope':
             append(store,'assessment',row[0]+':'+str(gid),
                    {'hypothesis':row[0],'goal':gid,'seal':src['source_state_sha256'],'verdict':v})
+        # The source is discovery only. A later goal may test the revision.
+        if (getattr(store,'director_discovery',False) and v=='counterexample'
+                and count(store,'proposal_origin')<MAX_DISCOVERY_REVISIONS
+                and count(store,'hypothesis')<MAX_HYPOTHESES):
+            child=revision_from_observation(h,src)
+            if child is None:continue
+            key=digest(child)
+            if store.db.execute("SELECT 1 FROM director_records WHERE kind='hypothesis' AND key=?",(key,)).fetchone():continue
+            propose(store,child)
+            append(store,'proposal_origin',key,{'parent':row[0],'goal':gid,'seal':src['source_state_sha256']})
 
 
 def ingest(store,document):
@@ -389,8 +427,10 @@ def admit(engine,tick,founder,allowed):
                 for _ in range(8):
                     p=REGISTRY[f].sample(engine.generator.rng)
                     if store.exists(f,p):continue
+                    from .cognition import decode_project_plan
+                    plan=decode_project_plan(canon(make_plan(name,p)),allowed=allowed,max_steps=2)
                     gid=engine.schedule_candidate(tick,founder,assemble(f,p))
-                    append(store,'project',str(gid),{'adapter':name,'source':gid,'version':1})
+                    append(store,'project',str(gid),{'adapter':name,'source':gid,'version':1,'plan':plan})
                     return (gid,)
         mode=MODES[n%len(MODES)]
         candidates,excluded=opportunities(engine,allowed,mode)

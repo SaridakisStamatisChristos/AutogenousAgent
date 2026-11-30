@@ -119,3 +119,46 @@ def concepts(family):
 
 def page(after,limit):
     integer(after);integer(limit,1,50)
+
+
+def project_plan(raw,allowed,max_steps=2,max_cost=128):
+    """Typed two-stage DAG: target parameters are exclusively adapter-derived."""
+    exact_keys(raw,'version steps')
+    integer(raw['version'],1,1);integer(max_steps,1,4);integer(max_cost,1,128)
+    steps=raw['steps']
+    if type(steps) is not list or len(steps)!=2 or len(steps)>max_steps:
+        raise ValueError('registered project requires two stages')
+    source,target=steps
+    exact_keys(source,'family parameters after')
+    exact_keys(target,'family adapter after')
+    if type(source['after']) is not list or source['after'] or type(target['after']) is not list or len(target['after'])!=1 or type(target['after'][0]) is not int or target['after'][0]!=0:
+        raise ValueError('project dependencies must point backward exactly once')
+    name=target['adapter']
+    if type(name) is not str or name not in ADAPTERS:
+        raise ValueError('unregistered project adapter')
+    f,t,_=ADAPTERS[name]
+    if source['family']!=f or target['family']!=t or f not in allowed or t not in allowed:
+        raise ValueError('project capability or adapter type mismatch')
+    REGISTRY[f].validate(source['parameters'])
+    if 2*(REGISTRY[f].cost+REGISTRY[t].cost)>max_cost:
+        raise ValueError('project exceeds registered cost bound')
+    return {'version':1,'steps':[{'family':f,'parameters':source['parameters'],'after':[]},
+                                {'family':t,'adapter':name,'after':[0]}]}
+
+
+def make_plan(name,parameters):
+    f,t,_=ADAPTERS[name]
+    return project_plan({'version':1,'steps':[{'family':f,'parameters':parameters,'after':[]},
+                       {'family':t,'adapter':name,'after':[0]}]},(f,t))
+
+
+def revision_from_observation(parent,source):
+    """A discovery-derived candidate, never confirmation by its originating data."""
+    if parent['op']!='le' or parent['unit']=='boolean' or parent['parent'] is not None:
+        return None
+    if assess(parent,source)!='counterexample':
+        return None
+    value=source['observations'][parent['field']]
+    if type(value) is not int or not -10**12<=value<=10**12:
+        return None
+    return hypothesis({**parent,'parent':digest(parent),'value':value})

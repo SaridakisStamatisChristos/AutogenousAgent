@@ -5,6 +5,10 @@ from .registry import REGISTRY
 from .director_types import concepts,integer,page
 from .director import available,source_goal,row_goal,scan,get,ANALOGIES,project_status
 
+METHODS={
+    **{f:'science:v1:finite_bernoulli_hoeffding' for f in ('random_walk','occupancy','sampling_estimator')},
+    **{f:'science:v1:euler_verlet' for f in ('harmonic_oscillator','conservative_fall')},
+}
 EDGE_TYPES=('depends_on','supports','refutes','derived_from','analogous_to','reuses_method','uses_artifact','cites_source')
 
 
@@ -53,12 +57,12 @@ def graph(store,gid,*,limit=20):
     if available(store):
         for r in store.db.execute("""SELECT key,payload FROM director_records WHERE kind='assessment'
             AND json_extract(payload,'$.goal')=? ORDER BY seq LIMIT ?""",(gid,limit)):
-            a=json.loads(r[1])
+            a=get(store,'assessment',r[0])
             if a['verdict'] in ('supports','counterexample'):
                 edges.append(edge(node,'hypothesis:'+a['hypothesis'],'supports' if a['verdict']=='supports' else 'refutes','finite scoped predicate assessment'))
-        for r in store.db.execute("""SELECT payload FROM director_records WHERE kind='link'
+        for r in store.db.execute("""SELECT key,payload FROM director_records WHERE kind='link'
             AND json_extract(payload,'$.target')=? ORDER BY seq LIMIT ?""",(gid,limit)):
-            a=json.loads(r[0]);edges.append(edge(node,'goal:'+str(a['source']),'derived_from',a['adapter']))
+            a=get(store,'link',r[0]);edges.append(edge(node,'goal:'+str(a['source']),'derived_from',a['adapter']))
     lab=REGISTRY[row['family']]
     if row['status'] in ('verified','evidence_checked'):
         src=source_goal(store,gid)
@@ -69,7 +73,8 @@ def graph(store,gid,*,limit=20):
                 if r:
                     source_goal(store,r[0])
                     edges.append(edge(node,'goal:'+str(r[0]),'analogous_to',scope+'; not implication'))
-        edges.append(edge(node,'method:'+lab.method_class,'reuses_method','registered method class; not equivalence'))
+        method=METHODS.get(lab.id,f'{lab.domain}:v{lab.version}:{lab.id}:{lab.method_class}')
+        edges.append(edge(node,'method:'+method,'reuses_method','registered method identity; not logical equivalence'))
         obs=json.loads(row['result_json'])['observations']
         for field in ('artifact_sha256','source_sha256'):
             value=obs.get(field)

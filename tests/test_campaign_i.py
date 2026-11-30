@@ -205,6 +205,37 @@ for _ in range(20):e.cycle()
                 self.assertTrue(any(x['state']=='completed' for x in g.projects(e.store)))
             finally:e.close()
 
+    def test_project_contract_rejects_cycles_coercion_and_overrides(self):
+        from autogenesis.cognition import decode_project_plan
+        from autogenesis.director_types import make_plan
+        plan=make_plan('graph_knapsack_v1',{'version':1,'size':6,'seed':2,'shape':0})
+        allowed=('graph_invariants','knapsack')
+        self.assertEqual(decode_project_plan(canon(plan),allowed=allowed),plan)
+        for modification in ({'after':[1]},{'after':[False]},{'adapter':'automaton_sampling_v1'},
+                             {'parameters':{'capacity':1}},{'family':'assignment'}):
+            q=deepcopy(plan);q['steps'][1].update(modification)
+            with self.assertRaises(ValueError):decode_project_plan(canon(q),allowed=allowed)
+        with self.assertRaises(ValueError):decode_project_plan(canon(plan),allowed=allowed,max_cost=1)
+        with self.assertRaises(ValueError):decode_project_plan(canon(plan),allowed=('graph_invariants',))
+
+    def test_discovery_revision_is_not_confirmation(self):
+        with TemporaryDirectory() as tmp:
+            e=Autogenesis(Config(home=Path(tmp),enable_coding=False,cognitive=True,knowledge=True,research_director=True,
+                enabled_labs=('graph_invariants',),max_experiments=1))
+            try:
+                h=d.propose(e.store,predicate(value=-1))
+                agent=e.store.agent('origin','generalist',1)
+                gid=e.schedule_candidate(2,agent,assemble('graph_invariants',{'version':1,'size':3,'seed':2,'shape':1}))
+                run_to(e,1)
+                origins=d.scan(e.store,'proposal_origin')
+                self.assertEqual(len(origins),1)
+                child=origins[0]['id'];self.assertEqual(origins[0]['data']['parent'],h)
+                self.assertEqual(d.get(e.store,'hypothesis',child)['parent'],h)
+                with e.store.atomic():d.observe(e.store,gid)
+                with self.assertRaises(ValueError):d.get(e.store,'assessment',child+':'+str(gid))
+                self.assertTrue(e.store.audit()[0],e.store.audit())
+            finally:e.close()
+
     def test_unrelated_concept_names_remain_distinct(self):
         self.assertIn('graph_theory:v1:graph',concepts('graph_invariants'))
         self.assertNotEqual(set(concepts('cellular_automaton')),set(concepts('finite_automata')))
