@@ -68,6 +68,8 @@ class Autogenesis:
         recover_round(self.store)
         from .lab_synthesis import reconcile
         reconcile(self.store,self.store.latest_tick()+1)
+        from .lab_evolution import recover as recover_evolution
+        recover_evolution(self.store)
         self.frontier = None
         if config.open_ended:
             from .frontier import Frontier
@@ -482,6 +484,10 @@ class Autogenesis:
         tick=self.store.latest_tick()+1
         if reason in ('halt: minimum free storage reserve reached','pause: operator admission paused'):
             return CycleResult(tick,None,reason)
+        if self.cfg.laboratory_evolution:
+            from .lab_evolution import step as lab_step
+            activity=lab_step(self)
+            if activity is not None:return CycleResult(self.store.latest_tick(),None,activity)
         state=self.frontier.step()
         if state is None:
             return CycleResult(tick,None,self.frontier.blocked_reason())

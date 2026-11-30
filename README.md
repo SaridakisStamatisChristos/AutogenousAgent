@@ -249,3 +249,7 @@ v2.3 adds a local machine/capability profile, deterministic CPU/CUDA policy, exa
 ## Experimental open-ended mathematics (Campaign P)
 
 v2.4 adds typed quantified conjectures, exact counterexample search, polynomial/induction/finite certificates and checked earlier-lemma reuse. Enable with `--open-ended --mathematical-discovery`; inspect results with `math records`, export a self-contained certificate using `math certificate --node ID`, and independently check it using `math check --source FILE`. Finite survival is never proof. See [Campaign P](docs/CAMPAIGN_P.md) for precise supported domains, proof rules, budgets and acceptance evidence.
+
+## Experimental laboratory evolution (Campaign Q)
+
+v2.5 introduces a typed declarative DAG search over reviewed operators, four new composition families, independent fixture and hidden checks, exact digest/environment/run-scoped approvals, explicit canary activation, immutable revisions and replayable retired research. The running engine can propose and review but never approve its own laboratory. Existing K commands are unchanged. See [Campaign Q](docs/CAMPAIGN_Q.md) for the contract and operator workflow.
