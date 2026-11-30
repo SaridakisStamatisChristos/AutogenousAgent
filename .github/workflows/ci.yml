@@ -260,3 +260,33 @@ jobs:
             ${{ runner.temp }}/campaign-j-benchmark.json
             ${{ runner.temp }}/ag-j-migrate/restored/artifacts/generalized_invention
           if-no-files-found: warn
+
+  synthesis:
+    name: Campaign K controlled laboratory lifecycle, migration and benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Actual v1.4 upgrade and operator lifecycle
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ag-v140" d161fa19795d0f71b6f329f5c6c62b281b78b639
+          python -m scripts.campaign_k_migration --old "$RUNNER_TEMP/ag-v140" --root "$RUNNER_TEMP/ag-k-migrate"
+      - name: Independent bounded composition benchmark
+        run: python -m scripts.campaign_k_benchmark --output "$RUNNER_TEMP/campaign-k-benchmark.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-k-evidence
+          path: |
+            ${{ runner.temp }}/ag-k-migrate/migration.json
+            ${{ runner.temp }}/ag-k-migrate/proposal.json
+            ${{ runner.temp }}/ag-k-migrate/replays.json
+            ${{ runner.temp }}/campaign-k-benchmark.json
+          if-no-files-found: warn
