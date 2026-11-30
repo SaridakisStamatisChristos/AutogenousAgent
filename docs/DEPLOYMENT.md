@@ -83,3 +83,17 @@ The knowledge index is maintained even in non-cognitive runs. To enable active h
 ## v0.9 invention mode
 
 Stop the v0.8 engine, preserve a verified snapshot and use a separate working habitat for upgrade. The original schema and reservations are preserved; new invention event types and goal family are additive. No mixed-version writer guarantee. Add `--invention` with `--cognitive --knowledge` deliberately to the reviewed run command. One optional model seed attempt per project uses the existing quota ledger; existing service templates remain unchanged. `--no-coding` suppresses automatic isolated source checks. Stop the service before using `invention-projects`, `invention-extensions`, `invention-approve`, `invention-export` or `invention-check-source`. Approvals change only reviewed width/effort bounds; they do not install new code. See [Campaign E](CAMPAIGN_E.md).
+
+## v1.0 managed operation
+
+See [Campaign F](CAMPAIGN_F.md) for precise operational contracts and verified recovery.
+The updated sample units use `--managed --forever`, remove the sample lifetime cap, retain `--daily-limit 100`, and default to `--no-coding`. They retain their existing resource and network isolation limits and do not automatically enable cognitive/invention mode. Review any existing service overrides before replacing the unit; installing a new source checkout does not change installed service files. Enable `--cognitive --knowledge --invention` deliberately when the workload and quota policy have been reviewed. The managed supervisor accepts SIGTERM/SIGINT between cycles and waits through daily quotas; use `systemctl stop` for a controlled stop. A fresh heartbeat is advisory; compare it with systemd status.
+
+```bash
+sudo -u autogenesis /usr/bin/python3 -m autogenesis --home /var/lib/autogenesis health
+sudo -u autogenesis /usr/bin/python3 -m autogenesis --home /var/lib/autogenesis dashboard --serve --port 8765
+```
+
+Run those commands from `/opt/autogenesis` or after installing the wheel in the service interpreter. Dashboard binds only to loopback; do not expose it to an untrusted network. The browser URL on the host is `http://127.0.0.1:8765/`. `health --require-ready` distinguishes active pauses from apparent research capacity. For remote inspection use a separately authenticated SSH tunnel; do not grant the dashboard control or Docker access.
+
+Use the stopped-owner `archive` command and a verified `restore --source` into a **new** habitat before any upgrade/rollback. Never use an older restored quota ledger with a live cloud project without reconciling outstanding reservations and keeping exactly one authoritative writer; use offline mode for recovery verification. Keep separate backups and capacity headroom, and monitor disk usage. No automatic cleanup or retention policy destroys evidence. Before enabling the service on a mini PC, perform actual target-host smoke checks, including rootless Docker if needed and confirmed free-tier Gemini credentials. Static systemd checks and hosted CI do not establish weeks of real uptime.

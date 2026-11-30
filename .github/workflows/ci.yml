@@ -1,4 +1,4 @@
-name: Campaign E assurance
+name: Campaign F v1.0 assurance
 on:
   push:
     branches: [main]
@@ -67,8 +67,24 @@ jobs:
           python -m autogenesis --home "$RUNNER_TEMP/ag-invention" audit
           python -m autogenesis --home "$RUNNER_TEMP/ag-invention" archive --destination "$RUNNER_TEMP/ag-invention-archive"
           python -m autogenesis check-archive --source "$RUNNER_TEMP/ag-invention-archive"
+      - name: Managed operations, recovery and release endurance
+        run: |
+          python -m scripts.operation_endurance --root "$RUNNER_TEMP/ag-operations" --goals 100 --rounds 4
+          python -m autogenesis --home "$RUNNER_TEMP/ag-operations/habitat" dashboard > "$RUNNER_TEMP/ag-dashboard.html"
+          grep -q 'AUTOGENESIS operations' "$RUNNER_TEMP/ag-dashboard.html"
+          systemd-analyze verify deploy/autogenesis.service deploy/autogenesis-gemini.service
       - name: Build distribution
-        run: python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
+        run: |
+          python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.0.0-*.whl
+          cd "$RUNNER_TEMP"
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autogenesis-v1.0-wheel-py${{ matrix.python }}
+          path: ${{ runner.temp }}/wheels/autogenesis_research-1.0.0-*.whl
+          if-no-files-found: error
   docker:
     name: Real Docker integration
     runs-on: ubuntu-latest

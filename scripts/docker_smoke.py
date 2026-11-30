@@ -30,6 +30,7 @@ def main():
     cognitive_restart_smoke()
     knowledge_restart_smoke()
     invention_restart_smoke()
+    managed_operations_smoke()
 
 
 def scheduler_restart_smoke():
@@ -170,6 +171,41 @@ def invention_restart_smoke():
         dest=archive_habitat(home,Path(temp)/'archive')
         assert verify_snapshot(dest)[0]
     print('PASS: invention project replication, 96 isolated source holdouts, restart and snapshot audit')
+
+
+def managed_operations_smoke():
+    """Supervisor dispatch and independent verification using trusted Docker code."""
+    import tempfile
+    from pathlib import Path
+    from autogenesis.brains import assemble
+    from autogenesis.config import Config
+    from autogenesis.engine import Autogenesis
+    from autogenesis.habitat import archive_habitat
+    from autogenesis.operations import supervise,read_status,restore_snapshot
+    from autogenesis.store import Store
+    from contextlib import closing
+    with tempfile.TemporaryDirectory() as temp:
+        home=Path(temp)/'habitat'
+        cfg=Config(home=home,max_experiments=1,interval_seconds=0)
+        with closing(Autogenesis(cfg)) as engine:
+            assert engine.sandbox_ready
+            founder=engine.store.agent('origin','generalist',1)
+            goal=engine.schedule_candidate(1,founder,assemble('code_challenge',{'challenge':0,'seed':261133}))
+            assert supervise(engine,1)==0
+            assert engine.scheduler.task_for(goal,'execute')['state']=='succeeded'
+            assert engine.scheduler.task_for(goal,'verify')['state']=='queued'
+        with closing(Autogenesis(cfg)) as engine:
+            assert supervise(engine,5)==0
+            assert engine.store.count('verified')==1
+            assert engine.scheduler.counts()=={'succeeded':2}
+            assert engine.store.audit()[0]
+        state=read_status(home)
+        assert state['health']=='completed' and state['status']['goal_states']['verified']==1
+        snapshot=archive_habitat(home,Path(temp)/'archive')
+        restored=restore_snapshot(snapshot,Path(temp)/'restored')
+        with closing(Store(restored/'state.sqlite3')) as store:
+            assert store.audit()[0] and store.count('verified')==1
+    print('PASS: managed Docker execution, restart, telemetry and verified restoration')
 
 
 if __name__=='__main__':

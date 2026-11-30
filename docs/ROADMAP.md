@@ -63,3 +63,12 @@
 ## Explicit non-goals for current release
 
 Claims of consciousness, AGI, general recursive self-improvement, limitless real-world autonomy, or guaranteed scientific breakthroughs.
+
+## Milestone 5 — v1.0 managed operation
+
+- [x] Opt-in supervised execution, graceful stop, quota/storage/capability pauses and advisory heartbeat.
+- [x] Bounded read-only local dashboard, per-model reservation monitoring, resource profiling.
+- [x] Verified non-destructive restoration, repeatable finite multi-process endurance and hosted release gates.
+- [ ] Operator-owned live Gemini smoke, rootless target-host Docker and sustained deployment observation.
+
+v1.0 is a bounded autonomous research release, not completion of every future research milestone above.
