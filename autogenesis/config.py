@@ -33,6 +33,7 @@ class Config:
     max_pending_tasks: int = 64
     task_max_attempts: int = 3
     invention: bool = False
+    generalized_invention: bool = False
     research_director: bool = False
     director_policy: str = 'adaptive_v1'
     knowledge: bool = False
@@ -57,6 +58,8 @@ class Config:
             raise ValueError('research director requires knowledge and cognitive mode')
         if self.director_policy not in POLICIES:
             raise ValueError('unknown director policy')
+        if type(self.generalized_invention) is not bool or (self.generalized_invention and not self.knowledge):
+            raise ValueError('generalized invention requires knowledge and cognitive mode')
         if type(self.invention) is not bool or (self.invention and not self.knowledge):
             raise ValueError('invention requires knowledge and cognitive mode')
         if type(self.knowledge) is not bool or (self.knowledge and not self.cognitive):

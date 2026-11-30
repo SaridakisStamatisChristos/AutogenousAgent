@@ -20,7 +20,7 @@ from .labs import validate
 TERMINAL = ('verified', 'evidence_checked', 'rejected', 'blocked')
 MAX_PAGE = 200
 MAX_CONTEXT = 8
-from .registry import REGISTRY as LAB_REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES
+from .registry import REGISTRY as LAB_REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, J_FAMILIES
 from .science_common import RECALL_KINDS
 
 FAMILY_CONCEPTS = {
@@ -31,7 +31,7 @@ FAMILY_CONCEPTS = {
     'code_challenge': ('code', 'software', 'algorithm', 'correctness', 'test'),
     'deep_research': ('research', 'dossier', 'citation', 'provenance'),
     'algorithm_invention': ('algorithm','invention','sorting','network','comparator','software','replication'),
-    **{f: LAB_REGISTRY[f].concepts for f in EXPANSION_FAMILIES},
+    **{f: LAB_REGISTRY[f].concepts for f in EXPANSION_FAMILIES+J_FAMILIES},
 }
 ALIASES = {'bijective':'bijection', 'permutations':'permutation', 'primes':'prime',
            'gaps':'gap', 'sorting':'sort', 'cycles':'cycle', 'periodic':'period',
@@ -106,7 +106,7 @@ def projection(row):
         from .labs import independently_verify
         projected = _context_row(row)
         evidence=json.loads(row['verification_json'] or 'null')
-        if (family in ('affine_period','modular_permutation','prime_gaps','sort_benchmark','algorithm_invention') + EXPANSION_FAMILIES and
+        if (family in ('affine_period','modular_permutation','prime_gaps','sort_benchmark','algorithm_invention') + EXPANSION_FAMILIES+J_FAMILIES and
                 isinstance(evidence,dict) and evidence.get('valid') is True and projected is None):
             payload['evidence_kind']='conflicting_finite_evidence'
         # Replay numeric oracles on admission, including older imported evidence.
@@ -117,10 +117,13 @@ def projection(row):
                      isinstance(obs.get('source_sha256'),str) and re.fullmatch(r'[0-9a-f]{64}',obs['source_sha256']) is not None and
                      isinstance(obs.get('source_origin'),str) and bool(obs['source_origin'])
                      if family == 'code_challenge' else independently_verify(family,p,obs)[0])
+            if family=='software_invention':
+                from .software_invention import verified
+                valid=verified(p,obs,evidence.get('generalized_replication'))
             if not valid and family != 'code_challenge':
                 payload['evidence_kind'] = 'conflicting_finite_evidence'
             if valid:
-                payload['evidence_kind'] = 'finite_test' if family == 'code_challenge' else 'finite_observation'
+                payload['evidence_kind'] = 'finite_test' if family in ('code_challenge','software_invention') else 'finite_observation'
                 payload['observations'] = projected['observations']
                 if family in SCIENCE_FAMILIES:
                     lab=LAB_REGISTRY[family]

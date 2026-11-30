@@ -15,7 +15,7 @@ from .store import Store
 from .scheduler import Task
 from .cognition import CognitiveRuntime, recover_round
 from .brains import FAMILIES
-from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT
+from .registry import REGISTRY, EXPANSION_FAMILIES, SCIENCE_FAMILIES, EXPANSION_PENDING_COST_LIMIT, J_FAMILIES
 from .habitat import exclusive_habitat
 from .brains import CandidateGenerator, OllamaBrain, CandidateExhausted
 from .inference import HybridRouter, build_cloud_client
@@ -123,7 +123,7 @@ class Autogenesis:
         return True
 
     def _expansion_pending_cost(self):
-        return sum(self.scheduler.active_family(f)*REGISTRY[f].cost for f in EXPANSION_FAMILIES)
+        return sum(self.scheduler.active_family(f)*REGISTRY[f].cost for f in EXPANSION_FAMILIES+J_FAMILIES)
 
     def _first_families(self,allowed):
         allowed=tuple(allowed)
@@ -142,6 +142,8 @@ class Autogenesis:
         if verification:
             allowed.append(invention.FAMILY)
             allowed.extend(EXPANSION_FAMILIES)  # admitted work must remain verifiable after opt-out
+            allowed.append('general_invention')
+            if self.cfg.enable_coding and self.sandbox_ready:allowed.append('software_invention')
         else:
             allowed.extend(f for f in self.cfg.enabled_labs if self.scheduler.active_family(f)+2<=REGISTRY[f].pending_limit
                            and self._expansion_pending_cost()+2*REGISTRY[f].cost<=EXPANSION_PENDING_COST_LIMIT)
@@ -165,6 +167,10 @@ class Autogenesis:
 
     def _run_extended_lab(self, goal_id:int, candidate:dict, tick:int, task:Task|None=None) -> dict:
         family=candidate['family']; p=candidate['parameters']
+        if family=='software_invention':
+            from .software_invention import execute
+            return {'observations':execute(p,self.sandbox),'hypothesis_supported':None,
+                    'details':'Isolated discovery and frozen-source holdout; independent replication pending'}
         if family==invention.FAMILY:
             return {'observations':invention.execute_project_stage(self.store,goal_id,p),'hypothesis_supported':None,
                     'details':'Typed comparator-network research; exact cost and independent finite verification'}
@@ -242,8 +248,15 @@ class Autogenesis:
             return 'deferred' if self.store.pending() is not None else None
         p = json.loads(item['parameters_json'])
         result = json.loads(item['result_json'])
+        extra_evidence={}
         try:
-            if item['family']=='code_challenge':
+            if item['family']=='software_invention':
+                from .software_invention import replicate,verified
+                obs=result['observations'];replication=replicate(p,obs,self.sandbox)
+                ok=verified(p,obs,replication)
+                extra_evidence['generalized_replication']=replication
+                reason='Independent isolated software replication; finite test evidence only'
+            elif item['family']=='code_challenge':
                 source=verify_saved_source(self.cfg.artifacts_dir,item['id'],
                                            result['observations']['source_sha256'],
                                            expected_origin=result['observations']['source_origin'])
@@ -271,6 +284,12 @@ class Autogenesis:
         evidence = {'valid':ok,'method':reason,'verifier_agent_id':actor,
                     'separate_implementation':item['family'] not in ('sort_benchmark','deep_research'),
                     'scientific_fact_checked':False if item['family']=='deep_research' else None}
+        if item['family']=='general_invention':
+            import platform
+            extra_evidence['generalized_environment']={'python_version':platform.python_version(),
+                'implementation':platform.python_implementation(),'compiler':platform.python_compiler(),
+                'machine':platform.machine(),'system':platform.system(),'libraries':'stdlib only'}
+        evidence.update(extra_evidence)
         if item['family'] in SCIENCE_FAMILIES:
             lab=REGISTRY[item['family']]
             evidence.update(method_class=lab.method_class,uncertainty_kind=lab.uncertainty_kind,empirical_validation=False)
@@ -330,6 +349,14 @@ class Autogenesis:
         candidate=assemble(candidate['family'],candidate['parameters'],candidate.get('hypothesis',''))
         with self.store.atomic():
             family=candidate['family']
+            if family in J_FAMILIES:
+                if not self.cfg.generalized_invention:raise ValueError('generalized invention is disabled')
+                if family=='software_invention' and (not self.cfg.enable_coding or not self.sandbox_ready):
+                    raise ValueError('software invention requires ready isolation')
+                if self.scheduler.active_family(family)+2>REGISTRY[family].pending_limit:
+                    raise RuntimeError('invention pending budget exhausted')
+                if self._expansion_pending_cost()+2*REGISTRY[family].cost>EXPANSION_PENDING_COST_LIMIT:
+                    raise RuntimeError('global expansion cost budget exhausted')
             if family in EXPANSION_FAMILIES:
                 if family not in self.cfg.enabled_labs:
                     raise ValueError('expansion laboratory is disabled')
@@ -435,6 +462,8 @@ class Autogenesis:
         dispatch.append(invention.FAMILY)
         # Opt-out stops new admissions; already admitted deterministic work drains.
         dispatch.extend(f for f in EXPANSION_FAMILIES if f not in dispatch)
+        dispatch.append('general_invention')
+        if self.cfg.enable_coding and self.sandbox_ready:dispatch.append('software_invention')
         task=self.scheduler.claim('execute',tick,time.time(),families=dispatch)
         if task:
             return self._execute_task(task,tick)
@@ -442,7 +471,7 @@ class Autogenesis:
             if verdict not in (None,'deferred'):
                 return CycleResult(tick,None,f'budget boundary: verification-only ({verdict})')
             if self.scheduler.active_count() or backlog:
-                if not self.cfg.enable_coding and (self.scheduler.active_count()==self.scheduler.active_family('code_challenge')) and not self.store.db.execute("SELECT 1 FROM goals WHERE status='needs_verification' AND family!='code_challenge' LIMIT 1").fetchone():
+                if not self.cfg.enable_coding and (self.scheduler.active_count()==self.scheduler.active_family('code_challenge')+self.scheduler.active_family('software_invention')) and not self.store.db.execute("SELECT 1 FROM goals WHERE status='needs_verification' AND family NOT IN ('code_challenge','software_invention') LIMIT 1").fetchone():
                     return CycleResult(tick,None,'halt: '+('lifetime' if reached_lifetime else 'UTC daily')+' experiment budget exhausted')
                 if backlog and not self.sandbox_ready:
                     return CycleResult(tick,None,'idle: pending coding verification awaits sandbox')
@@ -459,6 +488,10 @@ class Autogenesis:
             goals=invention.admit(self,tick,founder)
             if goals:
                 return CycleResult(tick,None,f'invention project admitted: {len(goals)} goals')
+        if self.cfg.generalized_invention:
+            from .generalized import admit
+            gid=admit(self,tick,founder)
+            if gid is not None:return CycleResult(tick,None,'generalized invention project admitted')
         if self.cfg.research_director and tick%5!=0:
             from .director import admit
             goals=admit(self,tick,founder,allowed)

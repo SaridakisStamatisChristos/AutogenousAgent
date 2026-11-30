@@ -251,6 +251,11 @@ class Store:
                 ok,reason=audit_director(self)
                 if not ok:return False,reason
                 if reason!='director unused':message+='; '+reason
+            if hasattr(self,'scheduler'):
+                from .invention_artifacts import audit_exports
+                ok,reason=audit_exports(self)
+                if not ok:return False,reason
+                if not reason.startswith('0 '):message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:

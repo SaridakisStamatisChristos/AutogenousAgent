@@ -4,7 +4,7 @@
 
 ![Deployment recovery workflow](assets/recovery.svg)
 
-**Current release: v1.3.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
+**Current release: v1.4.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
 
 This setup does not require a cloud service or paid model API. AUTOGENESIS can perform its bounded internal research without inference. A locally installed Ollama model is optional.
 
@@ -111,3 +111,7 @@ Stop the v1.1 owner, archive and verify the existing habitat, restore into a new
 ## v1.3 upgrade
 
 Stop v1.2, preserve a verified snapshot and restore to a separate habitat before enabling the opt-in director. Earlier records and quota reservations are retained; the director's new journal/projection is initialized only on explicit use. Do not mix writers. Service templates remain unchanged. See [Campaign I](CAMPAIGN_I.md).
+
+## v1.4 upgrade
+
+Stop v1.3, preserve a verified snapshot and restore to a separate habitat before enabling generalized invention. E comparator approvals and I director records retain their historical contracts. Software projects require the existing local Docker boundary; do not enable host fallback. Service templates remain unchanged. See [Campaign J](CAMPAIGN_J.md).

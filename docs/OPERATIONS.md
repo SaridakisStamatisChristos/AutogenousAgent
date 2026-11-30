@@ -137,3 +137,7 @@ Use `--all-expansion-labs` for the original nine G families; add `--all-science-
 ## Research director (v1.3)
 
 Enable `--research-director` alongside `--knowledge --cognitive` and explicitly selected laboratories. Choose `--director-policy fair_v1` or `adaptive_v1`. Existing G/H opt-in flags retain their meanings. Use `director projects`, `director hypotheses`, `director assessments`, `director opportunities`, `director retrieve`, `director graph`, `director sources`, and `director packets` on a stopped habitat. Operator-only ingestion and typed proposals are documented in [Campaign I](CAMPAIGN_I.md). Corpus and director records live in SQLite and are included in verified snapshots. The dashboard shows advisory record counts, not scientific validation.
+
+## Generalized invention (v1.4)
+
+Opt in with `--generalized-invention --cognitive --knowledge`; optionally combine with existing G/H/I flags. A ready local Docker image is required for autonomous software projects; `--no-coding` restricts J to algorithm/symbolic work. Use the `general-invention` catalog, show, replay, export, reuse and replay-artifact operations on a stopped habitat. The new artifact bundles are included in verified snapshots and reconciled with sealed export events. See [Campaign J](CAMPAIGN_J.md).

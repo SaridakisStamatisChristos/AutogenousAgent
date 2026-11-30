@@ -172,6 +172,8 @@ def independently_verify(family: str, p: dict, observation: dict) -> tuple[bool,
     if family in SCIENCE_FAMILIES:
         lab=REGISTRY[family]
         return lab.verify(p,observation), f'Independent {lab.method_class} reference/replay; {lab.uncertainty_kind}; no empirical validation'
+    if family=='software_invention':
+        return False,'isolated software replication requires the engine verification stage'
     if REGISTRY[family].version:
         return REGISTRY[family].verify(p,observation), 'Independent bounded reference or certificate check (schema v1)'
     if family == 'algorithm_invention':

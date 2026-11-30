@@ -1,4 +1,4 @@
-name: Campaign I v1.3 assurance
+name: Campaign J v1.4 assurance
 on:
   push:
     branches: [main]
@@ -87,16 +87,17 @@ jobs:
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.3.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-1.4.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" director retrieve --limit 3
+          PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis general-invention replay --json '{"version":1,"domain":3,"seed":17,"effort":4}'
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis labs replay harmonic_oscillator --parameters '{"version":1,"position":1,"velocity":0,"coefficient":2,"steps":8}'
       - uses: actions/upload-artifact@v4
         with:
-          name: autogenesis-v1.3-wheel-py${{ matrix.python }}
-          path: ${{ runner.temp }}/wheels/autogenesis_research-1.3.0-*.whl
+          name: autogenesis-v1.4-wheel-py${{ matrix.python }}
+          path: ${{ runner.temp }}/wheels/autogenesis_research-1.4.0-*.whl
           if-no-files-found: error
   docker:
     name: Real Docker integration
@@ -113,6 +114,16 @@ jobs:
         run: python -m autogenesis lab-check
       - name: Trusted seed and output-limit integration
         run: python -m scripts.docker_smoke
+      - name: Generalized software library in real Docker
+        run: python -m scripts.campaign_j_docker --root "$RUNNER_TEMP/ag-j-docker"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-j-docker-evidence
+          path: |
+            ${{ runner.temp }}/ag-j-docker/docker-evidence.json
+            ${{ runner.temp }}/ag-j-docker/habitat/artifacts/generalized_invention
+          if-no-files-found: warn
 
   expansion:
     name: Campaign G migration and 1000-goal endurance
@@ -214,4 +225,38 @@ jobs:
             ${{ runner.temp }}/ag-i-migrate/migration.json
             ${{ runner.temp }}/campaign-i-policy.json
             ${{ runner.temp }}/ag-i180/endurance.json
+          if-no-files-found: warn
+
+  generalized:
+    name: Campaign J invention benchmark, migration and reusable artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_HOST: unix:///run/user/999999/docker.sock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Actual v1.3 migration
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ag-v130" d23add02620d6735b8075a8a5fc12c7635a455e3
+          python -m scripts.campaign_j_migration --old "$RUNNER_TEMP/ag-v130" --root "$RUNNER_TEMP/ag-j-migrate"
+      - name: Independent held-out invention benchmark
+        run: python -m scripts.campaign_j_benchmark --output "$RUNNER_TEMP/campaign-j-benchmark.json"
+      - name: Generalized invention CLI
+        run: |
+          python -m autogenesis general-invention replay --json '{"version":1,"domain":3,"seed":17,"effort":4}'
+          python -m autogenesis --home "$RUNNER_TEMP/ag-j-migrate/restored" general-invention catalog --limit 8
+          python -m autogenesis --home "$RUNNER_TEMP/ag-j-migrate/restored" audit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-j-evidence
+          path: |
+            ${{ runner.temp }}/ag-j-migrate/migration.json
+            ${{ runner.temp }}/campaign-j-benchmark.json
+            ${{ runner.temp }}/ag-j-migrate/restored/artifacts/generalized_invention
           if-no-files-found: warn

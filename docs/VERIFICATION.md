@@ -77,3 +77,7 @@ The inherited assurance jobs remain mandatory. Campaign G adds the expansion sui
 ## Campaign I director evidence
 
 [Campaign I](CAMPAIGN_I.md) maps typed hypotheses, source integrity, genuine cross-domain dataflow, paired policy comparisons and migration to tests. [PR #12](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/12) contains hosted exact-head verification and machine-readable artifacts. Policy outcomes are bounded comparisons, not general intelligence uplift.
+
+## Campaign J invention evidence
+
+[Campaign J](CAMPAIGN_J.md) maps discovery/holdout/replication, independent finite oracles, symbolic counterexamples, actual isolated software verification, artifact restoration and migration to gates. [PR #13](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/13) contains exact-head CI and raw benchmark/isolated library artifacts. Correct finite observations are not proof, novelty or general performance superiority.

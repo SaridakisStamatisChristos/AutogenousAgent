@@ -90,3 +90,7 @@ Fifteen opt-in scientific families, typed evidence methods and uncertainty, doma
 ## Milestone 8 — v1.3 cross-domain research director (Campaign I)
 
 Typed hypotheses and discovery revisions, provenance graph, two trusted multi-laboratory projects, transparent research opportunity allocation and local corpus evidence packets. See [Campaign I](CAMPAIGN_I.md). Campaign J is the next separate generalized invention milestone.
+
+## Milestone 9 — v1.4 generalized invention (Campaign J)
+
+Three algorithm search spaces, typed exact symbolic conjecture fitting, isolated software library search, verified content-addressed artifacts and migration. See [Campaign J](CAMPAIGN_J.md). Campaign K is the next separate controlled laboratory synthesis milestone.

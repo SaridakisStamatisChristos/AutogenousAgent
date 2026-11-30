@@ -2,7 +2,7 @@
 
 <img src="docs/assets/banner.svg" alt="AUTOGENESIS — autonomous research and invention engine" width="100%" />
 
-[![Version](https://img.shields.io/badge/version-1.3.0-2563eb)](docs/CAMPAIGN_I.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-2563eb)](docs/CAMPAIGN_J.md)
 [![CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
@@ -18,7 +18,7 @@ AUTOGENESIS selects its own bounded research questions, executes connected exper
 
 ## At a glance
 
-| 307 inherited tests preserved; 320 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
+| 320 inherited tests preserved; 334 total | 3 Python versions in CI | 1,000-goal finite endurance trial | 0 third-party runtime packages |
 | :---: | :---: | :---: | :---: |
 | Original 94 preserved | 3.11, 3.12, 3.13 | 2,000 successful tasks across 5 processes | Standard-library Python + SQLite |
 
@@ -40,7 +40,7 @@ These are recorded acceptance results, not live service statistics. Campaign H a
 
 ## Current exploration scope
 
-AUTOGENESIS v1.3 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
+AUTOGENESIS v1.4 explores bounded, verification-friendly research domains. The three G expansion domains and five H scientific domains are separately opt-in.
 
 | Domain | What it explores |
 |---|---|
@@ -181,3 +181,9 @@ Enable both optional portfolios with `--all-expansion-labs --all-science-labs`, 
 [Implementation and evidence](docs/CAMPAIGN_I.md) · [PR #12](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/12).
 
 Enable `--research-director` together with `--cognitive --knowledge --all-expansion-labs --all-science-labs` to run a cumulative program. The director proposes typed hypotheses, records counterexamples and revisions, schedules verified-source-dependent cross-domain projects, and allocates exploration, exploitation, independent-seed replication and negative-result follow-up. It does not merge unrelated concepts or treat analogy as implication. `--director-policy fair_v1` selects the fixed fairness baseline. The director is opt-in. The local corpus is operator-supplied only; citation checks are structural, not scientific fact-checking.
+
+## Campaign J — generalized invention (v1.4)
+
+[Implementation and evidence](docs/CAMPAIGN_J.md) · [PR #13](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/13).
+
+Enable `--generalized-invention --cognitive --knowledge` for bounded autonomous invention. The existing G/H portfolios and I director remain separately opt-in. Graph shortest paths, range-index strategies and bounded knapsack use discovery-only selection and independent holdout/replication; symbolic research fits exact typed expressions from discovery values and checks separate finite domains. With ready Docker, the engine also admits isolated software library projects and verifies replicated source. Use `general-invention catalog`, `show`, `export`, `reuse` and `replay-artifact` to inspect and reuse sealed local artifacts. No source is auto-deployed or executed on the host. Finite survival is not proof; operation counts and microbenchmarks do not establish SOTA or novelty.

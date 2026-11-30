@@ -11,6 +11,7 @@ from functools import partial
 from . import graph_lab, structure_lab, optimization_lab
 from . import physics_lab, statistics_lab, ecology_lab, economics_lab, language_lab
 from .science_common import METHODS
+from . import invention_spaces, software_invention
 
 
 @dataclass(frozen=True)
@@ -219,6 +220,21 @@ _SCIENCE=(
 )
 SCIENCE_FAMILIES=tuple(lab.id for lab in _SCIENCE)
 _DESCRIPTORS+=_SCIENCE
+_J=(
+    new('general_invention','generalized_invention',(seed,('domain',0,3),('effort',1,4)),
+        ('all_correct','improved','candidate_count','holdout_cost','baseline_cost','replication_cost'),
+        ('invention','algorithm','symbolic','replication','counterexample'),8,
+        execute=invention_spaces.discover,verify=invention_spaces.verify,
+        inputs=lambda p:{'domain':invention_spaces.DOMAINS[p['domain']],'effort':p['effort']}),
+    Lab('software_invention','software_engineering',
+        (('version',1,1),seed,('effort',1,3)),1,
+        ('invention','software','library','isolation','replication'),('all_passed','candidate_count'),
+        capabilities=('docker',),evidence='finite_test',pending_limit=2,cost=8,
+        execute_hook=software_invention.no_offline_execute,verify_hook=software_invention.no_offline_verify,
+        input_hook=software_invention.inputs),
+)
+J_FAMILIES=tuple(lab.id for lab in _J)
+_DESCRIPTORS+=_J
 APPROVED=MappingProxyType({lab.id:lab for lab in _DESCRIPTORS})
 REGISTRY=build_registry(_DESCRIPTORS)
 EXPANSION_PENDING_COST_LIMIT=128  # abstract cost units, not elapsed time

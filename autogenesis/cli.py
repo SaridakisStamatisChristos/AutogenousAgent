@@ -14,7 +14,7 @@ import time
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.3.0 — autonomous coding and evidence research labs')
+    p = argparse.ArgumentParser(prog='autogenesis',description='AUTOGENESIS v1.4.0 — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
     run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
@@ -42,6 +42,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument('--task-max-attempts',type=int,default=3,help='Persisted attempts per task (1..10)')
     run.add_argument('--research-director',action='store_true',help='Opt in to typed cross-domain projects and opportunity allocation (requires knowledge/cognitive)')
     run.add_argument('--director-policy',choices=('fair_v1','adaptive_v1'),default='adaptive_v1')
+    run.add_argument('--generalized-invention',action='store_true',help='Opt in to bounded generalized invention (requires knowledge/cognitive)')
     run.add_argument('--invention',action='store_true',help='Opt in to bounded algorithm research projects (requires --knowledge --cognitive)')
     run.add_argument('--knowledge',action='store_true',help='Opt in to historical evidence reuse (requires --cognitive)')
     run.add_argument('--cognitive',action='store_true',help='Enable bounded planner/critic collaboration and connected experiments')
@@ -124,12 +125,25 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     director.add_argument('--concept',action='append',default=[])
     director.add_argument('--after',type=int,default=0)
     director.add_argument('--limit',type=int,default=8)
+    inv=sub.add_parser('general-invention',help='Replay, inspect and export bounded generalized invention projects')
+    inv.add_argument('action',choices=('catalog','show','replay','export','reuse','replay-artifact'))
+    inv.add_argument('--json')
+    inv.add_argument('--goal',type=int)
+    inv.add_argument('--id')
+    inv.add_argument('--domain')
+    inv.add_argument('--image-id')
+    inv.add_argument('--seed',type=int)
+    inv.add_argument('--after',type=int,default=0)
+    inv.add_argument('--limit',type=int,default=20)
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
     return p.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    if args.command=='general-invention':
+        from .invention_cli import dispatch
+        return dispatch(args)
     if args.command=='director':
         from .director_cli import dispatch
         return dispatch(args)
@@ -159,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
                      max_agents=args.max_agents,llm_model=args.ollama_model,
                      max_pending_tasks=args.max_pending_tasks,task_max_attempts=args.task_max_attempts,
                      research_director=args.research_director,director_policy=args.director_policy,
+                     generalized_invention=args.generalized_invention,
                      invention=args.invention,knowledge=args.knowledge,cognitive=args.cognitive,cognitive_max_steps=args.cognitive_max_steps,cognitive_call_budget=args.cognitive_call_budget,
                      enabled_labs=tuple(dict.fromkeys((* (G_FAMILIES if args.all_expansion_labs else ()),
                          *(SCIENCE_FAMILIES if args.all_science_labs else ()),*args.lab))),
