@@ -464,7 +464,13 @@ class Frontier:
                 cp,done=advance(work)
         except (ValueError,ArithmeticError):
             return self.complete(work,failure="unknown")
-        return self.complete(work,cp,done)
+        try:
+            return self.complete(work,cp,done)
+        except ArithmeticError:
+            if work.candidate.space.name not in N_SPACES:raise
+            # The entire synthesis transaction rolls back before retry; no
+            # completed scheduling token can survive missing research evidence.
+            return self.complete(work,failure="resource-limited")
 
     def status(self, *, after=0, limit=50):
         return inspect_frontier(self.store,after=after,limit=limit)

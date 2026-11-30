@@ -65,8 +65,12 @@ class Backend:
         inp=lower.encode_inputs(program["domain"],inputs)
         self.pin()
         entry="python" if lang=="python" else "g++"
-        compiler=self._invoke(lang,entry,["--version"],timeout=8).decode("utf-8").splitlines()[0][:256]
-        if not compiler:raise CodeRejected("missing toolchain version")
+        try:
+            versions=self._invoke(lang,entry,["--version"],timeout=8).decode("utf-8").splitlines()
+        except (CodeRejected,UnicodeError) as exc:
+            raise SandboxUnavailable("local pinned toolchain unavailable") from exc
+        if not versions or not versions[0]:raise SandboxUnavailable("local pinned toolchain unavailable")
+        compiler=versions[0][:256]
         with tempfile.TemporaryDirectory(prefix="autogenesis-n-") as tmp:
             root=Path(tmp);root.chmod(0o755)
             # No database, hidden answers, environment keys or other candidate
@@ -118,7 +122,10 @@ def verify_observation(program,inputs,obs):
         return (set(obs)==set(expected)|{"image_id","compiler","flags","wall_ns","limits","scope"}
             and obs["flags"]==flags and type(obs["compiler"]) is str and 0<len(obs["compiler"])<=256
             and type(obs["wall_ns"]) is int and obs["wall_ns"]>0
-            and obs["limits"]["cpus"]==1 and obs["limits"]["memory_mib"]==512 and obs["limits"]["pids"]==64
-            and 1<=obs["limits"]["timeout_seconds"]<=60
+            and type(obs["limits"]) is dict and set(obs["limits"])=={"cpus","memory_mib","pids","timeout_seconds"}
+            and type(obs["limits"]["cpus"]) is int and obs["limits"]["cpus"]==1
+            and type(obs["limits"]["memory_mib"]) is int and obs["limits"]["memory_mib"]==512
+            and type(obs["limits"]["pids"]) is int and obs["limits"]["pids"]==64
+            and type(obs["limits"]["timeout_seconds"]) in (int,float) and 1<=obs["limits"]["timeout_seconds"]<=60
             and obs["scope"]=="compile and execution in isolated local container; wall includes Docker startup")
     except (ValueError,TypeError,KeyError,ArithmeticError,CodeRejected):return False

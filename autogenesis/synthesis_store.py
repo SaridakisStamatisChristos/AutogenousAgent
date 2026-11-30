@@ -61,7 +61,11 @@ def _archive(project):
     if r is None:raise ValueError("selected candidate missing")
     return {"id":r["id"],"descriptor":r["descriptor"]["descriptor"],"nodes":r["descriptor"]["nodes"],
             "cost":r["discovery"]["cost"]+r["validation"]["cost"],
-            "regime_hypothesis":r["descriptor"]["regime_hypothesis"]}
+            "regime_hypothesis":r["descriptor"]["regime_hypothesis"],
+            "motifs":{"operators":sorted(r["descriptor"]["structure"]),
+                      "predicate":r["genome"]["predicate"],"input_types":list(ir.DOMAINS[project["domain"]][0]),
+                      "finite_invariant":"selected program agrees with independent oracle on sealed holdout and replication",
+                      "claim_scope":"finite observations only"}}
 
 
 def record(store,work):
@@ -117,12 +121,15 @@ def audit(store):
         # A v2.0/M habitat does not have any N journal state.
         from .frontier import exists
         n=store.db.execute("SELECT COUNT(*) FROM events WHERE type IN (?,?)",(PLAN,RECORD)).fetchone()[0]
+        extra=store.db.execute("SELECT COUNT(*) FROM events WHERE type IN ('synthesis_backend_v1','synthesis_export_v1','synthesis_artifact_replay_v1')").fetchone()[0]
         if not exists(store):
-            if n:raise ValueError("N journal without frontier")
+            if n or extra:raise ValueError("N journal without frontier")
             return True,"synthesis unused"
         names=tuple(N_SPACES);marks=",".join("?" for _ in names)
         num=store.db.execute(f"SELECT COUNT(*) FROM m_nodes WHERE space IN ({marks})",names).fetchone()[0]
-        if not num and not n:return True,"synthesis unused"
+        if not num and not n:
+            if extra:raise ValueError("orphan synthesis artifact history")
+            return True,"synthesis unused"
         for row in store.db.execute(f"SELECT * FROM m_nodes WHERE space IN ({marks}) ORDER BY id",names):
             node=row["id"];c=CandidateIdentity.decode(row["encoding"])
             seq,p=_one(store,PLAN,node)

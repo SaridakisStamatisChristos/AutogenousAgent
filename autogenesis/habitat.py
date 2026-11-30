@@ -81,6 +81,8 @@ def verify_snapshot(root: Path) -> tuple[bool,str]:
                     verify_saved_source(root/'artifacts',row['goal_id'],checkpoint['sha256'],expected_origin=checkpoint['origin'])
                 from .invention_artifacts import verify_exports
                 verify_exports(store,root/'artifacts')
+                from .synthesis_artifacts import verify_exports as verify_n_exports
+                verify_n_exports(store,root/'artifacts')
                 return True,reason
             finally:
                 store.close()
