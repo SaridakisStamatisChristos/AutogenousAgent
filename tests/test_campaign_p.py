@@ -189,7 +189,7 @@ class Durable(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
     def tearDown(self):self.temp.cleanup()
     def engine(self,name="home",**kw):
-        portfolio=Portfolio("math", (Rule("general_invention",1,100),),False,"fair_v1")
+        portfolio=Portfolio("math", (Rule("general_invention",1,100),Rule("modular_permutation",1,1)),False,"fair_v1")
         return Autogenesis(Config(home=self.root/name,open_ended=True,mathematical_discovery=kw.pop("mathematical_discovery",True),
                     enable_coding=False,max_experiments=kw.pop("max_experiments",None),daily_experiment_limit=200,
                     portfolio=portfolio,**kw))

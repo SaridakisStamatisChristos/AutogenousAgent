@@ -33,7 +33,7 @@ def write(path,result,summary=None):
 
 
 def engine(home,policy="adaptive_v1",*,only=True):
-    portfolio=Portfolio("proof_only",(Rule("general_invention",1,500),),False,"fair_v1") if only else None
+    portfolio=Portfolio("proof_only",(Rule("general_invention",1,500),Rule("modular_permutation",1,1)),False,"fair_v1") if only else None
     return Autogenesis(Config(home=home,open_ended=True,mathematical_discovery=True,proof_policy=policy,
         enable_coding=False,max_experiments=None,daily_experiment_limit=5000,portfolio=portfolio))
 
