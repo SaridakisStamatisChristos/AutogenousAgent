@@ -4,7 +4,7 @@
 
 ![Deployment recovery workflow](assets/recovery.svg)
 
-**Current release: v2.0.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the final v1.0 section is authoritative for the shipped service templates.
+**Current release: v2.0.** Start with the [operator handbook](OPERATIONS.md) for the complete current CLI and managed research modes. The chronological upgrade notes below retain historical instructions for their corresponding versions; the v1.0 managed-operation section describes the unchanged shipped service templates; the v2.0 section governs profile selection and upgrades.
 
 This setup does not require a cloud service or paid model API. AUTOGENESIS can perform its bounded internal research without inference. A locally installed Ollama model is optional.
 
@@ -123,3 +123,7 @@ Stop v1.4, verify an archive and restore to a separate habitat before enabling c
 ## v2.0 upgrade and rollback
 
 Stop the old owner, use its archive command to create a verified snapshot outside the habitat, and retain the exact old source/wheel plus the operator configuration. Restore into a separate new habitat using v2.0, audit it, then start with the reviewed profile and explicit limits. Never downgrade a database that has already accepted v2-only records. To roll back, restore the original archived snapshot into a separate directory with the original runtime, audit, then switch the service explicitly. This preserves original quotas and evidence but does not transfer later research into the old runtime. The service templates remain compatible; their static CI checks are not a live systemd deployment test.
+
+### v2.0 first deployment checklist
+
+Use the offline portfolio quick start before changing the shipped service. Retain the validated profile outside the writable habitat and use an explicit reviewed absolute path for `--profile` in any service override. Preserve the default offline network isolation and `--no-coding`; do not enable Docker or Gemini solely because a family is present in a profile. Verify owner permissions, actual Python version, free disk and resource limits on the target. For a first finite run, audit and restore a verified archive before enabling continuous service. Six historical upgrade/rollback paths passed in [final hosted CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940); actual target-host startup and prolonged observation remain operator gates.

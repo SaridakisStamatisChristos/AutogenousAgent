@@ -18,6 +18,10 @@ The system is a single-owner, standard-library Python process backed by SQLite. 
 | Scheduler | `scheduler.py` | Execute/verify tasks, dependency edges, bounded attempts, recovery and capability-aware dispatch. |
 | Laboratories | `labs.py`, `coding.py`, `research.py`, `invention.py` | Bounded computational experiments, isolated code testing, evidence dossiers and comparator-network projects. |
 | Knowledge | `knowledge.py` | Derived source-sealed observations, typed hypotheses, counterexamples, retrieval, lineage and failure memory. |
+| Portfolio / resource control | `portfolio.py`, `resources.py` | Strict weighted admission, caps, local pause/drain and bounded resource telemetry. |
+| Cross-domain director | `director.py`, `director_types.py`, `director_graph.py`, `director_corpus.py` | Typed source-dependent plans, hypotheses, provenance and local corpus packets. |
+| Generalized invention | `invention_spaces.py`, `symbolic_invention.py`, `software_invention.py`, `invention_artifacts.py` | Bounded discovery, independent holdout/replication and sealed exports. |
+| Composition authority | `composition.py`, `lab_synthesis.py` | Inert proposals, independent review, scoped approval and canary lifecycle. |
 | Evidence | `store.py`, `habitat.py` | SQLite state ownership, hash-linked ledger, seals, snapshots and integrity checks. |
 
 ## 2. Research and execution lifecycle
@@ -187,3 +191,7 @@ The opt-in K controller maintains an append-only digest-bound approval lifecycle
 ## Campaign L — portfolio layer
 
 `portfolio.py` strictly parses and normalizes versioned operator JSON, hashes its canonical form, and supplies exact rational weighted preferences plus historical family caps. Admission routes share the caps; execution of already-admitted tasks is not filtered by new admission eligibility. Cross-domain targets, staged invention and approved compositions retain their independent constraints. `resources.py` aggregates bounded per-process timing distributions and cycle-boundary queue measurements; it does not affect scheduling. Atomic local admission control pauses new work, drains existing tasks and survives verified archives. The dashboard distinguishes liveness from admission readiness. No profile grants network, executable or approval authority.
+
+## v2.0 trust and scheduling summary
+
+The portfolio is an admission restriction, never a new capability source. The controller admits only registered families with compatible budgets. Model and procedural suggestions remain untrusted input. Existing tasks drain independently of profile eligibility; K approval and activation stay distinct. Independent checks seal evidence before knowledge, cross-domain reuse or artifact export. See [final acceptance](CAMPAIGN_L.md) for the finite verified scope.

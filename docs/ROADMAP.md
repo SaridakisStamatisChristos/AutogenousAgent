@@ -1,10 +1,12 @@
 # AUTOGENESIS research roadmap
 
-[Home](../README.md) · [Current architecture](ARCHITECTURE.md) · [v1.0 verification](VERIFICATION.md)
+[Home](../README.md) · [Current architecture](ARCHITECTURE.md) · [v2.0 verification](VERIFICATION.md)
 
-![Completed v0.5–v1.0 engineering campaigns](assets/campaigns.svg)
+![Completed v0.5–v2.0 engineering campaigns](assets/campaigns.svg)
 
-The six bounded engineering campaigns A–F are complete at the implementation and CI level. The research objectives below are broader and remain open where marked.
+**The original twelve engineering campaigns A–L are complete.** v2.0.0 was merged on 30 November 2026; all 11 post-merge CI jobs passed. [PR #15](https://github.com/SaridakisStamatisChristos/AutogenousAgent/pull/15) · [Exact-head CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464173326) · [Post-merge CI](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940) · [Endurance & policy data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399094841) · [Migration data](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46464902940/artifacts/15399573540)
+
+The milestones below preserve the broader historical research ambitions. Unchecked items are future research or operational validation, not incomplete A–L acceptance gates.
 
 ## Milestone 0 — autonomous organism (implemented in v0.1)
 
@@ -85,20 +87,28 @@ Typed registry, graph theory, data structures and bounded combinatorial optimiza
 
 ## Milestone 7 — v1.2 multidisciplinary computational science (Campaign H)
 
-Fifteen opt-in scientific families, typed evidence methods and uncertainty, domain-aware admission/recall, independent verification, real v1.1 migration, recovery and 1,000-goal endurance. See [Campaign H](CAMPAIGN_H.md). Campaign I, cross-domain synthesis, is the next separate campaign.
+Fifteen opt-in scientific families, typed evidence methods and uncertainty, domain-aware admission/recall, independent verification, real v1.1 migration, recovery and 1,000-goal endurance. See [Campaign H](CAMPAIGN_H.md). Cross-domain synthesis was subsequently completed in Campaign I.
 
 ## Milestone 8 — v1.3 cross-domain research director (Campaign I)
 
-Typed hypotheses and discovery revisions, provenance graph, two trusted multi-laboratory projects, transparent research opportunity allocation and local corpus evidence packets. See [Campaign I](CAMPAIGN_I.md). Campaign J is the next separate generalized invention milestone.
+Typed hypotheses and discovery revisions, provenance graph, two trusted multi-laboratory projects, transparent research opportunity allocation and local corpus evidence packets. See [Campaign I](CAMPAIGN_I.md). Generalized invention was subsequently completed in Campaign J.
 
 ## Milestone 9 — v1.4 generalized invention (Campaign J)
 
-Three algorithm search spaces, typed exact symbolic conjecture fitting, isolated software library search, verified content-addressed artifacts and migration. See [Campaign J](CAMPAIGN_J.md). Campaign K is the next separate controlled laboratory synthesis milestone.
+Three algorithm search spaces, typed exact symbolic conjecture fitting, isolated software library search, verified content-addressed artifacts and migration. See [Campaign J](CAMPAIGN_J.md). Controlled laboratory synthesis was subsequently completed in Campaign K.
 
 ## Milestone 10 — v1.5 controlled laboratory synthesis (Campaign K)
 
-Strict declarative proposals, independent review, scoped operator approval, canary/quarantine/activation/retirement and historical replay. See [Campaign K](CAMPAIGN_K.md). Campaign L is the remaining v2.0 generalized orchestration and release assurance milestone.
+Strict declarative proposals, independent review, scoped operator approval, canary/quarantine/activation/retirement and historical replay. See [Campaign K](CAMPAIGN_K.md). Unified orchestration and release assurance were subsequently completed in Campaign L.
 
 ## Milestone 2.0 — unified research orchestration (Campaign L)
 
-Implemented: strict weighted portfolios; admission pause/resume; bounded resource measurements; matched-budget held-out comparisons; direct historical upgrades and non-destructive rollback; integrated research and installed-package acceptance gates. See [the release record](CAMPAIGN_L.md) and its exact CI references. The engineering milestone does not establish open-ended scientific novelty, general intelligence, live provider availability or production uptime.
+Completed and merged: strict weighted portfolios; admission pause/resume; bounded resource measurements; matched-budget held-out comparisons; direct historical upgrades and non-destructive rollback; integrated research and installed-package acceptance gates. See [the release record](CAMPAIGN_L.md) and its exact CI references. The engineering milestone does not establish open-ended scientific novelty, general intelligence, live provider availability or production uptime.
+
+## Post-v2.0 research and deployment agenda (not authorized implementation)
+
+- Target-host smoke, live provider verification under reviewed quotas, and extended endurance observation.
+- Broaden trusted laboratory and adapter contracts with independent oracles; preserve explicit authority gates.
+- Evaluate research novelty and utility against stronger external baselines before making discovery claims.
+
+No new campaign is implied or started by this roadmap.

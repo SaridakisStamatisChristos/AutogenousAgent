@@ -12,6 +12,7 @@ AUTOGENESIS v2.0 operates on a dedicated Linux host, with one authoritative writ
 | Collaborative research | `--cognitive --no-coding` | Same; model optional |
 | Knowledge reuse | `--cognitive --knowledge --no-coding` | Same; historical finite observations |
 | Invention projects | `--cognitive --knowledge --invention --no-coding` | Same; deterministic search |
+| Unified offline portfolio (v2.0) | `--profile portfolio.json --managed --no-coding` | Reviewed v1 profile, explicit limits; no cloud or Docker required |
 | Managed continuous mode | `--managed --forever --interval 60 --daily-limit 100` | Add desired research flags and `--no-coding` unless Docker approved |
 | Gemini | `--gemini-config config/models.user.json` | Reviewed free-only project, key, networking and account-specific limits |
 | Ollama | `--ollama-model MODEL` | Running local model endpoint; no remote API necessary |
@@ -21,7 +22,7 @@ AUTOGENESIS v2.0 operates on a dedicated Linux host, with one authoritative writ
 
 ## 2. First run, then continuous mode
 
-From the repository root, using a fresh `habitat` directory:
+For the unified v2.0 pipeline, start with the [portfolio quick start](../README.md#recommended-v20-offline-portfolio). The original narrower smoke below remains supported. From the repository root, using a fresh `habitat` directory:
 
 ```bash
 python3 -m autogenesis --home habitat run --managed --cognitive --knowledge --invention --no-coding --cycles 50 --interval 0 --max-experiments 20
@@ -151,3 +152,13 @@ Opt in with `--lab-synthesis --cognitive --knowledge`; `--lab-synthesis-model` i
 Generate and validate the example via `python -m autogenesis portfolio schema > portfolio.json` and `python -m autogenesis portfolio validate --file portfolio.json`. Run with `--profile portfolio.json --no-coding --managed`. The schema is version 1; each family has a name, integer weight (1–100), and optional lifetime `max_goals` (1–1,000,000 or null). Caps count prior goals, including those created before the profile. Relative weights express preference, not guaranteed percentages. Whole projects and operator-approved compositions retain their admission rules. A new profile applies at restart; the profile file remains an operator-managed configuration outside the snapshot, so preserve it alongside the archive and record its digest.
 
 Use `python -m autogenesis --home habitat portfolio pause`, `portfolio resume`, and `portfolio status` while the managed owner is active. Pause prevents new admissions and drains previously admitted work. The bounded local control file is archived; malformed control fails closed. A disabled coding capability can leave previously admitted code waiting; resume under an explicitly compatible reviewed configuration rather than overriding evidence or dropping tasks. Neither pause nor profile changes reset quotas. Status is read-only and advisory; use audit for evidence assurance. For archives, stop the owner and copy to a new destination; never prune the live ledger. Recover interrupted archive staging directories only after verifying no writer is using them. Restore into a new directory, validate, and explicitly choose the profile before restarting. No automatic archival deletion or rotation is enabled.
+
+### Recommended operator cycle
+
+1. Generate, validate and retain a normalized profile; choose a fresh habitat for trial runs.
+2. Start a bounded managed run without coding or external networking. Inspect advisory status, method counts and quota/storage readiness.
+3. Pause admissions if necessary; previously admitted work drains. Stop the owner before database-backed inspection, audit or approval.
+4. Review inert composition proposals and approve only an exact digest and bounded budget; activate only after successful canary. Do not treat profile membership as approval.
+5. Archive a stopped habitat, verify the archive, retain the profile separately and restore into a new directory when needed.
+
+[Final hosted resource and migration evidence](CAMPAIGN_L.md) informs sizing but does not establish a hardware minimum or target-host uptime.
