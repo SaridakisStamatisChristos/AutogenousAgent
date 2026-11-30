@@ -137,6 +137,36 @@ def audit(store):
             OR (state!='leased' AND expires!=0)
             OR fence>? OR last_service>? LIMIT 1""",(meta["dispatches"],meta["dispatches"])).fetchone():
             raise ValueError("invalid frontier lineage or lease")
+        if meta["dispatches"]!=store.db.execute(
+            "SELECT COUNT(*) FROM events WHERE type='frontier_dispatch_v1'").fetchone()[0]:
+            raise ValueError("frontier dispatch counter mismatch")
+        if store.db.execute("""SELECT 1 FROM m_nodes n WHERE n.cost !=
+            32*(SELECT COUNT(*) FROM m_receipts r WHERE r.node_id=n.id) LIMIT 1""").fetchone():
+            raise ValueError("frontier cost mismatch")
+        for receipt in store.db.execute("SELECT * FROM m_receipts ORDER BY fence"):
+            obj=bounded_json(receipt["payload"])
+            raw=obj["work"]
+            identity=CandidateIdentity.decode(canonical(raw["candidate"]))
+            work=WorkSlice(raw["node_id"],identity,Checkpoint(**raw["checkpoint"]),raw["fence"],raw["lane"],raw["fuel"])
+            if work.node_id!=receipt["node_id"] or work.fence!=receipt["fence"] or work.fuel!=FUEL:
+                raise ValueError("receipt work identity mismatch")
+            event=store.db.execute(
+                "SELECT data_json FROM events WHERE type='frontier_evidence_v1' AND json_extract(data_json,'$.fence')=?",
+                (work.fence,)).fetchone()
+            if event is None:
+                raise ValueError("missing frontier evidence")
+            evidence=json.loads(event[0])
+            if obj["failure"] is None:
+                try:
+                    valid=check(work,Checkpoint(**obj["checkpoint"]),obj["done"])
+                except (ValueError,TypeError,OverflowError):
+                    valid=False
+                state=("verified" if obj["done"] else "ready") if valid else "refuted"
+            else:
+                state=obj["failure"]
+            if evidence["node"]!=work.node_id or evidence["evidence"]!=asdict(
+                EvidenceRef(identity.key,identity.space.oracle,state,digest(obj))):
+                raise ValueError("frontier evidence mismatch")
         return True, f'{meta["admissions"]} sealed frontier candidates'
     except Exception as exc:
         # Keep audit failures fail-closed, and do not expose candidate text.
@@ -173,6 +203,8 @@ class Frontier:
                     "CREATE INDEX m_fair ON m_nodes(state,last_service,id)",
                     "CREATE INDEX m_heuristic ON m_nodes(state,priority DESC,last_service,id)",
                     "CREATE INDEX m_lease ON m_nodes(state,expires)",
+                    "CREATE INDEX m_receipt_node ON m_receipts(node_id)",
+                    "CREATE INDEX m_dispatch_event ON events(type,json_extract(data_json,'$.fence'),seq)",
                     """CREATE INDEX m_event_seals ON events(type,json_extract(data_json,'$.key'),seq)
                     """,
                     "INSERT INTO m_meta VALUES(1,1,0,0)",
@@ -203,6 +235,11 @@ class Frontier:
         _decode(row)
         return row
 
+    def _memory_ok(self):
+        from .hardware import available_memory
+        memory=available_memory()
+        return memory is None or memory>=32*1024*1024
+
     def _disk_ok(self):
         return shutil.disk_usage(self.cfg.home).free >= self.cfg.min_free_bytes+MIN_SLICE_FREE
 
@@ -212,6 +249,8 @@ class Frontier:
             return 'pause: operator admission paused'
         if not self._disk_ok():
             return 'halt: minimum free storage reserve reached'
+        if not self._memory_ok():
+            return 'idle: insufficient observed memory for frontier worker'
         if self.store.scheduler.active_count() >= self.cfg.max_pending_tasks:
             return 'idle: shared pending capacity reached'
         if not self.db.execute("SELECT 1 FROM m_nodes WHERE state IN ('ready','interrupted','timeout','unknown','deferred','leased') LIMIT 1").fetchone():
@@ -291,7 +330,7 @@ class Frontier:
 
     def claim(self):
         from .portfolio import control
-        if control(self.cfg.home)["paused"] or not self._disk_ok():
+        if control(self.cfg.home)["paused"] or not self._disk_ok() or not self._memory_ok():
             return None
         self.recover()
         with self.store.atomic():
@@ -342,7 +381,9 @@ class Frontier:
 
     def complete(self, work, checkpoint=None, done=False, *, failure=None):
         """Only coordinator calls this. Idempotency includes exact result bytes."""
-        if type(work) is not WorkSlice or work.fuel!=FUEL or type(done) is not bool:
+        if (type(work) is not WorkSlice or type(work.fuel) is not int or work.fuel!=FUEL
+            or type(work.fence) is not int or type(work.node_id) is not int
+            or work.lane not in ("fair","heuristic") or type(done) is not bool):
             raise ValueError("invalid work completion")
         if failure not in (None,"timeout","interrupted","unknown","capability-unavailable","resource-limited"):
             raise ValueError("invalid failure classification")
@@ -366,6 +407,13 @@ class Frontier:
             if (row["state"]!="leased" or row["fence"]!=work.fence or row["expires"]<=self.now()
                 or c!=work.candidate or cp!=work.checkpoint):
                 raise RuntimeError("stale or invalid frontier lease")
+            dispatch = self.db.execute(
+                "SELECT data_json FROM events WHERE type='frontier_dispatch_v1' AND json_extract(data_json,'$.fence')=?",
+                (work.fence,)).fetchone()
+            expected_dispatch = {"node":work.node_id,"candidate":c.key,"fence":work.fence,
+                "lane":work.lane,"fuel":FUEL,"checkpoint":asdict(cp),"version":VERSION}
+            if dispatch is None or json.loads(dispatch[0])!=expected_dispatch:
+                raise RuntimeError("work does not match the sealed dispatch")
             # Verify every proposed checkpoint independently, not only terminal results.
             if failure is None:
                 try:
@@ -377,9 +425,12 @@ class Frontier:
                 committed = checkpoint if valid else cp
             else:
                 state, reason, committed = failure, failure, cp
+            priority = row["priority"]
+            if state=="ready" and c.space.name!="loop" and c.length-committed.position<=FUEL:
+                priority=max(priority,2)
             self.db.execute("""UPDATE m_nodes SET state=?,checkpoint=?,cost=cost+?,expires=0,
-                reason=?,updated=? WHERE id=?""",
-                (state,canonical(asdict(committed)),FUEL,reason,self.now(),work.node_id))
+                reason=?,updated=?,priority=? WHERE id=?""",
+                (state,canonical(asdict(committed)),FUEL,reason,self.now(),priority,work.node_id))
             self.db.execute("INSERT INTO m_receipts VALUES(?,?,?)",(work.fence,work.node_id,payload))
             _seal(self.store,"m_receipts",work.fence,RECEIPT_EVENT)
             _seal(self.store,"m_nodes",work.node_id,NODE_EVENT)

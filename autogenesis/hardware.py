@@ -28,18 +28,7 @@ def inspect(home):
                 cpu = min(cpu or 1, max(1, int(q)//int(period)))
         except ValueError:
             pass
-    memory = None
-    try:
-        memory = os.sysconf("SC_AVPHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")
-        if memory < 0:
-            memory = None
-    except (OSError, ValueError, AttributeError):
-        pass
-    cap = _read("/sys/fs/cgroup/memory.max")
-    used = _read("/sys/fs/cgroup/memory.current")
-    if cap and used and cap.isdecimal() and used.isdecimal():
-        available = max(0, int(cap)-int(used))
-        memory = min(memory, available) if memory is not None else available
+    memory = available_memory()
     location = Path(home)
     while not location.exists() and location != location.parent:
         location = location.parent
@@ -60,3 +49,19 @@ def inspect(home):
             "gpu_device": "observed" if gpu_device else "unknown",
             "cuda_execution": "unauthorized", "backend": "cpu",
             "reason": "Campaign M authorizes reviewed CPU kernels only; no CUDA dispatch"}
+
+
+def available_memory():
+    memory = None
+    try:
+        memory = os.sysconf("SC_AVPHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")
+        if memory < 0:
+            memory = None
+    except (OSError, ValueError, AttributeError):
+        pass
+    cap = _read("/sys/fs/cgroup/memory.max")
+    used = _read("/sys/fs/cgroup/memory.current")
+    if cap and used and cap.isdecimal() and used.isdecimal():
+        available = max(0, int(cap)-int(used))
+        memory = min(memory, available) if memory is not None else available
+    return memory
