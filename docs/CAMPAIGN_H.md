@@ -21,3 +21,10 @@ use fixed SHA-256 pseudorandom stream namespaces and simultaneous confidence
 policy, not physical randomness. The optional heat equation and optional
 licensed dataset ingestion are out of scope, as permitted by the handoff.
 No external empirical data or physical operations.
+
+H3 adds bounded integer-flow predator–prey and logistic population simulations
+with time-step sensitivity, and elementary binary cellular automata with
+one-cell perturbations. H4 adds synthetic token allocation, a bounded unit
+auction, and threshold diffusion. H5 adds three finite automata, three grammar
+languages, edit-distance alignment, and synthetic corpus frequencies/entropy.
+These kernels are not yet registered or verified by CI.
