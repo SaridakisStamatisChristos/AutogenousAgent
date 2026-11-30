@@ -73,7 +73,7 @@ class CampaignG(unittest.TestCase):
     def test_registry_bounds(self):
         # The v1.1 contract pins its original portfolio, not the size of future registries.
         from autogenesis.registry import SCIENCE_FAMILIES
-        self.assertEqual(len(set(REGISTRY)-set(SCIENCE_FAMILIES)),16)
+        self.assertEqual(len(set(REGISTRY)-set(SCIENCE_FAMILIES)-{'general_invention','software_invention'}),16)
         self.assertEqual(set(NEW_FAMILIES),{'graph_invariants','weighted_paths','priority_queue','disjoint_set','trie_prefix','interval_query','knapsack','assignment','subset_search'})
         with self.assertRaises(ValueError):
             build_registry([REGISTRY['graph_invariants']]*2)

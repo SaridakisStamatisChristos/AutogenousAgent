@@ -20,7 +20,7 @@ from autogenesis.labs import run,independently_verify
 
 class CampaignH(unittest.TestCase):
     def test_registry_and_hostile_parameters(self):
-        self.assertEqual(len(REGISTRY),31)
+        self.assertEqual(len(set(REGISTRY)-{'general_invention','software_invention'}),31)
         self.assertEqual(len(SCIENCE_FAMILIES),15)
         self.assertEqual({lab.method_class for lab in REGISTRY.values()},set(METHODS))
         for f in SCIENCE_FAMILIES:

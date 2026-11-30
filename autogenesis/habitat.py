@@ -76,6 +76,8 @@ def verify_snapshot(root: Path) -> tuple[bool,str]:
                 for row in store.db.execute("SELECT goal_id,checkpoint_json FROM tasks WHERE stage='execute' AND checkpoint_json IS NOT NULL"):
                     checkpoint=json.loads(row['checkpoint_json'])
                     verify_saved_source(root/'artifacts',row['goal_id'],checkpoint['sha256'],expected_origin=checkpoint['origin'])
+                from .invention_artifacts import verify_exports
+                verify_exports(store,root/'artifacts')
                 return True,reason
             finally:
                 store.close()

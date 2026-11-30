@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 from .labs import validate, InvalidExperiment
-from .registry import REGISTRY, EXPANSION_FAMILIES, LEGACY_FAMILIES
+from .registry import REGISTRY, EXPANSION_FAMILIES, LEGACY_FAMILIES, J_FAMILIES
 
 FAMILIES = LEGACY_FAMILIES
 DOMAIN = {f:lab.domain for f,lab in REGISTRY.items()}
@@ -15,6 +15,12 @@ DOMAIN = {f:lab.domain for f,lab in REGISTRY.items()}
 
 def assemble(family: str, params: dict, hypothesis: str = '') -> dict:
     validate(family, params)
+    if family in J_FAMILIES:
+        from .invention_spaces import DOMAINS
+        domain=DOMAINS[params['domain']] if family=='general_invention' else 'software_range_index'
+        title=f'Invent {domain} (seed {params["seed"]}, effort {params["effort"]})'
+        return {'family':family,'domain':DOMAIN[family],'parameters':params,'title':title,
+                'hypothesis':(hypothesis or 'Which bounded candidate survives independent replication?')[:350]}
     if family in EXPANSION_FAMILIES:
         suffix=f' (seed {params["seed"]})' if 'seed' in params else f' ({params["steps"]} coarse steps)'
         title = f'Explore {family.replace(chr(95),chr(32))}'+suffix
