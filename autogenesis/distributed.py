@@ -27,7 +27,7 @@ def local_slots(profile, limit, reserve):
     if profile.disk_free is None or profile.disk_free < reserve:
         return 0
     memory = profile.memory_available
-    return min(limit, profile.effective_cpus, memory // p.CPU_BYTES if memory is not None else 0)
+    return min(limit, profile.effective_cpus, max(0,memory-p.CPU_BYTES) // p.CPU_BYTES if memory is not None else 0)
 
 
 def remote_hello(context, node, reserve):
@@ -84,6 +84,7 @@ class Coordinator:
         self.cfg = frontier.cfg
         self.cursor = 0
         self._last_used = {}
+        self._cost_ns = {}
         self._inventory_report = {'state':'not-yet-probed','workers':[]}
         self._profile = None
         self._profile_at = 0
@@ -133,6 +134,7 @@ class Coordinator:
             known = {s[0] for s in local}|set(valid)
             self._blocked = {k:v for k,v in self._blocked.items() if k in known}
             self._last_used = {k:v for k,v in self._last_used.items() if k in known}
+            self._cost_ns = {k:v for k,v in self._cost_ns.items() if k in known}
             return local + remote
         except (OSError, ValueError, TypeError, KeyError, RecursionError):
             self._config = None
@@ -169,7 +171,10 @@ class Coordinator:
             return None
         if not candidates:
             return None
-        slot = min(candidates,key=lambda s: (self._last_used.get(s[0],-1),s[4],s[0]))
+        if work.lane=='heuristic':
+            slot=min(candidates,key=lambda s:(self._cost_ns.get(s[0],0)+s[4],self._last_used.get(s[0],-1),s[0]))
+        else:
+            slot = min(candidates,key=lambda s: (self._last_used.get(s[0],-1),s[4],s[0]))
         self.cursor += 1
         self._last_used[slot[0]] = self.cursor
         return slot
@@ -189,6 +194,12 @@ class Coordinator:
         if endpoint and isinstance(result, str):
             self._blocked[identity] = time.monotonic() + 10
         with self.store.atomic():
+            dispatch=self.store.db.execute("SELECT data_json FROM events WHERE type=? AND json_extract(data_json,'$.fence')=? LIMIT 2",(DISPATCH,work.fence)).fetchall()
+            if len(dispatch)!=1:raise RuntimeError('missing or ambiguous distributed dispatch')
+            bound=json.loads(dispatch[0][0])
+            if (bound['worker']!=identity or bound['node']!=work.node_id or bound['work']!=p.digest(asdict(work))
+                    or bound['peer']!=(endpoint.pin if endpoint else None)):
+                raise RuntimeError('completion does not match assigned worker and fenced work')
             previous = self.store.db.execute("SELECT data_json FROM events WHERE type=? AND json_extract(data_json,'$.fence')=?",
                                              (RETURN,work.fence)).fetchone()
             if previous:
@@ -229,10 +240,11 @@ class Coordinator:
                 "receipt": p.digest(json.loads(receipt[0])) if receipt else None,
                 "result": proposed, "reason":reason, "local_pid":pid,
             })
+        self._cost_ns[identity]=(3*self._cost_ns.get(identity,elapsed)+elapsed)//4
         return state
 
     def summary(self):
-        return dict(self._inventory_report)
+        return {**self._inventory_report,"workers":[{**w,"observed_service_ns":self._cost_ns.get(w["id"])} for w in self._inventory_report["workers"]]}
 
     def batch(self, max_slices=None):
         """One bounded batch, one authoritative writer; O runs alone.
@@ -381,6 +393,11 @@ def status(store, *, after=0, limit=50):
     from .frontier import exists
     queue=dict(store.db.execute("SELECT state,COUNT(*) FROM m_nodes GROUP BY state")) if exists(store) else {}
     results=dict(store.db.execute("SELECT json_extract(data_json,'$.state'),COUNT(*) FROM events WHERE type=? GROUP BY 1",(RETURN,)))
+    workers=[{"worker":r[0],"returns":r[1],"observed_wall_ns":r[2],"incomplete_or_refuted":r[3]} for r in store.db.execute("""
+        SELECT json_extract(data_json,'$.worker'),COUNT(*),SUM(CAST(json_extract(data_json,'$.elapsed_ns') AS REAL)),
+        SUM(CASE WHEN json_extract(data_json,'$.state') NOT IN ('ready','verified') THEN 1 ELSE 0 END)
+        FROM events WHERE type=? GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 16""",(RETURN,))]
     return {"version": p.VERSION, "dispatches": counts.get(DISPATCH,0), "returns": counts.get(RETURN,0),
+            "worker_summary":workers,
             "queue_states":queue,"inflight":queue.get("leased",0),"result_states":results,
             "records": records, "next_after": records[-1]["seq"] if records else after}
