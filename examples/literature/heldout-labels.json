@@ -1,0 +1,43 @@
+{
+  "notice": "Manual topic-level relevance labels, separate from ranking. No tuning or scientific novelty evidence.",
+  "queries": [
+    {
+      "query": "breadth first shortest paths",
+      "relevant": [
+        "g1",
+        "g2",
+        "g3"
+      ]
+    },
+    {
+      "query": "polynomial identity algebra induction",
+      "relevant": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    {
+      "query": "sorting algorithm benchmark",
+      "relevant": [
+        "a1",
+        "a2",
+        "a3"
+      ]
+    },
+    {
+      "query": "simulation sampling estimator variance",
+      "relevant": [
+        "s1",
+        "s2",
+        "s3"
+      ]
+    },
+    {
+      "query": "herbarium leaves",
+      "relevant": [
+        "n2"
+      ]
+    }
+  ]
+}

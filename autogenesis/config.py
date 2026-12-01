@@ -58,6 +58,7 @@ class Config:
     mathematical_discovery: bool = False
     proof_policy: str = "adaptive_v1"
     laboratory_evolution: bool = False
+    literature_research: bool = False
 
     def __post_init__(self) -> None:
         if type(self.open_ended) is not bool:
@@ -74,6 +75,8 @@ class Config:
             raise ValueError("mathematical discovery requires --open-ended and reviewed proof policy")
         if type(self.laboratory_evolution) is not bool or (self.laboratory_evolution and not self.open_ended):
             raise ValueError("laboratory evolution requires --open-ended")
+        if type(self.literature_research) is not bool or (self.literature_research and not self.open_ended):
+            raise ValueError('literature research requires --open-ended')
         from .hardware_backend import Policy
         if type(self.hardware_adaptive) is not bool or (self.hardware_adaptive and not self.open_ended):
             raise ValueError('hardware adaptive frontier requires --open-ended')

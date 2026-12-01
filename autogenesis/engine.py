@@ -488,6 +488,10 @@ class Autogenesis:
             from .lab_evolution import step as lab_step
             activity=lab_step(self)
             if activity is not None:return CycleResult(self.store.latest_tick(),None,activity)
+        if self.cfg.literature_research:
+            from .literature import step as literature_step
+            activity=literature_step(self)
+            if activity is not None:return CycleResult(self.store.latest_tick(),None,activity)
         state=self.frontier.step()
         if state is None:
             return CycleResult(tick,None,self.frontier.blocked_reason())
