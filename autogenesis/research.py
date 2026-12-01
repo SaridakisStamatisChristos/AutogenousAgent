@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import ssl
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -17,6 +18,10 @@ from .store import canon
 
 
 class EvidenceUnavailable(RuntimeError):
+    pass
+
+
+class ReferenceRateLimited(EvidenceUnavailable):
     pass
 
 
@@ -100,6 +105,9 @@ def openalex_sources(topic:int, *, timeout:float=8, transport=None) -> list[dict
                 if response.status!=200: raise EvidenceUnavailable('reference lookup unsuccessful')
                 raw=response.read(150001)
                 if len(raw)>150000: raise EvidenceUnavailable('reference response too large')
+        except urllib.error.HTTPError as exc:
+            if exc.code==429:raise ReferenceRateLimited('OpenAlex rate limited') from None
+            raise EvidenceUnavailable('OpenAlex unavailable: HTTPError') from None
         except (OSError,TimeoutError,ValueError) as exc:
             raise EvidenceUnavailable(f'OpenAlex unavailable: {type(exc).__name__}') from None
         try: data=json.loads(raw)

@@ -89,8 +89,8 @@ def normalize(raw):
     authors=[text(x,200) for x in authors]
     if raw["license"] not in LICENSES or raw["kind"] not in KINDS or raw["status"] not in STATUS:
         raise ValueError("explicit license, source type and status required")
-    published=iso(raw["published"]);retrieved=iso(raw["retrieved"])
-    if published>retrieved:raise ValueError("publication after retrieval")
+    published=None if raw["published"] is None else iso(raw["published"]);retrieved=iso(raw["retrieved"])
+    if published is not None and published>retrieved:raise ValueError("publication after retrieval")
     body=text(raw["text"],MAX_BYTES,multiline=True)
     if len(body.splitlines())>MAX_LINES:raise ValueError("too many lines")
     previous=raw["previous"]

@@ -1,0 +1,243 @@
+{
+  "notice": "Original synthetic test texts dedicated CC0-1.0; not real publications or evidence for scientific claims.",
+  "documents": [
+    {
+      "version": 1,
+      "identifier": "local:fixture-g1",
+      "aliases": [],
+      "title": "Graph shortest paths",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Breadth first traversal gives exact shortest paths in unweighted graphs. Compare exhaustive path enumeration."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-g2",
+      "aliases": [],
+      "title": "A finite traversal study",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "BFS distance results can be checked against a Floyd Warshall matrix on each graph."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-g3",
+      "aliases": [],
+      "title": "A comparison of route methods",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Shortest paths on disconnected graphs require explicit unreachable values."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-p1",
+      "aliases": [],
+      "title": "Polynomial identities",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Ring normalization verifies a polynomial identity by collecting coefficients exactly."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-p2",
+      "aliases": [],
+      "title": "Arithmetic reasoning notes",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Algebraic induction proves a natural number sum formula; check base and step."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-p3",
+      "aliases": [],
+      "title": "Formal calculations",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "An independent symbolic proof rejects a false identity using a counterexample."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-a1",
+      "aliases": [],
+      "title": "Sorting benchmarks",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Sorting algorithms should compare output with an independent reference and record work."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-a2",
+      "aliases": [],
+      "title": "A computational comparison",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Algorithm synthesis compares sorted permutations on disjoint test sets."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-a3",
+      "aliases": [],
+      "title": "Reproducible procedures",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Ordering routines require duplicate and boundary inputs in benchmark replication."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-s1",
+      "aliases": [],
+      "title": "Sampling estimator",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Simulation statistics distinguish exact expectation from sampling variance."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-s2",
+      "aliases": [],
+      "title": "Uncertain measurements",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Independent sampling can estimate uncertainty; small samples may conceal a bias."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-s3",
+      "aliases": [],
+      "title": "Statistical design notes",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Variance reduction needs matched random seeds and an independent estimator."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-n1",
+      "aliases": [],
+      "title": "A medieval manuscript",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "The parchment was repaired by a conservator."
+    },
+    {
+      "version": 1,
+      "identifier": "local:fixture-n2",
+      "aliases": [],
+      "title": "A botanical note",
+      "authors": [
+        "AUTOGENESIS synthetic fixture authors"
+      ],
+      "published": "2026-01-01",
+      "retrieved": "2026-01-01",
+      "license": "CC0-1.0",
+      "edition": "1",
+      "kind": "full_text",
+      "status": "active",
+      "previous": null,
+      "text": "Leaves and flowers were recorded in an herbarium."
+    }
+  ]
+}

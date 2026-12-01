@@ -39,7 +39,7 @@ def documents(state):
     return [state["sources"][key]["document"] for key in state["latest"].values()]
 
 def corpus_id(state):
-    return c.digest(sorted(state["latest"].items()))
+    return c.digest({"latest":sorted(state["latest"].items()),"annotations":sorted(state["assertions"])})
 
 def add_source(state,x,seq):
     c.exact(x,("document","origin"))
@@ -78,10 +78,9 @@ def imported(store,key,before=MAX_SEQ):
     old=director.get(store,"source",key,before)
     equal(old,normalized(old["metadata"],old["text"]))
     m=old["metadata"]
-    # I has retrieval date but no publication date; preserve it explicitly as
-    # a retrieval-dated local record, not a bibliographic publication assertion.
+    # I has retrieval date but no publication date; do not invent one.
     raw={"version":1,"identifier":"local:i-"+key,"aliases":[],"title":m["title"],
-         "authors":[m["author"]],"published":m["retrieved"],"retrieved":m["retrieved"],
+         "authors":[m["author"]],"published":None,"retrieved":m["retrieved"],
          "license":m["license"],"edition":m["version"],"kind":"full_text" if m["kind"]=="full_text" else "metadata",
          "status":"active","previous":None,"text":old["text"]}
     return {"document":c.source(raw),"origin":{"director_id":key}}
@@ -95,7 +94,7 @@ def live_doc(state,key):
 
 def entity(x):
     c.exact(x,("type","id"))
-    if x["type"] not in ENTITIES:raise ValueError("unknown entity type")
+    if type(x["type"]) is not str or x["type"] not in ENTITIES:raise ValueError("unknown entity type")
     c.text(x["id"],200)
     return x
 

@@ -95,6 +95,8 @@ def lookup(store,topic,*,enabled=False,transport=None,clock=time.time):
         # response limits. One attempt only; retries need a new reservation.
         raw=research.openalex_sources(topic,transport=transport)
         rows=normalize_rows(raw);status="success"
+    except research.ReferenceRateLimited:
+        status="rate_limited"
     except research.EvidenceUnavailable:
         status="unavailable"
     except (ValueError,TypeError,KeyError,AttributeError,UnicodeError,RecursionError):
