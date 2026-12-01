@@ -735,7 +735,7 @@ jobs:
             ${{ runner.temp }}/s-status.json
           if-no-files-found: warn
 
-  unified:
+  campaign-t-integration:
     name: Campaign T integrated research and isolated reuse
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -747,9 +747,9 @@ jobs:
       - name: Pinned real Docker images
         run: |
           docker pull python:3.11-alpine
-          docker pull gcc:14
+          docker pull gcc:14-bookworm
           echo "T_PYTHON=$(docker image inspect --format '{{.Id}}' python:3.11-alpine)" >> "$GITHUB_ENV"
-          echo "T_CPP=$(docker image inspect --format '{{.Id}}' gcc:14)" >> "$GITHUB_ENV"
+          echo "T_CPP=$(docker image inspect --format '{{.Id}}' gcc:14-bookworm)" >> "$GITHUB_ENV"
       - name: Adversarial T tests
         run: python -m unittest discover -s tests -p test_campaign_t.py -v
       - name: Three source-bound autonomous research chains
