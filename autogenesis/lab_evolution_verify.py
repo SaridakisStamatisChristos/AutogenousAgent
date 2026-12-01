@@ -20,6 +20,9 @@ def simulation(c):
             "coverage":len(set(xs)),"frequencies":[xs.count(i) for i in range(97)]}
 
 def check(plan,case,obs):
+    if type(plan) is dict and type(plan.get('version')) is int and plan['version']==2:
+        from .transfer import check as check_transfer
+        return check_transfer(plan,case,obs)
     try:
         if type(obs) is not dict or set(obs)!={"output","trace"}:return False
         p=d.normalize(plan);d.validate_case(p["domain"],case);trace=obs["trace"];out=obs["output"]
@@ -112,6 +115,9 @@ def minimize(plan,case,obs):
 def review(plan,capabilities):
     # Falsification only, no execution authority. Unknown operators remain inert.
     p=d.normalize(plan)
+    if p['version']==2:
+        from .transfer import review as review_transfer
+        return review_transfer(p,capabilities)
     try:compiled,missing=d.compile_plan(p,capabilities)
     except ValueError as exc:return {"state":"rejected","reason":str(exc),"missing":[],"fixtures":0,"mutations":0,"witness":None}
     if missing:return {"state":"missing","reason":"unreviewed capability or operator","missing":missing,"fixtures":0,"mutations":0,"witness":None}

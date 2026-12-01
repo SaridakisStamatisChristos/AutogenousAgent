@@ -233,6 +233,9 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     evidence=sub.add_parser('evidence',help='Read bounded frontier evidence pages')
     evidence.add_argument('--after',type=int,default=0)
     evidence.add_argument('--limit',type=int,default=50)
+    transfers=sub.add_parser('transfers',help='Inspect bounded source-bound research transfer evidence')
+    transfers.add_argument('--after',type=int,default=0)
+    transfers.add_argument('--limit',type=int,default=10)
     args=p.parse_args(argv)
     if args.command=='run':
         from .unified import apply_profile
@@ -246,6 +249,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.command=='inspect':
         from .unified import inventory
         print(json.dumps(inventory(args.home),indent=2,allow_nan=False));return 0
+    if args.command=='transfers':
+        try:
+            if not 0<=args.after<2**63 or not 1<=args.limit<=20:raise ValueError('invalid transfer page')
+            from .transfer import EVENT
+            from .habitat import exclusive_habitat
+            if not (args.home/'state.sqlite3').is_file():raise ValueError('initialize habitat first')
+            with exclusive_habitat(args.home),closing(Store(args.home/'state.sqlite3')) as store:
+                ok,reason=store.audit()
+                if not ok:raise RuntimeError(reason)
+                rows=[{'seq':r['seq'],**json.loads(r['data_json'])} for r in store.db.execute('SELECT seq,data_json FROM events WHERE type=? AND seq>? ORDER BY seq LIMIT ?',(EVENT,args.after,args.limit))]
+            print(json.dumps({'version':1,'rows':rows,'next_after':rows[-1]['seq'] if rows else args.after},indent=2,allow_nan=False));return 0
+        except (ValueError,OSError,RuntimeError) as exc:
+            print(str(exc),file=sys.stderr);return 2
     if args.command=='ready':
         args.command='health';args.require_ready=True
     if args.command in ('pause','resume','evidence'):
