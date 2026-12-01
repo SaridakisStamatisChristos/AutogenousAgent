@@ -68,12 +68,16 @@ def pin(path):
 def credentials(root):
     root.mkdir()
     openssl("req","-x509","-newkey","rsa:2048","-nodes","-days","2","-subj","/CN=S test CA",
+            "-addext","basicConstraints=critical,CA:TRUE,pathlen:0",
+            "-addext","keyUsage=critical,keyCertSign,cRLSign",
+            "-addext","subjectKeyIdentifier=hash",
             "-keyout",root/"ca.key","-out",root/"ca.pem")
     for name,purpose in (("coordinator","clientAuth"),("worker","serverAuth"),("intruder","clientAuth")):
         openssl("req","-new","-newkey","rsa:2048","-nodes","-subj","/CN="+name,
                 "-keyout",root/(name+".key"),"-out",root/(name+".csr"))
         ext=root/(name+".ext")
-        ext.write_text("basicConstraints=CA:FALSE\nextendedKeyUsage="+purpose+"\nsubjectAltName=IP:127.0.0.1\n")
+        ext.write_text("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
+                       "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\nextendedKeyUsage="+purpose+"\nsubjectAltName=IP:127.0.0.1\n")
         openssl("x509","-req","-in",root/(name+".csr"),"-CA",root/"ca.pem","-CAkey",root/"ca.key",
                 "-CAcreateserial","-days","2","-extfile",ext,"-out",root/(name+".pem"))
     return root
