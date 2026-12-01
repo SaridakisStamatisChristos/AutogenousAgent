@@ -142,3 +142,7 @@ raw wall observations, oracle equality, per-arm process counts, audit cost,
 queue growth and database size. The integrated candidate sequence may differ
 because parallel admission changes the eligible frontier; do not treat it as
 identical candidate coverage. TLS loopback is not a physical two-host trial.
+
+## Integration closure
+
+PR #23 merged at f8b8e98742e3a6a7d6e6190b64bd336e6005284e. Exact pre-merge CI [46596949765](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46596949765) and post-merge CI [46605404817](https://github.com/SaridakisStamatisChristos/AutogenousAgent/actions/runs/46605404817) both passed 19/19. Physical separate-machine and CUDA validation remain unverified. Campaign T builds on this exact experimental baseline; main was not merged.

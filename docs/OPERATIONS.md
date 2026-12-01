@@ -162,3 +162,19 @@ Use `python -m autogenesis --home habitat portfolio pause`, `portfolio resume`, 
 5. Archive a stopped habitat, verify the archive, retain the profile separately and restore into a new directory when needed.
 
 [Final hosted resource and migration evidence](CAMPAIGN_L.md) informs sizing but does not establish a hardware minimum or target-host uptime.
+
+## v3.0 experimental operator workflow
+
+Use a fresh habitat for first qualification:
+```bash
+python -m autogenesis --home ./research inspect
+python -m autogenesis --home ./research run --research-profile cpu-offline --managed --cycles 100 --daily-limit 1000
+python -m autogenesis --home ./research frontier status
+python -m autogenesis --home ./research evidence --limit 20
+python -m autogenesis --home ./research transfers --limit 10
+python -m autogenesis --home ./research lab-evolution list
+python -m autogenesis --home ./research audit
+```
+During a running managed service, use inspect/ready, pause/resume and heartbeat dashboards; stop the owner before database-backed approval, transfers or archive. Ready is a heartbeat/admission check, not hardware detection. The proof profile narrows the reviewed research focus; distributed defaults to two local workers, not an external network. For a CUDA profile, set explicit device and pinned image with --allow-cuda after checking actual capabilities. Inspect does not confer authority.
+
+For a reviewed digest from lab-evolution list, a local operator may approve a bounded two-run plan, start a finite run until the canary is checked, stop, explicitly activate, and run again. Inspect dependent result and replay before retirement. Never activate on the basis of an unverified proposal. Preserve the original archive and restore to a fresh directory, rather than downgrading an upgraded habitat in place. See [T](CAMPAIGN_T.md) and [S](CAMPAIGN_S.md).

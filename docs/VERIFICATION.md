@@ -105,3 +105,7 @@ The inherited assurance jobs remain mandatory. Campaign G adds the expansion sui
 ## v2.0 unified acceptance
 
 The authoritative final v2.0 results and earlier trial provenance are in [Campaign L](CAMPAIGN_L.md). The sections above preserve historical evidence. The latest implementation acceptance is the post-merge run linked at the top.
+
+## Experimental v3.0 assurance
+
+All 19 inherited A–S jobs remain mandatory; T adds three jobs for actual integrated research, predeclared 10,000-slice endurance/matched comparisons, and direct v2/M–S migration/installed CLI. [Campaign T report](CAMPAIGN_T.md) links the raw artifacts and preserves failures. The 477-test matrix (Python 3.11–3.13) checks legacy and T contracts. A passed finite workload is not a guarantee of general correctness, unbounded uptime, novel science, or physical GPU/remote qualification. Any red job blocks release until repaired or independently demonstrated transient and rerun successfully on the exact candidate. Keep pre-merge and post-merge evidence separate.
