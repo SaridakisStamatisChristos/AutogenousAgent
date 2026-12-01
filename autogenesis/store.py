@@ -281,6 +281,10 @@ class Store:
             ok,reason=audit_evolution(self)
             if not ok:return False,reason
             if reason!='lab evolution unused':message+='; '+reason
+            from .literature import audit as audit_literature
+            ok,reason=audit_literature(self)
+            if not ok:return False,reason
+            if reason!='literature unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
