@@ -253,3 +253,7 @@ v2.4 adds typed quantified conjectures, exact counterexample search, polynomial/
 ## Experimental laboratory evolution (Campaign Q)
 
 v2.5 introduces a typed declarative DAG search over reviewed operators, four new composition families, independent fixture and hidden checks, exact digest/environment/run-scoped approvals, explicit canary activation, immutable revisions and replayable retired research. The running engine can propose and review but never approve its own laboratory. Existing K commands are unchanged. See [Campaign Q](docs/CAMPAIGN_Q.md) for the contract and operator workflow.
+
+## Experimental literature and novelty assessment (Campaign R)
+
+v2.6 adds a bounded, versioned licensed corpus with DOI/OpenAlex aliases, retractions, exact line citations, separate operator annotations, auditable local retrieval, checked M–Q evidence-linked research opportunities and explicit operator novelty assessments. It remains offline by default; optional bibliographic lookup is explicitly invoked and shares the existing provider quota. The engine cannot assert scientific novelty from search misses. See [Campaign R](docs/CAMPAIGN_R.md) for precise contracts and acceptance scope.
