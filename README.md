@@ -257,3 +257,7 @@ v2.5 introduces a typed declarative DAG search over reviewed operators, four new
 ## Experimental literature and novelty assessment (Campaign R)
 
 v2.6 adds a bounded, versioned licensed corpus with DOI/OpenAlex aliases, retractions, exact line citations, separate operator annotations, auditable local retrieval, checked N–Q evidence-linked research opportunities and explicit operator novelty assessments. It remains offline by default; optional bibliographic lookup is explicitly invoked and shares the existing provider quota. The engine cannot assert scientific novelty from search misses. See [Campaign R](docs/CAMPAIGN_R.md) for precise contracts and acceptance scope.
+
+### Experimental Campaign S
+
+The opt-in v2.7 candidate adds bounded local and certificate-pinned remote workers while preserving the authoritative coordinator. See [Campaign S](docs/CAMPAIGN_S.md) and [distributed operations](docs/DISTRIBUTED_OPERATIONS.md). The released v2.0 baseline above is unchanged; physical multi-host and CUDA qualification remain separate evidence requirements.

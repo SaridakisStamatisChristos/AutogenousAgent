@@ -71,10 +71,14 @@ class Autogenesis:
         from .lab_evolution import recover as recover_evolution
         recover_evolution(self.store)
         self.frontier = None
+        self.distributed = None
         if config.open_ended:
             from .frontier import Frontier
             self.frontier=Frontier(self.store,config)
             self.frontier.recover(exclusive_owner=True)
+            if config.distributed_workers > 1 or config.distributed_config is not None:
+                from .distributed import Coordinator
+                self.distributed = Coordinator(self.frontier)
         self.cognition = CognitiveRuntime(self)
         local = OllamaBrain(config.llm_model,config.llm_url) if config.llm_model else None
         if config.fleet_config_path is not None:
@@ -492,6 +496,11 @@ class Autogenesis:
             from .literature import step as literature_step
             activity=literature_step(self)
             if activity is not None:return CycleResult(self.store.latest_tick(),None,activity)
+        if self.distributed is not None:
+            states = self.distributed.batch()
+            if not states:
+                return CycleResult(tick,None,self.frontier.blocked_reason())
+            return CycleResult(self.store.latest_tick(),None,'distributed slices: '+','.join(states))
         state=self.frontier.step()
         if state is None:
             return CycleResult(tick,None,self.frontier.blocked_reason())

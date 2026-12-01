@@ -48,7 +48,7 @@ def _decode_result(raw, work):
     return cp,obj["done"]
 
 
-def _isolated(work, timeout):
+def _isolated(work, timeout, observer=None):
     # Fixed trusted code and at most one bounded record, not a generated program.
     # -I disables environment-based Python imports; the installed package parent
     # is the only explicit import path. No secrets or habitat path are passed.
@@ -57,10 +57,23 @@ def _isolated(work, timeout):
     if os.name=="nt" and "SYSTEMROOT" in os.environ:
         env["SYSTEMROOT"]=os.environ["SYSTEMROOT"]
     try:
-        proc=subprocess.run([sys.executable,"-I","-c",bootstrap,str(Path(__file__).resolve().parent.parent)],
-            input=canonical(asdict(work)).encode("ascii"),stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,timeout=timeout,check=False,env=env)
-        return _decode_result(proc.stdout,work) if proc.returncode==0 else "unknown"
+        cmd=[sys.executable,"-I","-c",bootstrap,str(Path(__file__).resolve().parent.parent)]
+        data=canonical(asdict(work)).encode("ascii")
+        if observer is None:
+            proc=subprocess.run(cmd,input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                timeout=timeout,check=False,env=env)
+            output=proc.stdout
+        else:
+            with subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL,env=env) as proc:
+                try:
+                    observer(proc.pid)
+                    output,_=proc.communicate(data,timeout=timeout)
+                except BaseException:
+                    proc.kill()
+                    proc.communicate()
+                    raise
+        return _decode_result(output,work) if proc.returncode==0 else "unknown"
     except subprocess.TimeoutExpired:
         return "timeout"
     except OSError:
@@ -69,7 +82,7 @@ def _isolated(work, timeout):
         return "unknown"
 
 
-def execute_bounded(work, *, timeout=5.0, worker=None):
+def execute_bounded(work, *, timeout=5.0, worker=None, observer=None):
     """Separate process, bounded output, mandatory terminate/kill/join.
 
     The worker argument is trusted test instrumentation, never external data.
@@ -77,7 +90,9 @@ def execute_bounded(work, *, timeout=5.0, worker=None):
     if type(timeout) not in (int,float) or not 0<timeout<=10:
         raise ValueError("invalid worker timeout")
     if worker is None:
-        return _isolated(work,timeout)
+        return _isolated(work,timeout,observer)
+    if observer is not None:
+        raise ValueError('observer only supported on the reviewed subprocess path')
     ctx=mp.get_context("spawn")
     reader,writer=ctx.Pipe(duplex=False)
     process=ctx.Process(target=worker,args=(writer,work),daemon=True)

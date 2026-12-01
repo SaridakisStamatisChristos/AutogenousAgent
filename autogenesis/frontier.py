@@ -489,6 +489,19 @@ class Frontier:
         work = self.claim()
         if work is None:
             return None
+        return self.execute(work, supervised=supervised)
+
+    def abandon(self, work):
+        """Interrupt exactly one current lease without inventing a receipt."""
+        with self.store.atomic():
+            row = self._row(work.node_id)
+            c, cp = _decode(row)
+            if row['state'] != 'leased' or row['fence'] != work.fence or c != work.candidate or cp != work.checkpoint:
+                raise RuntimeError('stale frontier abandonment')
+            self.db.execute("UPDATE m_nodes SET state='interrupted',expires=0,reason='worker disconnected',updated=? WHERE id=?", (self.now(),work.node_id))
+            _seal(self.store,'m_nodes',work.node_id,NODE_EVENT)
+
+    def execute(self, work, *, supervised=True):
         if work.candidate.space.name in O_SPACES:
             from . import hardware_kernels as hk,hardware_evidence as he
             if self.hardware_controller is None:raise RuntimeError("hardware policy disabled")

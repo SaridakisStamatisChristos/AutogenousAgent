@@ -59,10 +59,17 @@ class Config:
     proof_policy: str = "adaptive_v1"
     laboratory_evolution: bool = False
     literature_research: bool = False
+    distributed_workers: int = 1
+    distributed_config: Path | None = None
 
     def __post_init__(self) -> None:
         if type(self.open_ended) is not bool:
             raise ValueError('open_ended must be boolean')
+        if (type(self.distributed_workers) is not int or not 1 <= self.distributed_workers <= 8
+                or (not self.open_ended and (self.distributed_workers != 1 or self.distributed_config is not None))):
+            raise ValueError('distributed workers require open-ended mode and a 1..8 batch cap')
+        if self.distributed_config is not None and Path(self.distributed_config).resolve().is_relative_to(Path(self.home).resolve()):
+            raise ValueError('worker configuration must remain outside the research habitat')
         from .synthesis_search import POLICIES
         if (type(self.program_synthesis) is not bool or (self.program_synthesis and not self.open_ended)
             or self.synthesis_policy not in POLICIES):

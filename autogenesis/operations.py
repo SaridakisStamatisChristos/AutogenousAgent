@@ -142,7 +142,8 @@ def status_record(engine, *, phase: str, now: float, start: float, cycles: int,
             'coding_enabled': cfg.enable_coding, 'sandbox_ready': engine.sandbox_ready,
             'disk_free_bytes': shutil.disk_usage(cfg.home).free, 'disk_reserve_bytes': cfg.min_free_bytes,
             'quota': quota_summary(engine, now),
-            **({'frontier':engine.frontier.status(limit=1)['coverage']} if getattr(engine,'frontier',None) is not None else {})}
+            **({'frontier':engine.frontier.status(limit=1)['coverage']} if getattr(engine,'frontier',None) is not None else {}),
+            **({'distributed':engine.distributed.summary()} if getattr(engine,'distributed',None) is not None else {})}
 
 
 @contextmanager

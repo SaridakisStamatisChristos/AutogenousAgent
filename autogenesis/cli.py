@@ -24,6 +24,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
     run.add_argument('--program-synthesis',action='store_true',help='Opt in to typed program synthesis within the open-ended frontier')
     run.add_argument('--synthesis-policy',choices=('enumerative_v1','adaptive_v1'),default='adaptive_v1')
+    run.add_argument('--distributed-workers',type=int,default=1,help='Maximum concurrent reviewed research slices (1..8)')
+    run.add_argument('--distributed-config',type=Path,help='Operator-provisioned mutually authenticated worker inventory')
     run.add_argument('--open-ended',action='store_true',help='Opt in to the persistent Campaign M research frontier')
     run.add_argument('--laboratory-evolution',action='store_true',help='Opt in to controlled Campaign Q declarative laboratories')
     run.add_argument('--literature-research',action='store_true',help='Opt in to offline literature-grounded opportunities')
@@ -210,6 +212,10 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     hardware.add_argument('--trials',type=int,default=3)
     hardware.add_argument('--after',type=int,default=0)
     hardware.add_argument('--limit',type=int,default=20)
+    distributed=sub.add_parser('distributed',help='Inspect sealed worker routing and outcomes')
+    distributed.add_argument('action',choices=('status',))
+    distributed.add_argument('--after',type=int,default=0)
+    distributed.add_argument('--limit',type=int,default=50)
     frontier=sub.add_parser('frontier',help='Inspect or pause/resume the persistent research frontier')
     frontier.add_argument('action',choices=('status','evidence','pause','resume'))
     frontier.add_argument('--after',type=int,default=0)
@@ -235,6 +241,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.command=='hardware':
         from .hardware_cli import dispatch
         return dispatch(args)
+    if args.command=='distributed':
+        from .distributed import status
+        try:
+            with closing(Store(args.home/'state.sqlite3')) as store:
+                ok,reason=store.audit()
+                if not ok:raise RuntimeError(reason)
+                print(json.dumps(status(store,after=args.after,limit=args.limit),indent=2,allow_nan=False))
+            return 0
+        except (OSError,ValueError,RuntimeError) as exc:
+            print(str(exc),file=sys.stderr);return 2
     if args.command=='frontier':
         from .frontier import inspect_frontier,inspect_evidence
         from .portfolio import set_pause
@@ -299,6 +315,7 @@ def main(argv: list[str] | None = None) -> int:
                      mathematical_discovery=args.mathematical_discovery,proof_policy=args.proof_policy,
                      laboratory_evolution=args.laboratory_evolution,
                      literature_research=args.literature_research,
+                     distributed_workers=args.distributed_workers,distributed_config=args.distributed_config,
                      hardware_adaptive=args.hardware_adaptive,backend_policy=args.backend_policy,
                      allow_cuda=args.allow_cuda,cuda_device=args.cuda_device,cuda_image=args.cuda_image,
                      cpp_image=args.cpp_image,cpu_fallback=args.cpu_fallback,hardware_workers=args.hardware_workers,

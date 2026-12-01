@@ -285,6 +285,10 @@ class Store:
             ok,reason=audit_literature(self)
             if not ok:return False,reason
             if reason!='literature unused':message+='; '+reason
+            from .distributed import audit as audit_distributed
+            ok,reason=audit_distributed(self)
+            if not ok:return False,reason
+            if reason!='distributed unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:
