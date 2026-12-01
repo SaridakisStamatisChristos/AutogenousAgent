@@ -387,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
             cfg=apply(cfg,profile)
         engine = Autogenesis(cfg)
         try:
-            if engine.unified_startup is not None:
+            if cfg.integrated_research:
                 print(json.dumps({'research_startup':engine.unified_startup},allow_nan=False),file=sys.stderr)
             if args.managed:
                 import threading
