@@ -2,6 +2,7 @@
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
+import ipaddress
 import re
 import secrets
 import socket
@@ -208,8 +209,10 @@ class Endpoint:
         hash_id(self.pin)
         if self.worker.startswith("local-"):
             raise ValueError("reserved local worker namespace")
-        if (type(self.host) is not str or not re.fullmatch(r"[A-Za-z0-9.:-]{1,253}", self.host)
-                or type(self.port) is not int or not 1 <= self.port <= 65535
+        if type(self.host) is not str or len(self.host) > 64:
+            raise ValueError("numeric IP address required")
+        ipaddress.ip_address(self.host)  # no unbounded DNS lookup during a lease
+        if (type(self.port) is not int or not 1 <= self.port <= 65535
                 or type(self.hardware) is not bool):
             raise ValueError("invalid endpoint")
 
@@ -220,7 +223,7 @@ class RemoteConfig:
     nodes: tuple
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, *, forbidden_home=None):
         obj = read_config(path)
         if (type(obj) is not dict or set(obj) != {"version", "ca", "cert", "key", "workers"}
                 or type(obj["version"]) is not int or obj["version"] != VERSION
@@ -235,7 +238,10 @@ class RemoteConfig:
         def path_for(k):
             if type(obj[k]) is not str or not obj[k] or len(obj[k]) > 4096:
                 raise ValueError("invalid TLS path")
-            return Path(path).resolve().parent / obj[k]
+            result = (Path(path).resolve().parent / obj[k]).resolve()
+            if forbidden_home is not None and result.is_relative_to(Path(forbidden_home).resolve()):
+                raise ValueError("TLS material must remain outside the research habitat")
+            return result
         return cls(client_context(path_for("ca"), path_for("cert"), path_for("key")), nodes)
 
 
