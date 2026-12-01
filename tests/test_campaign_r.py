@@ -192,6 +192,12 @@ class Grounded(unittest.TestCase):
         self.assertEqual(op["action"],"reconcile_conflicting_findings")
         self.assertEqual(op["novelty"],"unchecked")
         self.assertTrue(op["conflicts"])
+        plan=op["followup_plan"]
+        self.assertEqual(plan["source_contract_sha256"],c.digest(op["source"]["contract"]))
+        self.assertEqual(plan["source_payload_sha256"],op["source"]["payload_sha256"])
+        self.assertIn("conflicting",plan["precondition"])
+        self.assertTrue(plan["baseline"] and plan["independent_test"] and plan["budget"])
+        self.assertEqual(plan["authority"],"inert_proposal_only")
         self.assertEqual(l.assess(s,op["seq"],review(s,a))["review"]["state"],"prior_art_found")
         with self.assertRaises(ValueError):l.assess(s,op["seq"],review(s,a,state="novelty_supported"))
         with self.assertRaises(ValueError):l.propose(s,seq)

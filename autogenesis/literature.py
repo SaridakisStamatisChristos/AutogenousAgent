@@ -127,7 +127,18 @@ def experimental_source(store,seq,before=MAX_SEQ):
         payload=json.loads(row["data_json"])
         state=(payload["research"]["state"] if row["type"]=="math_record_v1" else
                payload["project"]["state"] if row["type"]=="synthesis_record_v1" else payload["record"]["state"])
-        return {**x,"correctness":state,"kind":row["type"]}
+        if row["type"]=="math_record_v1":
+            r=payload["research"]
+            contract={"statement":r["statement"],"statement_id":r["statement_id"],"scope":r["scope"],
+                      "obligation":r["obligation"],"certificate_sha256":r["certificate_sha256"],
+                      "witness":r["observations"]["witness"]}
+        elif row["type"]=="synthesis_record_v1":
+            r=payload["project"]
+            contract={k:r[k] for k in ("domain","rank","selected","budget","freeze","scope","checks","baseline_j")}
+        else:
+            r=payload["record"]
+            contract={k:r[k] for k in ("abi","task","oracle_sha256","scope")}
+        return {**x,"correctness":state,"kind":row["type"],"contract":contract,"payload_sha256":c.digest(payload)}
     row=store.db.execute("SELECT type,data_json,hash FROM events WHERE seq=?",(seq,)).fetchone()
     if row is None or row["type"]!=q.EVENT:raise ValueError("checked experimental source required")
     e=json.loads(row["data_json"])
@@ -136,7 +147,49 @@ def experimental_source(store,seq,before=MAX_SEQ):
     it=items.get(e["data"]["digest"])
     if it is None or not any(r["result_seq"]==seq and r["state"]=="verified" for r in it["runs"]):
         raise ValueError("detached Q result")
-    return {"seq":seq,"sha256":row["hash"],"domain":it["plan"]["domain"],"correctness":"verified","kind":q.EVENT}
+    plan=it["plan"]
+    contract={k:plan[k] for k in ("domain","input","output","objective","candidate","data","oracle","termination","budget")}
+    contract.update(plan_sha256=it["digest"],run=e["data"]["run"],checked_cases=e["data"]["checked_cases"])
+    return {"seq":seq,"sha256":row["hash"],"domain":plan["domain"],"correctness":"verified","kind":q.EVENT,
+            "contract":contract,"payload_sha256":c.digest(e)}
+
+def followup_plan(src,action,citations,conflicts):
+    """Reviewed declarative protocols, not executable paths or authority."""
+    domain=src["domain"];kind=src["kind"]
+    if kind=="hardware_run_v1":
+        baseline="independent direct-product exact modular block oracle on the original task"
+        independent="repeat the identical block-count task on portable CPU and compare each block"
+        budget={"task_count":1,"new_backend_authority":False}
+        objective="replicate exact modular count before considering statistical transfer"
+    elif domain=="symbolic_proof":
+        baseline="independent exact evaluator and the applicable certificate checker"
+        independent=("replay the exact counterexample and test smaller assignments under the original assumptions"
+                     if src["correctness"]=="refuted" else
+                     "recheck the exact statement, premises and proof; test disjoint finite assignments without promoting survival to proof")
+        budget={"assignment_limit":64,"proof_attempt_limit":3}
+        objective="separate exact refutation, finite evidence and checked theorem status"
+    elif domain=="algorithm_benchmark":
+        baseline="reviewed fixed algorithm and independent reference on identical inputs"
+        independent="freeze candidate before two disjoint holdout and replication batches; report cost units separately"
+        budget={"candidate_limit":12,"holdout_cases":8,"replication_cases":8}
+        objective="test correctness and matched-budget work without unsupported speed claims"
+    elif domain=="simulation_statistics":
+        baseline="exact finite distribution or independently implemented recurrence on identical parameters"
+        independent="use disjoint deterministic seeds, matched sample size and report finite uncertainty"
+        budget={"replications":2,"sample_limit":256}
+        objective="identify sampling bias and discrepancy without empirical generalization"
+    else:
+        baseline="exhaustive small graph optimization including canonical tie-breaking"
+        independent="test disconnected, empty-edge and complete graphs with independently enumerated optima"
+        budget={"max_vertices":8,"case_limit":8}
+        objective="compare feasible and optimal objective values on small finite graphs"
+    return {"version":1,"action":action,"objective":objective,"baseline":baseline,
+            "independent_test":independent,"budget":budget,
+            "source_payload_sha256":src["payload_sha256"],"source_contract_sha256":c.digest(src["contract"]),
+            "literature_sources":[x["source_id"] for x in citations],
+            "precondition":"operator review of conflicting source claims before choosing assumptions" if conflicts else "operator review of source relevance and original scope",
+            "acceptance":"independent verifier; report counterexamples, unknowns and negative outcomes; no automatic novelty or execution approval",
+            "authority":"inert_proposal_only"}
 
 def opportunity_data(store,state,seq,search_seq,before=MAX_SEQ):
     src=experimental_source(store,seq,before)
@@ -169,7 +222,7 @@ def opportunity_data(store,state,seq,search_seq,before=MAX_SEQ):
         "graph_optimization":"exhaustive_small_graph_baseline"}[src["domain"]]
     return {"source":src,"search_seq":search_seq,"corpus_sha256":corpus_id(state),
             "citations":citations,"annotation_ids":sorted(a["id"] for a in annotations),
-            "conflicts":sorted(conflicts),"action":action,
+            "conflicts":sorted(conflicts),"action":action,"followup_plan":followup_plan(src,action,citations,conflicts),
             "assumptions":["Original computational result retains its exact recorded scope.",
                            "Lexical relevance and operator annotations are not expert validation.",
                            "Replicate against an independent baseline under the original assumptions."],

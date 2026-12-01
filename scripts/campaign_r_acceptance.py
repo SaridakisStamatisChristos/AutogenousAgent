@@ -80,6 +80,8 @@ def benchmark(root):
     item=result["rows"][0]
     require(item["source"]["seq"]==seq and item["novelty"]=="unchecked" and item["citations"],"grounded lineage absent")
     require(item["authority"]=="inert_proposal_only","authority broadened")
+    plan=item["followup_plan"]
+    require(plan["source_contract_sha256"]==c.digest(item["source"]["contract"]) and plan["baseline"] and plan["independent_test"],"missing scoped replication plan")
     snap=archive_habitat(home,root/"snapshot");require(verify_snapshot(snap)[0],"R snapshot")
     restored=restore_snapshot(snap,root/"restored")
     require(op(restored,"list","--kind","opportunities")==result,"restored opportunity changed")

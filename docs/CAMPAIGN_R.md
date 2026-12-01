@@ -54,7 +54,13 @@ verified; typed assertion annotations are operator-provided claims with no
 semantic validation. Source or annotation changes invalidate current novelty
 assessments without rewriting history. Opposing annotations on the same
 typed entity produce a conflict-reconciliation opportunity. A result must
-be linked to an earlier checked P/N/O/Q record. Follow-up proposals are inert
+be linked to an earlier checked P/N/O/Q record. The proposal pins the checked
+record payload and original mathematical or computational contract (statement,
+obligations, candidate, workload or reviewed DAG scope as applicable). It
+contains a bounded reviewed replication protocol, independent baseline/test,
+objective, source citations and explicit preconditions. For O modular results,
+the baseline is the identical direct-product oracle, not a fictional empirical
+simulation. Follow-up proposals are inert
 and never grant execution approval. No search hit is automatically promoted
 to prior art or novelty.
 
