@@ -79,6 +79,10 @@ class Autogenesis:
             if config.distributed_workers > 1 or config.distributed_config is not None:
                 from .distributed import Coordinator
                 self.distributed = Coordinator(self.frontier)
+        self.unified_startup = None
+        if config.integrated_research:
+            from .unified import startup
+            self.unified_startup = startup(self)
         self.cognition = CognitiveRuntime(self)
         local = OllamaBrain(config.llm_model,config.llm_url) if config.llm_model else None
         if config.fleet_config_path is not None:
@@ -488,13 +492,18 @@ class Autogenesis:
         tick=self.store.latest_tick()+1
         if reason in ('halt: minimum free storage reserve reached','pause: operator admission paused'):
             return CycleResult(tick,None,reason)
-        if self.cfg.laboratory_evolution:
-            from .lab_evolution import step as lab_step
-            activity=lab_step(self)
-            if activity is not None:return CycleResult(self.store.latest_tick(),None,activity)
-        if self.cfg.literature_research:
-            from .literature import step as literature_step
-            activity=literature_step(self)
+        order = ('laboratory', 'literature')
+        if self.cfg.integrated_research:
+            from .unified import auxiliary_order
+            order = auxiliary_order(self.store)
+        for subsystem in order:
+            activity = None
+            if subsystem == 'laboratory' and self.cfg.laboratory_evolution:
+                from .lab_evolution import step as lab_step
+                activity = lab_step(self)
+            elif subsystem == 'literature' and self.cfg.literature_research:
+                from .literature import step as literature_step
+                activity = literature_step(self)
             if activity is not None:return CycleResult(self.store.latest_tick(),None,activity)
         if self.distributed is not None:
             states = self.distributed.batch()

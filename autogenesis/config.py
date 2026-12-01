@@ -61,10 +61,18 @@ class Config:
     literature_research: bool = False
     distributed_workers: int = 1
     distributed_config: Path | None = None
+    integrated_research: bool = False
+    frontier_policy: str = 'hybrid_v1'
 
     def __post_init__(self) -> None:
         if type(self.open_ended) is not bool:
             raise ValueError('open_ended must be boolean')
+        from .unified import FRONTIER_POLICIES
+        if (type(self.integrated_research) is not bool or self.frontier_policy not in FRONTIER_POLICIES
+                or (not self.open_ended and (self.integrated_research or self.frontier_policy != 'hybrid_v1'))):
+            raise ValueError('unified research and frontier policy require open-ended mode')
+        if self.integrated_research and (self.research_network or self.llm_model or self.fleet_config_path or self.gemini_model or self.lab_synthesis_model):
+            raise ValueError('integrated research requires offline/model-free execution')
         if (type(self.distributed_workers) is not int or not 1 <= self.distributed_workers <= 8
                 or (not self.open_ended and (self.distributed_workers != 1 or self.distributed_config is not None))):
             raise ValueError('distributed workers require open-ended mode and a 1..8 batch cap')

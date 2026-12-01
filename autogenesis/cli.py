@@ -18,7 +18,11 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog='autogenesis',description=f'AUTOGENESIS v{__version__} — autonomous coding and evidence research labs')
     p.add_argument('--home',type=Path,default=Path('./habitat'),help='Persistent habitat directory')
     sub = p.add_subparsers(dest='command',required=True)
-    run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)')
+    run = sub.add_parser('run',help='Self-generate objectives and research them (no task prompt)',allow_abbrev=False)
+    from .unified import PROFILES,FRONTIER_POLICIES
+    run.add_argument('--research-profile',choices=PROFILES,help='Reviewed offline preset; never grants GPU/remote/laboratory authority')
+    run.add_argument('--integrated-research',action='store_true',help='Opt in to fair integrated M–S research coordination')
+    run.add_argument('--frontier-policy',choices=FRONTIER_POLICIES,default='hybrid_v1')
     group = run.add_mutually_exclusive_group()
     group.add_argument('--cycles',type=int,default=12,help='Finite run length (default 12)')
     group.add_argument('--forever',action='store_true',help='Continue until halted or resource budget reached')
@@ -221,11 +225,31 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     frontier.add_argument('--after',type=int,default=0)
     frontier.add_argument('--limit',type=int,default=50)
     sub.add_parser('lab-check',help='Check coding isolation readiness without running any untrusted code')
-    return p.parse_args(argv)
+    sub.add_parser('inspect',help='Read machine inventory, profiles and service status without opening the database')
+    ready=sub.add_parser('ready',help='Check actual managed heartbeat readiness (not just hardware presence)')
+    ready.add_argument('--stale-seconds',type=float,default=120)
+    sub.add_parser('pause',help='Pause admissions in an existing habitat')
+    sub.add_parser('resume',help='Resume admissions in an existing habitat')
+    evidence=sub.add_parser('evidence',help='Read bounded frontier evidence pages')
+    evidence.add_argument('--after',type=int,default=0)
+    evidence.add_argument('--limit',type=int,default=50)
+    args=p.parse_args(argv)
+    if args.command=='run':
+        from .unified import apply_profile
+        try:apply_profile(args,sys.argv[1:] if argv is None else argv)
+        except ValueError as exc:p.error(str(exc))
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
+    if args.command=='inspect':
+        from .unified import inventory
+        print(json.dumps(inventory(args.home),indent=2,allow_nan=False));return 0
+    if args.command=='ready':
+        args.command='health';args.require_ready=True
+    if args.command in ('pause','resume','evidence'):
+        args.action=args.command;args.command='frontier'
     if args.command=='synthesis':
         from .synthesis_cli import dispatch
         return dispatch(args)
@@ -311,6 +335,7 @@ def main(argv: list[str] | None = None) -> int:
         cfg = Config(home=args.home,seed=args.seed,interval_seconds=args.interval,
                      max_experiments=args.max_experiments if args.max_experiments is not None or args.forever or args.open_ended else 500,
                      open_ended=args.open_ended,program_synthesis=args.program_synthesis,
+                     integrated_research=args.integrated_research,frontier_policy=args.frontier_policy,
                      synthesis_policy=args.synthesis_policy,
                      mathematical_discovery=args.mathematical_discovery,proof_policy=args.proof_policy,
                      laboratory_evolution=args.laboratory_evolution,
@@ -346,6 +371,8 @@ def main(argv: list[str] | None = None) -> int:
             cfg=apply(cfg,profile)
         engine = Autogenesis(cfg)
         try:
+            if engine.unified_startup is not None:
+                print(json.dumps({'research_startup':engine.unified_startup},allow_nan=False),file=sys.stderr)
             if args.managed:
                 import threading
                 from .operations import supervise,stop_signals

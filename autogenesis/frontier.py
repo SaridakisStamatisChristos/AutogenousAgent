@@ -368,7 +368,8 @@ class Frontier:
             if meta["dispatches"]%4==0 or not has_ready:
                 self._admit(meta)
                 meta = self._meta()
-            lane = "heuristic" if meta["dispatches"]%4==3 else "fair"
+            from .unified import lane as select_lane
+            lane = select_lane(self.cfg.frontier_policy, meta["dispatches"])
             # Indexed per-state candidates, then deterministic constant-size merge.
             order = "priority DESC,last_service,id" if lane=="heuristic" else "last_service,id"
             rows = []
