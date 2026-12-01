@@ -82,5 +82,9 @@ R5: paired fixed top-3 retrieval with manually labeled synthetic held-out
 topics and independent line/hash validation; real checked Q canary followed by
 a running R opportunity, snapshot replay, actual Q checkout migration with old
 I source import, P/N/O records, Q replay, historical quota/artefact preservation
-and separate-path rollback. Results belong to exact CI artifacts; no claim of
+and separate-path rollback. Because Q approval binds the bytes of store.py,
+R audit integration intentionally invalidates the live readiness of old Q
+approvals. Old approval payloads and retired replay remain exact; no activation
+authority is transferred. The migration gate requires that readiness transition
+and exact equality of every other catalog field. Results belong to exact CI artifacts; no claim of
 external retrieval quality or scientific novelty follows from the synthetic corpus.

@@ -123,7 +123,16 @@ def migrate(root,python_image,cpp_image):
         imported=op(upgraded,"import-i","--id",old_id)
         with closing(Store(upgraded/"state.sqlite3")) as s:
             require(s.audit()[0],s.audit()[1])
-            require(q.catalog(s)==q_old,"old Q catalog changed")
+            # Q approvals bind store.py bytes. R intentionally changes that
+            # file; the old immutable approval and retired evidence must stay,
+            # while live readiness MUST become false, never inherited authority.
+            expected=json.loads(json.dumps(q_old))
+            for row in expected["rows"]:
+                if row["environment_current"] is not None:
+                    require(row["environment_current"] is True,"old Q environment not current at source")
+                    row["environment_current"]=False
+            current=q.catalog(s)
+            require(current==expected,"old Q catalog changed beyond required environment requalification: "+str(current))
             require(prefix_digest(s.db,n)==prefix,"old journal prefix changed")
             require([q.replay(s,key,i) for i in range(2)]==q_replays,"Q replay changed")
             require(math.page(s,limit=50)["rows"]==old_p and synthesis.page(s,limit=50)["rows"]==old_n and hardware.page(s,limit=50)["rows"]==old_o,"old P/N/O evidence changed")
@@ -150,7 +159,8 @@ def migrate(root,python_image,cpp_image):
         write(root/"migration.json",{"version":1,"baseline":Q_BASE,"historical_events":n,"prefix_sha256":prefix,
              "preserved_rows":{k:len(v) for k,v in historical.items()},"preserved_frontier":{k:len(v) for k,v in m_old.items()},
              "quota_rows":sum(len(x) for x in quotas.values()),"artifacts":len(old_artifacts),
-             "old_Q_replays":2,"old_I_source":old_id,"R_import":imported,
+             "old_Q_replays":2,"Q_environment_requalification":"required; old readiness invalidated; history unchanged",
+             "old_I_source":old_id,"R_import":imported,
              "R_followup":item["source"],"upgrade":"verified","restore":"verified","separate_path_rollback":"verified"})
     finally:subprocess.run(["git","worktree","remove","--force",str(checkout)],check=True)
 
