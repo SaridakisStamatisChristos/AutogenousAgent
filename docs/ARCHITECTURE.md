@@ -195,3 +195,28 @@ The opt-in K controller maintains an append-only digest-bound approval lifecycle
 ## v2.0 trust and scheduling summary
 
 The portfolio is an admission restriction, never a new capability source. The controller admits only registered families with compatible budgets. Model and procedural suggestions remain untrusted input. Existing tasks drain independently of profile eligibility; K approval and activation stay distinct. Independent checks seal evidence before knowledge, cross-domain reuse or artifact export. See [final acceptance](CAMPAIGN_L.md) for the finite verified scope.
+
+## Experimental v3.0 architecture (M–T)
+
+The opt-in unified configuration retains the fixed-family scheduler and shared budget/journal. M's persistent frontier admits reviewed spaces with explicit fair service; N evolves typed finite programs; O qualifies CPU/CUDA backends; P distinguishes exact proof, bounded observation, refutation and unknown; Q controls composed laboratories; R links checked results to licensed source passages; S uses local workers or explicitly configured authenticated remotes. T's journal-derived auxiliary rotation prevents laboratory/literature activity from monopolizing frontier dispatch. See [T contract](CAMPAIGN_T.md).
+
+```mermaid
+flowchart LR
+    CLI[Reviewed CLI profiles] --> C[Single coordinator]
+    C --> J[(Sealed journal and shared quotas)]
+    C --> M[M durable frontier]
+    M --> N[N typed synthesis]
+    M --> O[O qualified hardware]
+    M --> P[P proof search]
+    C --> S[S supervised workers]
+    S --> M
+    N --> T[T frozen evidence transfer]
+    T --> Q[Q review and explicit authorization]
+    P --> J
+    O --> J
+    Q --> R[R licensed evidence follow-up]
+    R --> J
+    Q --> J
+```
+
+The version-2 Q transfer plan binds one verified N record and its frozen candidate, reconstructs actual metamorphic cases, and checks an exact finite P certificate. Old Q version-1 records retain their original verifier. Version-2 worker environments have a distinct registry and source digest; old approvals cannot be reinterpreted as current execution authority. Literature outputs remain inert follow-up proposals. Remote workers cannot write the ledger. Generated Python/C++ remains confined to the existing pinned Docker interface.

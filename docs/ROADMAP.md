@@ -112,3 +112,7 @@ Completed and merged: strict weighted portfolios; admission pause/resume; bounde
 - Evaluate research novelty and utility against stronger external baselines before making discovery claims.
 
 No new campaign is implied or started by this roadmap.
+
+## Experimental v3.0 M–T integration
+
+The former post-v2 agenda above is retained as historical context. Campaigns M–S are implemented on the experimental branch. T integrates the frontier, synthesis, hardware, proof, laboratory evolution, literature and distributed execution into explicit research profiles and evidence-bound transfers. [Candidate scope and trial results](CAMPAIGN_T.md). The release gate is exact-head CI plus experimental-branch post-merge CI. Main integration, target-host deployment, actual CUDA hardware, physical two-host execution and prolonged observation remain separate decisions/evidence gates. No unrestricted AGI or scientific novelty claim.

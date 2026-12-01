@@ -381,7 +381,11 @@ def step(engine):
     store=engine.store;state=history(store)
     if not state["latest"] or len(state["opportunities"])>=MAX_OPPORTUNITIES or len(state["searches"])>=MAX_SEARCHES:return None
     seen={o["source"]["seq"] for o in state["opportunities"].values() if o["corpus_sha256"]==corpus_id(state)}
-    for row in store.db.execute("SELECT seq FROM events WHERE type IN ('math_record_v1','synthesis_record_v1','hardware_run_v1','lab_evolution_v1') ORDER BY seq DESC LIMIT 64"):
+    rows=[]
+    if engine.cfg.integrated_research:
+        rows.extend(store.db.execute("SELECT seq FROM events WHERE type='lab_evolution_v1' AND json_extract(data_json,'$.action')='result' AND json_extract(data_json,'$.data.state')='verified' ORDER BY seq DESC LIMIT 64"))
+    rows.extend(store.db.execute("SELECT seq FROM events WHERE type IN ('math_record_v1','synthesis_record_v1','hardware_run_v1','lab_evolution_v1') ORDER BY seq DESC LIMIT 64"))
+    for row in rows:
         if row["seq"] in seen:continue
         try:src=experimental_source(store,row["seq"])
         except (ValueError,KeyError):continue

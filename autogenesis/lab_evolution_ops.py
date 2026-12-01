@@ -73,6 +73,9 @@ def _proof(s):
     return research(s,limit=32)
 
 def execute(plan,case):
+    if type(plan) is dict and type(plan.get('version')) is int and plan['version']==2:
+        from .transfer import execute as execute_transfer
+        return execute_transfer(plan,case)
     compiled,missing=d.compile_plan(plan,[d.CAPABILITY])
     if missing:raise ValueError("unavailable operator")
     p=compiled["plan"];d.validate_case(p["domain"],case);values={"input":case}

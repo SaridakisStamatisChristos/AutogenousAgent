@@ -289,6 +289,10 @@ class Store:
             ok,reason=audit_distributed(self)
             if not ok:return False,reason
             if reason!='distributed unused':message+='; '+reason
+            from .transfer import audit as audit_transfer
+            ok,reason=audit_transfer(self)
+            if not ok:return False,reason
+            if reason!='transfer unused':message+='; '+reason
             return True,message+'; state seals and counters valid'
 
     def agent(self, name: str, role: str, tick: int, parent_id: int | None = None) -> int:

@@ -261,3 +261,16 @@ v2.6 adds a bounded, versioned licensed corpus with DOI/OpenAlex aliases, retrac
 ### Experimental Campaign S
 
 The opt-in v2.7 candidate adds bounded local and certificate-pinned remote workers while preserving the authoritative coordinator. See [Campaign S](docs/CAMPAIGN_S.md) and [distributed operations](docs/DISTRIBUTED_OPERATIONS.md). The released v2.0 baseline above is unchanged; physical multi-host and CUDA qualification remain separate evidence requirements.
+
+### Experimental v3.0 integrated research candidate (Campaign T)
+
+Campaign T integrates reviewed M–S capabilities behind explicit opt-in profiles. Existing v2 commands and the main-branch release remain unchanged. See [Campaign T acceptance contract](docs/CAMPAIGN_T.md) for precise evidence boundaries and operator procedures.
+
+```bash
+python -m autogenesis --home ./research inspect
+python -m autogenesis --home ./research run --research-profile cpu-offline --managed --cycles 100 --daily-limit 1000
+python -m autogenesis --home ./research transfers
+python -m autogenesis --home ./research audit
+```
+
+All proposed laboratories still require explicit stopped-owner approval and activation after a checked canary. Neither hardware detection nor an evidence transfer grants permission to use a GPU, network, remote host or generated code outside the existing isolation boundary.

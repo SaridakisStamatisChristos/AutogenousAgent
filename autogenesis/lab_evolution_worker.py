@@ -15,19 +15,26 @@ FILES=("lab_evolution_dsl.py","lab_evolution_ops.py","lab_evolution_verify.py",
        "symbolic_invention.py","synthesis_ir.py","synthesis_search.py","synthesis_verify.py",
        "invention_spaces.py","coding.py","lab_evolution.py","graph_lab.py","store.py")
 
+FILES_V2=(*FILES,'transfer.py')
+
+def registry_v2():
+    from .transfer import registry_digest
+    return d.digest({'q_v1':d.registry_digest(),'transfer_v2':registry_digest()})
+
 def environment():
     root=Path(__file__).resolve().parent
-    return {"version":1,"registry":d.registry_digest(),"python":platform.python_version(),
+    return {"version":2,"registry":registry_v2(),"python":platform.python_version(),
             "implementation":platform.python_implementation(),"system":platform.system(),
             "architecture":platform.machine(),"capabilities":[d.CAPABILITY],
-            "sources":{name:sha256((root/name).read_bytes()).hexdigest() for name in FILES},
+            "sources":{name:sha256((root/name).read_bytes()).hexdigest() for name in FILES_V2},
             "isolation":"fixed_reviewed_subprocess_v1"}
 
 def validate_environment(e):
     if (type(e) is not dict or set(e)!={"version","registry","python","implementation","system","architecture",
-        "capabilities","sources","isolation"} or type(e["version"]) is not int or e["version"]!=1
-        or e["registry"]!=d.registry_digest() or e["capabilities"]!=[d.CAPABILITY]
-        or e["isolation"]!="fixed_reviewed_subprocess_v1" or type(e["sources"]) is not dict or set(e["sources"])!=set(FILES)):
+        "capabilities","sources","isolation"} or type(e["version"]) is not int or e["version"] not in (1,2)
+        or e["registry"]!=(d.registry_digest() if e["version"]==1 else registry_v2()) or e["capabilities"]!=[d.CAPABILITY]
+        or e["isolation"]!="fixed_reviewed_subprocess_v1" or type(e["sources"]) is not dict
+        or set(e["sources"])!=set(FILES if e["version"]==1 else FILES_V2)):
         raise ValueError("invalid environment contract")
     for x in e["sources"].values():d.sha(x)
     for k in ("python","implementation","system","architecture"):

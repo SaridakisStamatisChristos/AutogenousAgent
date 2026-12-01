@@ -115,6 +115,9 @@ def proposal(domain,*,scale=4,cases=None,parent=None,variant=0):
             "capabilities":[CAPABILITY],"parent":parent}
 
 def normalize(p):
+    if type(p) is dict and type(p.get('version')) is int and p['version']==2:
+        from .transfer import normalize as normalize_transfer
+        return normalize_transfer(p)
     if type(p) is not dict or set(p)!=set(proposal("graph_optimization")):
         raise ValueError("unknown or missing plan field")
     if len(canonical(p))>16384:raise ValueError("plan size")
@@ -169,6 +172,9 @@ def normalize(p):
 
 def compile_plan(p,capabilities):
     p=normalize(p)
+    if p['version']==2:
+        from .transfer import compile_plan as compile_transfer
+        return compile_transfer(p,capabilities)
     missing=["operator:"+n["op"] for n in p["nodes"] if n["op"] not in OPS]
     if p["oracle"]!=CONTRACTS[p["domain"]][-1]:missing.append("oracle:"+p["oracle"])
     if p["verifier"]!="strict_independent_v1":missing.append("verifier:"+p["verifier"])
@@ -183,6 +189,9 @@ def registry_digest():
                    "oracle_cost":dict(ORACLE_COST),"max_cost":MAX_COST})
 
 def fixtures(p,run,partition):
+    if type(p) is dict and type(p.get('version')) is int and p['version']==2:
+        from .transfer import fixtures as transfer_fixtures
+        return transfer_fixtures(p,run,partition)
     from random import Random
     from itertools import combinations
     integer(run,0,MAX_RUNS-1)

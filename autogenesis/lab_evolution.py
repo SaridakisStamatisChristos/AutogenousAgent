@@ -54,6 +54,9 @@ def proposal_data(store,plan,origin,src=None):
         d.integer(src["seq"],1,2**63-1)
         if not d.same(src,source(store,src["seq"])) or src["domain"]!=p["domain"]:raise ValueError("source mismatch")
     if origin=="operator" and src is not None:raise ValueError("operator submission cannot claim automatic transfer")
+    if p["version"]==2:
+        from .transfer import require_binding
+        require_binding(store,p,origin,src)
     return {"digest":d.digest(p),"plan":p,"origin":origin,"source":src}
 
 def review_data(item,caps):
@@ -62,6 +65,7 @@ def review_data(item,caps):
 
 def approval_data(item,runs,env):
     d.integer(runs,2,d.MAX_RUNS);w.validate_environment(env)
+    if item["plan"]["version"]==2 and env["version"]!=2:raise ValueError("transfer requires v2 worker qualification")
     compiled,missing=d.compile_plan(item["plan"],env["capabilities"])
     if missing:raise ValueError("missing reviewed capability")
     return {"digest":item["digest"],"authority":"local_operator","runs":runs,
@@ -332,9 +336,12 @@ def utility(items):
                     if domain=="symbolic_proof":
                         state=out["state"];findings[state]=findings.get(state,0)+1
                     elif domain=="algorithm_benchmark":
-                        state=out["project"]["state"];findings[state]=findings.get(state,0)+1
-                        for case in out["extra"]:
-                            key="extra_"+case["state"];findings[key]=findings.get(key,0)+1
+                        if "research" in out:
+                            key="metamorphic_"+out["research"]["state"];findings[key]=findings.get(key,0)+1
+                        else:
+                            state=out["project"]["state"];findings[state]=findings.get(state,0)+1
+                            for case in out["extra"]:
+                                key="extra_"+case["state"];findings[key]=findings.get(key,0)+1
                     elif domain=="simulation_statistics":
                         findings["observed_residue_coverage"]=findings.get("observed_residue_coverage",0)+out["coverage"]
                     else:findings["exact_optima"]=findings.get("exact_optima",0)+1
@@ -378,6 +385,9 @@ def step(engine):
     for it in items.values():
         if it["phase"]=="submitted":
             return "laboratory review: "+review(engine.store,it["digest"])["state"]
+    if engine.cfg.integrated_research:
+        from .transfer import propose_running as propose_transfer
+        return propose_transfer(engine)
     key=propose_running(engine)
     return "laboratory proposal: "+key if key else None
 

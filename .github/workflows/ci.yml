@@ -1,4 +1,4 @@
-name: AUTOGENESIS v2.7 experimental assurance
+name: AUTOGENESIS v3.0 experimental assurance
 on:
   push:
     branches: [main, experimental/v3-open-ended-research]
@@ -87,7 +87,7 @@ jobs:
       - name: Build distribution
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" run --managed --no-coding --cycles 10 --interval 0 --max-experiments 3
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python -m autogenesis --home "$RUNNER_TEMP/ag-wheel" audit
@@ -102,7 +102,7 @@ jobs:
         with:
           name: autogenesis-v2.4-wheel-py${{ matrix.python }}
           path: |
-            ${{ runner.temp }}/wheels/autogenesis_research-2.7.0-*.whl
+            ${{ runner.temp }}/wheels/autogenesis_research-3.0.0-*.whl
             ${{ runner.temp }}/ag-l-installed/installed.json
           if-no-files-found: error
   docker:
@@ -125,7 +125,7 @@ jobs:
       - name: Installed v2 isolated software invention and unified workflow
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/ag-installed" "$RUNNER_TEMP"/wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/ag-installed" python "$GITHUB_WORKSPACE/scripts/campaign_l_installed.py" --installed "$RUNNER_TEMP/ag-installed" --root "$RUNNER_TEMP/ag-l-docker" --software
       - uses: actions/upload-artifact@v4
@@ -382,7 +382,7 @@ jobs:
       - name: Managed frontier CLI and installed wheel
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/m-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/m-installed" "$RUNNER_TEMP"/m-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/m-installed" "$RUNNER_TEMP"/m-wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/m-installed"
           python -m autogenesis --home "$RUNNER_TEMP/ag-m-cli" run --open-ended --managed --no-coding --cycles 30 --interval 0
@@ -431,7 +431,7 @@ jobs:
       - name: Installed wheel, managed N CLI and snapshot
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/n-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/n-installed" "$RUNNER_TEMP"/n-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/n-installed" "$RUNNER_TEMP"/n-wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/n-installed"
           python -m autogenesis --home "$RUNNER_TEMP/n-cli" run --open-ended --program-synthesis --managed --no-coding --cycles 8 --interval 0
@@ -481,7 +481,7 @@ jobs:
       - name: Installed wheel and opt-in O/N/M CLI
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/o-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/o-installed" "$RUNNER_TEMP"/o-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/o-installed" "$RUNNER_TEMP"/o-wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/o-installed"
           python -m autogenesis --home "$RUNNER_TEMP/o-cli" hardware profile --json > "$RUNNER_TEMP/o-profile.json"
@@ -520,7 +520,7 @@ jobs:
       - name: CPU-only wheel import and CLI
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/o-arm-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/o-arm-installed" "$RUNNER_TEMP"/o-arm-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/o-arm-installed" "$RUNNER_TEMP"/o-arm-wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           PYTHONPATH="$RUNNER_TEMP/o-arm-installed" python -m autogenesis hardware profile --json > "$RUNNER_TEMP/o-arm-profile.json"
       - uses: actions/upload-artifact@v4
@@ -562,7 +562,7 @@ jobs:
       - name: Installed wheel and documented proof CLI
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/p-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/p-installed" "$RUNNER_TEMP"/p-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/p-installed" "$RUNNER_TEMP"/p-wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/p-installed"
           python -m autogenesis math investigate --rank 4 > "$RUNNER_TEMP/p-investigate.json"
@@ -615,7 +615,7 @@ jobs:
       - name: Installed wheel and operator lifecycle CLI
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/q-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/q-installed" "$RUNNER_TEMP"/q-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/q-installed" "$RUNNER_TEMP"/q-wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/q-installed"
           python -m autogenesis --home "$RUNNER_TEMP/q-cli" run --open-ended --laboratory-evolution --managed --no-coding --cycles 2 --interval 0
@@ -671,7 +671,7 @@ jobs:
       - name: Installed wheel and offline literature CLI
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/r-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/r-installed" "$RUNNER_TEMP"/r-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/r-installed" "$RUNNER_TEMP"/r-wheels/autogenesis_research-3.0.0-*.whl
           python -c 'import json,sys; json.dump(json.load(open("examples/literature/cc0-corpus.json"))["documents"][0],open(sys.argv[1],"w"))' "$RUNNER_TEMP/r-source.json"
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/r-installed"
@@ -715,7 +715,7 @@ jobs:
       - name: Installed wheel and documented local distributed CLI
         run: |
           python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/s-wheels"
-          python -m pip install --no-deps --target "$RUNNER_TEMP/s-installed" "$RUNNER_TEMP"/s-wheels/autogenesis_research-2.7.0-*.whl
+          python -m pip install --no-deps --target "$RUNNER_TEMP/s-installed" "$RUNNER_TEMP"/s-wheels/autogenesis_research-3.0.0-*.whl
           cd "$RUNNER_TEMP"
           export PYTHONPATH="$RUNNER_TEMP/s-installed"
           python -m autogenesis --home "$RUNNER_TEMP/s-cli" run --open-ended --distributed-workers 2 --managed --no-coding --cycles 8 --interval 0
@@ -733,4 +733,85 @@ jobs:
             ${{ runner.temp }}/s-crash/crash.json
             ${{ runner.temp }}/s-migration/migration.json
             ${{ runner.temp }}/s-status.json
+          if-no-files-found: warn
+
+  campaign-t-integration:
+    name: Campaign T integrated research and isolated reuse
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pinned real Docker images
+        run: |
+          docker pull python:3.11-alpine
+          docker pull gcc:14-bookworm
+          echo "T_PYTHON=$(docker image inspect --format '{{.Id}}' python:3.11-alpine)" >> "$GITHUB_ENV"
+          echo "T_CPP=$(docker image inspect --format '{{.Id}}' gcc:14-bookworm)" >> "$GITHUB_ENV"
+      - name: Adversarial T tests
+        run: python -m unittest discover -s tests -p test_campaign_t.py -v
+      - name: Three source-bound autonomous research chains
+        run: python -m scripts.campaign_t_acceptance --mode integration --root "$RUNNER_TEMP/ag-t-integration" --python-image "$T_PYTHON" --cpp-image "$T_CPP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-t-integration
+          path: ${{ runner.temp }}/ag-t-integration/integration.json
+          if-no-files-found: warn
+  unified-endurance:
+    name: Campaign T 10000-slice endurance and matched evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m scripts.campaign_t_acceptance --mode comparison --root "$RUNNER_TEMP/ag-t-comparison"
+      - run: python -m scripts.campaign_t_acceptance --mode endurance --root "$RUNNER_TEMP/ag-t-endurance"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-t-endurance-comparison
+          path: |
+            ${{ runner.temp }}/ag-t-endurance/*.json
+            ${{ runner.temp }}/ag-t-comparison/*.json
+          if-no-files-found: warn
+  unified-migration:
+    name: Campaign T direct v2 and M-S migrations and installed distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m scripts.campaign_t_migration --root "$RUNNER_TEMP/ag-t-migrations"
+      - name: Installed wheel unified CLI
+        run: |
+          python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/t-wheel"
+          python -m pip install --no-deps --target "$RUNNER_TEMP/t-installed" "$RUNNER_TEMP"/t-wheel/autogenesis_research-3.0.0-*.whl
+          cd "$RUNNER_TEMP"
+          export PYTHONPATH="$RUNNER_TEMP/t-installed"
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" inspect
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" run --research-profile cpu-offline --managed --cycles 8 --interval 0 --daily-limit 200
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" pause
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" resume
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" evidence
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" transfers
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" audit
+          python -m autogenesis --home "$RUNNER_TEMP/t-home" archive --destination "$RUNNER_TEMP/t-snapshot"
+          python -m autogenesis --home "$RUNNER_TEMP/t-restored" restore --source "$RUNNER_TEMP/t-snapshot"
+          python -m autogenesis --home "$RUNNER_TEMP/t-restored" audit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-t-migration-wheel
+          path: |
+            ${{ runner.temp }}/ag-t-migrations/migration.json
+            ${{ runner.temp }}/t-wheel/*.whl
           if-no-files-found: warn

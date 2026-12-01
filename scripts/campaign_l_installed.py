@@ -23,7 +23,7 @@ def until(e,predicate,cycles=1000):
 
 
 def exercise(root,installed,software=False):
-    require(autogenesis.__version__=='2.7.0','incorrect installed version')
+    require(autogenesis.__version__=='3.0.0','incorrect installed version')
     require(Path(autogenesis.__file__).resolve().is_relative_to(installed.resolve()),'source checkout shadowed installation')
     root.mkdir(parents=True,exist_ok=False);home=root/'habitat'
     names=('prime_gaps','graph_invariants','knapsack','cellular_automaton','sampling_estimator',
@@ -42,7 +42,11 @@ def exercise(root,installed,software=False):
     e=start(80)
     try:
         until(e,lambda:e.store.count()==80 and not e.scheduler.active_count())
-        require(e.store.scheduler.counts()=={'succeeded':160},'installed tasks not complete')
+        counts_now=e.store.scheduler.counts()
+        if counts_now!={'succeeded':160}:
+            failures=[dict(row) for row in e.store.db.execute("SELECT id,goal_id,stage,status FROM tasks WHERE status!='succeeded' ORDER BY id LIMIT 20")]
+            print(json.dumps({'failed_task_counts':counts_now,'failed_task_rows':failures},allow_nan=False),flush=True)
+        require(counts_now=={'succeeded':160},'installed tasks not complete: '+str(counts_now))
         complete=[x for x in g.projects(e.store,limit=50) if x['state']=='completed']
         require(bool(complete),'installed cross-domain project absent')
         require(any(x['status']=='replicated' for x in invention.projects(e.store,limit=50)),'installed E replication missing')
