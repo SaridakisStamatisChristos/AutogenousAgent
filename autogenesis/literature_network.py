@@ -35,13 +35,31 @@ def normalize_rows(rows):
                     "semantic_validation":False})
     return out
 
-def replay_event(state,kind,x,seq):
+def reservation(store,reservation_id):
+    c.integer(reservation_id,1,2**63-1)
+    if not store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='external_lookups'").fetchone():
+        raise ValueError('provider reservation ledger absent')
+    row=store.db.execute('SELECT id,provider,created_epoch,utc_day FROM external_lookups WHERE id=?',(reservation_id,)).fetchone()
+    if row is None or row['provider']!='openalex':raise ValueError('missing shared provider reservation')
+    return dict(row)
+
+
+def reserve_data(store,topic,reservation_id):
+    c.integer(topic,0,len(research.TOPICS)-1)
+    row=reservation(store,reservation_id)
+    return {'provider':'openalex','adapter':VERSION,'topic':topic,'query':research.TOPICS[topic].query,
+            'date':row['utc_day'],'authority':'local_operator','reservation_id':reservation_id,
+            'reservation_sha256':c.digest(row)}
+
+
+def replay_event(store,state,kind,x,seq):
     network=state["network"]
     if kind=="network_reserve":
-        c.exact(x,("provider","adapter","topic","query","date","authority"))
-        c.integer(x["topic"],0,len(research.TOPICS)-1)
-        if x["provider"]!="openalex" or x["adapter"]!=VERSION or x["query"]!=research.TOPICS[x["topic"]].query or x["authority"]!="local_operator":
-            raise ValueError("invalid network authority or endpoint scope")
+        c.exact(x,("provider","adapter","topic","query","date","authority","reservation_id","reservation_sha256"))
+        if c.digest(x)!=c.digest(reserve_data(store,x["topic"],x["reservation_id"])):
+            raise ValueError("invalid network authority, endpoint or reservation scope")
+        if any(r["request"]["reservation_id"]==x["reservation_id"] for r in network.values()):
+            raise ValueError("provider reservation already consumed")
         c.iso(x["date"])
         if len(network)>=MAX_REQUESTS or sum(r["request"]["date"]==x["date"] for r in network.values())>=DAY_LIMIT:
             raise ValueError("R network quota")
@@ -85,10 +103,9 @@ def lookup(store,topic,*,enabled=False,transport=None,clock=time.time):
     if len(state["network"])>=MAX_REQUESTS or sum(r["request"]["date"]==day for r in state["network"].values())>=DAY_LIMIT:
         return {"state":"rate_limited","rows":[]}
     # Reuse the same provider-wide reservations as legacy I/G research.
-    ok,reason=store.reserve_external_lookup("openalex",now,day_limit=DAY_LIMIT,minute_limit=MINUTE_LIMIT)
-    if not ok:return {"state":"rate_limited","reason":reason,"rows":[]}
-    seq=l.event(store,"network_reserve",{"provider":"openalex","adapter":VERSION,"topic":topic,
-        "query":research.TOPICS[topic].query,"date":day,"authority":"local_operator"})
+    reservation_id,reason=store.reserve_external_lookup("openalex",now,day_limit=DAY_LIMIT,minute_limit=MINUTE_LIMIT,with_id=True)
+    if reservation_id is None:return {"state":"rate_limited","reason":reason,"rows":[]}
+    seq=l.event(store,"network_reserve",reserve_data(store,topic,reservation_id))
     rows=[];status="unavailable"
     try:
         # Existing adapter enforces endpoint, TLS, no redirects/proxy and

@@ -58,6 +58,13 @@ class Corpus(unittest.TestCase):
         self.assertTrue(c.check_citation(l.history(self.store)["sources"][key]["document"],cite(self.store,key)))
         self.assertTrue(self.store.audit()[0],self.store.audit())
 
+    def test_url_alias_normalization_and_body_relevance(self):
+        self.assertEqual(c.identifier("https://doi.org/10.1234/EXAMPLE%2FABC"),"doi:10.1234/example/abc")
+        self.assertEqual(c.identifier("https://openalex.org/W42/"),"oa:w42")
+        with self.assertRaises(ValueError):c.identifier("https://doi.org/10.1234/bad%zz")
+        doc=c.source(fixture(text="Unrelated medieval parchment."))
+        self.assertIsNone(c.best_citation("polynomial proof",doc))
+
     def test_identity_conflicts(self):
         a=record(self.store,fixture("a",identifier="doi:10.1234/a"))
         b=record(self.store,fixture("b",identifier="oa:w99"))
@@ -140,11 +147,25 @@ class Corpus(unittest.TestCase):
         now=1796000000
         for i,(fn,state) in enumerate(((rate,"rate_limited"),(unavailable,"unavailable"),(malformed,"invalid_response"))):
             self.assertEqual(net.lookup(self.store,0,enabled=True,transport=fn,clock=lambda:now+61*i)["state"],state)
-        seq=l.event(self.store,"network_reserve",{"provider":"openalex","adapter":net.VERSION,"topic":0,
-            "query":research.TOPICS[0].query,"date":"2026-12-01","authority":"local_operator"})
+        reservation_id,why=self.store.reserve_external_lookup("openalex",now+61*3,with_id=True)
+        self.assertIsNotNone(reservation_id,why)
+        request=net.reserve_data(self.store,0,reservation_id)
+        seq=l.event(self.store,"network_reserve",request)
+        with self.assertRaises(ValueError):l.event(self.store,"network_reserve",request)
         net.recover(self.store)
         self.assertEqual(l.history(self.store)["network"][seq]["result"]["state"],"interrupted")
         self.assertTrue(self.store.audit()[0],self.store.audit())
+
+    def test_network_reservation_tamper(self):
+        now=1796000000
+        reservation_id,why=self.store.reserve_external_lookup("openalex",now,with_id=True)
+        self.assertIsNotNone(reservation_id,why)
+        x=net.reserve_data(self.store,0,reservation_id)
+        seq=l.event(self.store,"network_reserve",x)
+        self.assertTrue(self.store.audit()[0],self.store.audit())
+        self.store.db.execute("UPDATE external_lookups SET created_epoch=created_epoch+1 WHERE id=?",(reservation_id,))
+        self.store.db.commit()
+        self.assertFalse(self.store.audit()[0])
 
 class Grounded(unittest.TestCase):
     def setUp(self):
@@ -196,6 +217,12 @@ class Grounded(unittest.TestCase):
         l.annotate(s,assertion(s,a))
         self.assertFalse(l.catalog(s,"opportunities")["rows"][0]["current"])
         with self.assertRaises(ValueError):l.assess(s,op["seq"],claimed)
+
+    def test_offline_opportunity_resource_gate(self):
+        s=self.engine.store;self.source();record(s,fixture())
+        with patch("autogenesis.hardware.available_memory",return_value=1):
+            self.assertIsNone(l.step(self.engine))
+        self.assertEqual(l.catalog(s,"opportunities")["rows"],[])
 
     def test_invalid_config(self):
         with self.assertRaises(ValueError):Config(home=self.home,literature_research=True)

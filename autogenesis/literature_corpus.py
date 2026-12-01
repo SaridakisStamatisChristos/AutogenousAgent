@@ -8,6 +8,7 @@ from datetime import date
 from hashlib import sha256
 import re
 import json
+from urllib.parse import unquote
 from pathlib import Path
 from .director_corpus import LICENSES
 from .store import canon
@@ -65,10 +66,18 @@ def hexid(x):
 def identifier(x):
     x=text(x,240).strip().lower()
     for prefix in ("https://doi.org/","http://doi.org/","doi:"):
-        if x.startswith(prefix):x=x[len(prefix):];break
+        if x.startswith(prefix):
+            x=x[len(prefix):]
+            if prefix.startswith("http"):
+                if re.search(r"%(?![0-9a-f]{2})",x):raise ValueError("malformed DOI URL encoding")
+                x=unquote(x,encoding="utf-8",errors="strict").lower()
+            break
     if DOI.fullmatch(x):return "doi:"+x
     for prefix in ("https://openalex.org/","oa:"):
-        if x.startswith(prefix):x=x[len(prefix):];break
+        if x.startswith(prefix):
+            x=x[len(prefix):]
+            if prefix.startswith("https") and x.endswith("/"):x=x[:-1]
+            break
     if OA.fullmatch(x):return "oa:"+x
     if LOCAL.fullmatch(x):return x
     raise ValueError("unsupported bibliographic identifier")
@@ -159,8 +168,11 @@ def retrieve(q,docs,*,policy="lexical_v1",limit=8):
 
 def best_citation(q,doc):
     words=tokens(q);lines=doc["text"].splitlines()
-    order=sorted(range(len(lines)),key=lambda i:(-len(words&tokens(lines[i])),i))
+    def relevance(line):
+        body=tokens(line)
+        return 3*len(words&body)+sum(1 for g in GROUPS if words.intersection(g) and body.intersection(g))
+    order=sorted(range(len(lines)),key=lambda i:(-relevance(lines[i]),i))
     for i in order:
-        if lines[i].strip() and len(lines[i].encode("utf-8"))<=1600:
+        if relevance(lines[i])>0 and lines[i].strip() and len(lines[i].encode("utf-8"))<=1600:
             return citation(doc,i+1,i+1)
     return None

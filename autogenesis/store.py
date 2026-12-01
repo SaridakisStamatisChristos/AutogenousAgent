@@ -436,8 +436,13 @@ class Store:
         return {'attempts':int(row['n']), 'reserved_tokens':int(row['t'])}
 
     def reserve_external_lookup(self,provider:str,now:float,*,day_limit:int=20,
-                                minute_limit:int=2) -> tuple[bool,str]:
-        """Durably reserve optional bibliography lookups BEFORE network I/O."""
+                                minute_limit:int=2,with_id:bool=False) -> tuple[bool|int|None,str]:
+        """Durably reserve optional bibliography lookups BEFORE network I/O.
+
+        The default legacy result is unchanged; with_id returns the exact
+        committed reservation identity or None, for R's sealed journal.
+        """
+        if type(with_id) is not bool:raise ValueError('invalid reservation identity option')
         if provider!='openalex' or now<=0 or day_limit<1 or minute_limit<1:
             raise ValueError('invalid external lookup reservation')
         day=datetime.fromtimestamp(now,timezone.utc).date().isoformat()
@@ -455,11 +460,12 @@ class Store:
                               (provider,now-60)).fetchone()[0]
             if n>=day_limit or m>=minute_limit:
                 self.db.rollback()
-                return False,'daily_quota' if n>=day_limit else 'minute_quota'
-            self.db.execute('INSERT INTO external_lookups(provider,created_epoch,utc_day) VALUES(?,?,?)',
+                return (None if with_id else False),'daily_quota' if n>=day_limit else 'minute_quota'
+            cur=self.db.execute('INSERT INTO external_lookups(provider,created_epoch,utc_day) VALUES(?,?,?)',
                             (provider,now,day))
+            reservation_id=int(cur.lastrowid)
             self.db.commit()
-            return True,'reserved'
+            return (reservation_id if with_id else True),'reserved'
         except BaseException:
             self.db.rollback()
             raise

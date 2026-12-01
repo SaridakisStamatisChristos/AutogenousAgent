@@ -70,8 +70,9 @@ R reuses the existing fixed OpenAlex metadata endpoint (no new provider).
 Explicit local CLI opt-in only, shared provider reservations before I/O, R cap
 10/day and 2/minute, one bounded request per reservation; no automatic retry,
 credentials or network authority from a model. Historical R reservations and
-results are immutable; interrupted requests are marked interrupted on the next
-lookup. Abstracts from the provider are not stored as licensed text; the
+results bind the exact shared quota reservation identity and its row digest;
+interrupted requests are marked interrupted on the next lookup. A crash between
+reservation and journal append still consumes quota and cannot cause an automatic retry. Abstracts from the provider are not stored as licensed text; the
 metadata result has no semantic validation. Provider rate limits, offline
 failure and malformed data are tested via controlled transport. Live provider
 qualification is UNVERIFIED unless actual reviewed credentials/connectivity

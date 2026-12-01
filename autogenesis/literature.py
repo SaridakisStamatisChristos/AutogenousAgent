@@ -195,12 +195,14 @@ def review_data(state,op_seq,raw):
     cs=raw["citations"]
     if type(cs) is not list or not 1<=len(cs)<=c.MAX_CITATIONS:raise ValueError("review requires source evidence")
     seen=set()
+    opportunity_sources={cit["source_id"] for cit in op["citations"]}
     for cit in cs:
         doc=live_doc(state,cit["source_id"])
         if doc["metadata"]["kind"]=="metadata" or not c.check_citation(doc,cit):raise ValueError("invalid review citation")
         seen.add(doc["id"])
+    if not seen.intersection(opportunity_sources):raise ValueError("review must cite at least one opportunity source")
     if status=="novelty_supported":
-        if len(set(scope["databases"]))<2 or len(set(scope["queries"]))<2 or len(seen)<2:
+        if len(set(scope["databases"]))<2 or len(set(scope["queries"]))<2 or len(seen.intersection(opportunity_sources))<2:
             raise ValueError("supported novelty requires multiple reviewed sources and documented searches")
         if op["conflicts"]:raise ValueError("resolve contradictory findings before novelty support")
     return {"opportunity_seq":op_seq,"review":raw,"authority":"local_operator_attestation",
@@ -241,7 +243,7 @@ def apply(store,state,kind,x,seq):
         state["reviews"][seq]=x
     else:
         from .literature_network import replay_event
-        replay_event(state,kind,x,seq)
+        replay_event(store,state,kind,x,seq)
 
 def event(store,kind,x):
     if kind not in KINDS:raise ValueError("unknown literature event")
@@ -317,6 +319,12 @@ def audit(store):
 def step(engine):
     """Bounded, offline, one opportunity per verified source/corpus revision."""
     if not engine.cfg.literature_research:return None
+    from .hardware import available_memory
+    from .portfolio import control
+    import shutil
+    memory=available_memory()
+    if (control(engine.cfg.home)["paused"] or shutil.disk_usage(engine.cfg.home).free<engine.cfg.min_free_bytes+2*1024**2
+        or (memory is not None and memory<64*1024**2)):return None
     store=engine.store;state=history(store)
     if not state["latest"] or len(state["opportunities"])>=MAX_OPPORTUNITIES or len(state["searches"])>=MAX_SEARCHES:return None
     seen={o["source"]["seq"] for o in state["opportunities"].values() if o["corpus_sha256"]==corpus_id(state)}
